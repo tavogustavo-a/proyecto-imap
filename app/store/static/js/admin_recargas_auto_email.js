@@ -58,6 +58,12 @@
     loaded: false,
     buzonBusy: false,
     buzonEnabled: false,
+    buzonFolders: ['inbox'],
+    folderCatalog: [
+      { value: 'inbox', label: 'Recibidos' },
+      { value: 'trash', label: 'Papelera' },
+      { value: 'spam', label: 'Spam' },
+    ],
   };
 
   function escapeHtml(s) {
@@ -72,6 +78,14 @@
 
   function regexItemUrl(id) {
     return regexCreateUrl.replace(/\/$/, '') + '/' + id;
+  }
+
+  function jsonHeaders() {
+    var headers = { 'Content-Type': 'application/json' };
+    var meta = document.querySelector('meta[name="csrf_token"]');
+    var token = meta ? meta.getAttribute('content') || '' : '';
+    if (token && token !== 'None') headers['X-CSRFToken'] = token;
+    return headers;
   }
 
   function parseJsonResponse(r) {
@@ -242,6 +256,36 @@
       'admin-recarga-email-regex-modal-msg mb-0 ' + (isError ? 'text-danger' : 'text-success');
   }
 
+  var imapToastTimer = null;
+
+  function showImapStateToast(text, on) {
+    var panel = document.querySelector('#adminRecargasEmailImapModal .admin-recarga-email-imap-panel');
+    var node = document.getElementById('adminRecargaImapToast');
+    if (!node) {
+      node = document.createElement('div');
+      node.id = 'adminRecargaImapToast';
+      node.setAttribute('role', 'status');
+      node.innerHTML =
+        '<span class="admin-recarga-imap-toast__mark" aria-hidden="true"></span>' +
+        '<span class="admin-recarga-imap-toast__text"></span>';
+    }
+    if (panel) panel.appendChild(node);
+    else document.body.appendChild(node);
+    node.className = 'admin-recarga-imap-toast ' + (on ? 'is-on' : 'is-off');
+    node.querySelector('.admin-recarga-imap-toast__text').textContent = text;
+    node.hidden = false;
+    window.requestAnimationFrame(function () {
+      node.classList.add('is-in');
+    });
+    if (imapToastTimer) window.clearTimeout(imapToastTimer);
+    imapToastTimer = window.setTimeout(function () {
+      node.classList.remove('is-in');
+      window.setTimeout(function () {
+        node.hidden = true;
+      }, 220);
+    }, 2200);
+  }
+
   function showMsg(text, isError) {
     if (!msgEl) return;
     if (!text) {
@@ -396,30 +440,50 @@
     );
   }
 
+  function switchHtml(className, enabled, dataAttrs) {
+    var on = !!enabled;
+    return (
+      '<button type="button" class="user-switch ' +
+      className +
+      (on ? ' is-on' : '') +
+      '" data-enabled="' +
+      (on ? '1' : '0') +
+      '" aria-pressed="' +
+      (on ? 'true' : 'false') +
+      '" title="' +
+      (on ? 'Activo. Clic para desactivar' : 'Inactivo. Clic para activar') +
+      '" aria-label="' +
+      (on ? 'Activo. Clic para desactivar' : 'Inactivo. Clic para activar') +
+      '"' +
+      (dataAttrs || '') +
+      '><span class="user-switch-track" aria-hidden="true"><span class="user-switch-knob"></span></span></button>'
+    );
+  }
+
+  function folderLabels(keys) {
+    var catalog = state.folderCatalog || [];
+    var labels = (keys || []).map(function (key) {
+      var found = catalog.find(function (item) {
+        return item.value === key;
+      });
+      return found ? found.label : key;
+    });
+    return labels.length ? labels.join(', ') : 'Ninguna';
+  }
+
   function renderBuzonRowHtml() {
     var enabled = !!state.buzonEnabled;
     var off = enabled ? '' : ' admin-recarga-email-row--off';
-    var toggleClass = enabled ? 'btn-red' : 'btn-green';
-    var toggleTitle = enabled ? 'Apagar' : 'Encender';
     return (
       '<tr class="admin-recarga-email-row admin-recarga-email-row--buzon' +
       off +
       '">' +
       '<td>Buzón de correos</td>' +
-      '<td class="text-muted">—</td>' +
-      '<td class="text-muted">' +
-      (enabled ? '(activo)' : '(apagado)') +
-      '</td>' +
+      '<td><button type="button" class="admin-recarga-buzon-folders-btn" title="Elegir carpetas">' +
+      escapeHtml(folderLabels(state.buzonFolders)) +
+      '</button></td>' +
       '<td class="admin-pm-users-table-col-actions"><div class="admin-recarga-email-imap-actions">' +
-      '<button type="button" class="btn-panel btn-sm btn-table-action ' +
-      toggleClass +
-      ' admin-recarga-buzon-toggle" data-enabled="' +
-      (enabled ? '1' : '0') +
-      '" title="' +
-      toggleTitle +
-      '" aria-label="' +
-      toggleTitle +
-      '"><i class="fas fa-power-off" aria-hidden="true"></i></button>' +
+      switchHtml('admin-recarga-buzon-toggle', enabled, '') +
       '</div></td>' +
       '</tr>'
     );
@@ -437,7 +501,7 @@
     var html = showBuzon ? renderBuzonRowHtml() : '';
     if (!rows.length && !showBuzon) {
       imapBody.innerHTML =
-        '<tr><td colspan="4" class="admin-pm-users-empty">No hay servidores IMAP. Agrega uno arriba.</td></tr>';
+        '<tr><td colspan="3" class="admin-pm-users-empty">No hay servidores IMAP. Agrega uno arriba.</td></tr>';
       return;
     }
     if (!rows.length) {
@@ -449,40 +513,24 @@
       rows
       .map(function (s) {
         var off = s.enabled ? '' : ' admin-recarga-email-row--off';
-        var toggleClass = s.enabled ? 'btn-red' : 'btn-green';
-        var toggleTitle = s.enabled ? 'Apagar' : 'Encender';
         return (
           '<tr class="admin-recarga-email-row' +
           off +
           '">' +
-          '<td><code>' +
-          escapeHtml(s.host || '—') +
-          '</code></td>' +
           '<td>' +
           escapeHtml(s.username || '—') +
           '</td>' +
           '<td>' +
           escapeHtml(s.folders || 'INBOX') +
-          (s.enabled ? '' : ' <span class="text-muted">(apagado)</span>') +
           '</td>' +
           '<td class="admin-pm-users-table-col-actions"><div class="admin-recarga-email-imap-actions">' +
-          '<button type="button" class="btn-panel btn-blue btn-sm btn-table-action admin-recarga-imap-test" data-imap-id="' +
+          '<button type="button" class="btn-blue row-test-btn admin-recarga-imap-test" data-imap-id="' +
           s.id +
-          '" title="Probar conexión" aria-label="Probar conexión"><i class="fas fa-plug" aria-hidden="true"></i></button>' +
+          '" title="Probar" aria-label="Probar"><i class="fas fa-plug" aria-hidden="true"></i></button>' +
           '<button type="button" class="btn-orange row-icon-btn admin-recarga-imap-edit" data-imap-id="' +
           s.id +
           '" title="Editar" aria-label="Editar"><i class="fas fa-pen" aria-hidden="true"></i></button>' +
-          '<button type="button" class="btn-panel btn-sm btn-table-action ' +
-          toggleClass +
-          ' admin-recarga-imap-toggle" data-imap-id="' +
-          s.id +
-          '" data-enabled="' +
-          (s.enabled ? '1' : '0') +
-          '" title="' +
-          toggleTitle +
-          '" aria-label="' +
-          toggleTitle +
-          '"><i class="fas fa-power-off" aria-hidden="true"></i></button>' +
+          switchHtml('admin-recarga-imap-toggle', s.enabled, ' data-imap-id="' + s.id + '"') +
           '<button type="button" class="btn-panel btn-red btn-sm btn-table-action admin-recarga-imap-delete" data-imap-id="' +
           s.id +
           '" title="Eliminar" aria-label="Eliminar"><i class="fas fa-trash" aria-hidden="true"></i></button>' +
@@ -507,7 +555,7 @@
     createImapBtn.disabled = true;
     fetch(imapCreateUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders(),
       credentials: 'same-origin',
       body: JSON.stringify({
         host: host,
@@ -542,7 +590,7 @@
   function testImapServer(id) {
     return fetch(imapItemUrl(id) + '/test', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders(),
       credentials: 'same-origin',
       body: '{}',
     })
@@ -551,14 +599,15 @@
       })
       .then(function (data) {
         if (!data.success) throw new Error(data.message || 'Prueba fallida.');
-        showInlineMsg(imapModalMsg, data.message || 'Conexión OK.', false);
+        showInlineMsg(imapModalMsg, '', false);
+        showImapStateToast(data.message || 'Conexión y login exitosos.', true);
       });
   }
 
   function toggleImapServer(id, enabled) {
     return fetch(imapItemUrl(id) + '/toggle', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders(),
       credentials: 'same-origin',
       body: JSON.stringify({ enabled: !!enabled }),
     })
@@ -569,13 +618,18 @@
         if (!data.success) throw new Error(data.message || 'No se pudo cambiar estado.');
         state.imapOptions = data.imap_options || state.imapOptions;
         renderImapTable();
-        showInlineMsg(imapModalMsg, data.message || 'Estado actualizado.', false);
+        showInlineMsg(imapModalMsg, '', false);
+        showImapStateToast(
+          data.message || (enabled ? 'Servidor IMAP activado.' : 'Servidor IMAP apagado.'),
+          !!enabled
+        );
       });
   }
 
   function deleteImapServer(id) {
     return fetch(imapItemUrl(id), {
       method: 'DELETE',
+      headers: jsonHeaders(),
       credentials: 'same-origin',
     })
       .then(function (r) {
@@ -592,7 +646,7 @@
   function updateImapServer(id, payload) {
     return fetch(imapItemUrl(id), {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders(),
       credentials: 'same-origin',
       body: JSON.stringify(payload),
     })
@@ -609,9 +663,7 @@
 
   function loadSettings() {
     return fetch(settingsUrl, { credentials: 'same-origin' })
-      .then(function (r) {
-        return r.json();
-      })
+      .then(parseJsonResponse)
       .then(function (data) {
         if (!data.success) throw new Error(data.message || 'Error al cargar');
         state.regexEntries = data.regex_entries || (data.settings && data.settings.regex_entries) || [];
@@ -619,6 +671,10 @@
         state.paymentMethodOptions = data.payment_method_options || [];
         state.loaded = true;
         state.buzonEnabled = !!data.buzon_enabled;
+        state.buzonFolders = Array.isArray(data.buzon_folders) ? data.buzon_folders : ['inbox'];
+        if (Array.isArray(data.buzon_folder_catalog) && data.buzon_folder_catalog.length) {
+          state.folderCatalog = data.buzon_folder_catalog;
+        }
         renderPaymentMethodSelect(newRegexPm, '');
         renderRegexList();
         renderImapTable();
@@ -650,7 +706,7 @@
     createRegexBtn.disabled = true;
     fetch(regexCreateUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders(),
       credentials: 'same-origin',
       body: JSON.stringify({
         payment_method_id: pmPayload.payment_method_id,
@@ -683,7 +739,7 @@
   function updateRegexEntry(entryId, payload) {
     return fetch(regexItemUrl(entryId), {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders(),
       credentials: 'same-origin',
       body: JSON.stringify(payload),
     })
@@ -708,6 +764,7 @@
     }
     fetch(regexItemUrl(id), {
       method: 'DELETE',
+      headers: jsonHeaders(),
       credentials: 'same-origin',
     })
       .then(parseJsonResponse)
@@ -727,7 +784,7 @@
     state.buzonBusy = true;
     return fetch(buzonUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: jsonHeaders(),
       credentials: 'same-origin',
       body: JSON.stringify({ enabled: !!enabled }),
     })
@@ -737,14 +794,18 @@
       .then(function (data) {
         if (!data.success) throw new Error(data.message || 'No se pudo cambiar el buzón');
         state.buzonEnabled = !!data.buzon_enabled;
+        if (Array.isArray(data.buzon_folders)) state.buzonFolders = data.buzon_folders;
         renderImapTable();
-        var target = msgElTarget || imapModalMsg || msgEl;
-        showInlineMsg(target, data.message || 'Buzón IMAP actualizado.', false);
+        showInlineMsg(imapModalMsg, '', false);
+        showImapStateToast(
+          enabled ? 'Buzón de correos activado.' : 'Buzón de correos apagado.',
+          !!enabled
+        );
         return data;
       })
       .catch(function (err) {
-        var target = msgElTarget || imapModalMsg || msgEl;
-        showInlineMsg(target, err.message || 'Error al cambiar buzón.', true);
+        showInlineMsg(imapModalMsg, '', false);
+        showImapStateToast(err.message || 'Error al cambiar buzón.', false);
       })
       .finally(function () {
         state.buzonBusy = false;
@@ -788,8 +849,78 @@
       open();
     });
 
+  var buzonFoldersModal = document.getElementById('adminRecargasBuzonFoldersModal');
+  var buzonFoldersList = document.getElementById('adminRecargasBuzonFoldersList');
+  var buzonFoldersSave = document.getElementById('adminRecargasBuzonFoldersSave');
+
+  function closeBuzonFolders() {
+    if (!buzonFoldersModal) return;
+    buzonFoldersModal.classList.add('d-none');
+    buzonFoldersModal.hidden = true;
+  }
+
+  function openBuzonFolders() {
+    if (!buzonFoldersModal || !buzonFoldersList) return;
+    buzonFoldersList.innerHTML = (state.folderCatalog || []).map(function (item) {
+      var checked = state.buzonFolders.indexOf(item.value) !== -1 ? ' checked' : '';
+      return (
+        '<label><input type="checkbox" value="' +
+        escapeHtml(item.value) +
+        '"' +
+        checked +
+        '> ' +
+        escapeHtml(item.label) +
+        '</label>'
+      );
+    }).join('');
+    buzonFoldersModal.classList.remove('d-none');
+    buzonFoldersModal.hidden = false;
+  }
+
+  function saveBuzonFolders() {
+    if (!buzonUrl || !buzonFoldersList || state.buzonBusy) return;
+    var folders = Array.prototype.map.call(
+      buzonFoldersList.querySelectorAll('input:checked'),
+      function (input) { return input.value; }
+    );
+    state.buzonBusy = true;
+    if (buzonFoldersSave) buzonFoldersSave.disabled = true;
+    fetch(buzonUrl, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      credentials: 'same-origin',
+      body: JSON.stringify({ folders: folders }),
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.success) throw new Error(data.message || 'No se pudieron guardar las carpetas.');
+        state.buzonFolders = Array.isArray(data.buzon_folders) ? data.buzon_folders : folders;
+        renderImapTable();
+        closeBuzonFolders();
+        showInlineMsg(imapModalMsg, data.message || 'Carpetas guardadas.', false);
+      })
+      .catch(function (err) {
+        showInlineMsg(imapModalMsg, err.message || 'No se pudieron guardar las carpetas.', true);
+      })
+      .finally(function () {
+        state.buzonBusy = false;
+        if (buzonFoldersSave) buzonFoldersSave.disabled = false;
+      });
+  }
+
+  buzonFoldersSave && buzonFoldersSave.addEventListener('click', saveBuzonFolders);
+  buzonFoldersModal &&
+    buzonFoldersModal.addEventListener('click', function (event) {
+      if (event.target.getAttribute('data-buzon-folders-close') === '1') closeBuzonFolders();
+    });
+
   imapBody &&
     imapBody.addEventListener('click', function (e) {
+      var folderBtn = e.target.closest('.admin-recarga-buzon-folders-btn');
+      if (folderBtn) {
+        openBuzonFolders();
+        return;
+      }
       var buzonToggleBtn = e.target.closest('.admin-recarga-buzon-toggle');
       var testBtn = e.target.closest('.admin-recarga-imap-test');
       var editBtn = e.target.closest('.admin-recarga-imap-edit');
@@ -808,13 +939,19 @@
       if (testBtn) {
         var idT = parseInt(testBtn.getAttribute('data-imap-id'), 10);
         if (!idT) return;
-        testBtn.disabled = true;
+        if (window.paintTestButtonBusy) {
+          window.paintTestButtonBusy(testBtn, true, 'Probando conexión...');
+        } else {
+          testBtn.disabled = true;
+        }
         testImapServer(idT)
           .catch(function (err) {
-            showInlineMsg(imapModalMsg, err.message || 'Prueba fallida.', true);
+            showInlineMsg(imapModalMsg, '', false);
+            showImapStateToast(err.message || 'Prueba fallida.', false);
           })
           .finally(function () {
-            testBtn.disabled = false;
+            if (window.paintTestButtonBusy) window.paintTestButtonBusy(testBtn, false);
+            else testBtn.disabled = false;
           });
         return;
       }
@@ -834,7 +971,8 @@
         toggleBtn.disabled = true;
         toggleImapServer(idG, !currentlyOn)
           .catch(function (err) {
-            showInlineMsg(imapModalMsg, err.message || 'Error al cambiar estado.', true);
+            showInlineMsg(imapModalMsg, '', false);
+            showImapStateToast(err.message || 'Error al cambiar estado.', false);
           })
           .finally(function () {
             toggleBtn.disabled = false;

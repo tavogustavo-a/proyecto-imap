@@ -390,6 +390,37 @@ def create_app(config_class_passed=None):
 
         try:
             insp = inspect(db.engine)
+            dialect = getattr(db.engine.dialect, "name", "") or ""
+            if insp.has_table("linked_projects"):
+                col_names = {c["name"].lower() for c in insp.get_columns("linked_projects")}
+                if "product_code" not in col_names:
+                    db.session.execute(
+                        text(
+                            "ALTER TABLE linked_projects "
+                            "ADD COLUMN product_code VARCHAR(40)"
+                        )
+                    )
+                    db.session.commit()
+                    app.logger.info("Esquema: linked_projects.product_code")
+                col_names = {c["name"].lower() for c in insp.get_columns("linked_projects")}
+                if "balance" not in col_names:
+                    balance_sql = (
+                        "ALTER TABLE linked_projects ADD COLUMN balance "
+                        "DOUBLE PRECISION NOT NULL DEFAULT 0"
+                        if dialect == "postgresql"
+                        else "ALTER TABLE linked_projects ADD COLUMN balance REAL NOT NULL DEFAULT 0"
+                    )
+                    db.session.execute(text(balance_sql))
+                    db.session.commit()
+                    app.logger.info("Esquema: linked_projects.balance")
+        except Exception as schema_err:
+            db.session.rollback()
+            app.logger.warning(
+                "No se pudo añadir producto/saldo a linked_projects: %s", schema_err
+            )
+
+        try:
+            insp = inspect(db.engine)
             if insp.has_table("store_licenses"):
                 col_names = {c["name"].lower() for c in insp.get_columns("store_licenses")}
                 if "personal_notes" not in col_names:

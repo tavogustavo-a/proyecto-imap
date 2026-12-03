@@ -417,6 +417,40 @@ def historial_compras_usuario():
                 'sort_ts': sort_ts,
             })
 
+    if mostrar_usuario_comprador:
+        from app.store.balance_coupons import ensure_balance_coupon_schema
+        from app.store.models import BalanceCoupon
+
+        if ensure_balance_coupon_schema():
+            for cupon in BalanceCoupon.query.order_by(BalanceCoupon.id.desc()).limit(80).all():
+                when = cupon.created_at
+                fecha_str = 'Fecha no disponible'
+                sort_ts = 0.0
+                if when:
+                    fecha_col = utc_to_colombia(when)
+                    fecha_str = fecha_col.strftime('%y/%m/%d %I:%M:%S %p')
+                    sort_ts = when.timestamp()
+                estado = (cupon.status or 'pending')
+                if estado == 'used':
+                    extra = f" · lo usó {cupon.target_name or 'un usuario'} ({cupon.audience or 'registro'})"
+                elif estado == 'cancelled':
+                    extra = ' · cancelado'
+                else:
+                    extra = ' · pendiente'
+                compras_info.append({
+                    'id': 'cupon-' + str(cupon.id),
+                    'fecha': fecha_str,
+                    'producto': f'Saldo cupón {cupon.code}{extra}',
+                    'cantidad': int(cupon.uses or 1),
+                    'total': float(cupon.amount or 0),
+                    'licencias': [],
+                    'is_balance_coupon': True,
+                    'coupon_status': estado,
+                    'coupon_id': cupon.id,
+                    'usuario': cupon.username or '',
+                    'sort_ts': sort_ts,
+                })
+
     compras_info.sort(key=lambda x: x.get('sort_ts', 0), reverse=True)
 
     try:

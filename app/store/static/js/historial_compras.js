@@ -593,7 +593,23 @@ document.addEventListener('DOMContentLoaded', function() {
               : 'purchase-history-reservation-cancelled-row purchase-history-reservation-cancelled-row--stock';
         }
         const licBtnCell = document.createElement('td');
-        if (row.is_cleanup_log) {
+        if (row.is_balance_coupon) {
+          if (row.coupon_status === 'pending') {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-panel btn-red btn-sm btn-cancel-saldo-cupon';
+            btn.setAttribute('data-coupon-id', String(row.coupon_id));
+            btn.title = 'Cancelar cupón';
+            btn.setAttribute('aria-label', 'Cancelar cupón');
+            btn.textContent = '✕';
+            licBtnCell.appendChild(btn);
+          } else {
+            const span = document.createElement('span');
+            span.className = 'text-muted small';
+            span.textContent = row.coupon_status === 'used' ? 'Usado' : 'Inactivo';
+            licBtnCell.appendChild(span);
+          }
+        } else if (row.is_cleanup_log) {
           const span = document.createElement('span');
           span.className = 'text-muted small';
           span.textContent = '—';
@@ -1385,4 +1401,40 @@ document.addEventListener('DOMContentLoaded', function() {
     modal.classList.remove('modal-hidden');
     modal.setAttribute('aria-hidden', 'false');
   };
+
+  document.addEventListener('click', function (event) {
+    const btn = event.target.closest('.btn-cancel-saldo-cupon');
+    if (!btn || btn.disabled) return;
+    const couponId = btn.getAttribute('data-coupon-id');
+    if (!couponId) return;
+    if (!window.confirm('¿Cancelar este cupón? El saldo vuelve a la tienda y queda inactivo en el bloc.')) return;
+    btn.disabled = true;
+    const headers = { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+    const meta = document.querySelector('meta[name="csrf_token"]');
+    const token = meta ? meta.getAttribute('content') || '' : '';
+    if (token && token !== 'None') headers['X-CSRFToken'] = token;
+    fetch('/tienda/api/saldo-cupon/cancel', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: headers,
+      body: JSON.stringify({ id: Number(couponId) }),
+    })
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        if (!data.ok) {
+          window.alert(data.message || 'No se pudo cancelar.');
+          if (data.status === 'used') {
+            window.location.reload();
+            return;
+          }
+          btn.disabled = false;
+          return;
+        }
+        window.location.reload();
+      })
+      .catch(function () {
+        window.alert('Error de red.');
+        btn.disabled = false;
+      });
+  });
 });

@@ -17,6 +17,7 @@ Envelope de respuestas:
 from __future__ import annotations
 
 import hmac
+import re
 import secrets
 import threading
 import time
@@ -1484,6 +1485,209 @@ def partner_codes_inbox(user):
             'age_sec': age_sec,
         }
     )
+
+
+def _partner_is_root(user):
+    """Solo la cuenta raíz puede prestar el buzón a Bloc."""
+    if not user or getattr(user, 'parent_id', None) is not None:
+        return False
+    admin_name = (current_app.config.get('ADMIN_USER') or 'admin').strip()
+    if (getattr(user, 'username', None) or '').strip() == admin_name:
+        return True
+    try:
+        return int(user.id) == 1
+    except (TypeError, ValueError):
+        return False
+
+
+@partner_api_bp.route('/mailbox/recent/', methods=['POST'])
+@_csrf_exempt
+@partner_auth_required(rate_bucket='mailbox', rate_limit=30)
+def partner_mailbox_recent(user):
+    """Correos recientes del buzón. La IP ya tuvo que estar aprobada y el token es de la cuenta raíz."""
+    from app.models.email_buzon import ReceivedEmail
+
+    if not _partner_is_root(user):
+        return _err('forbidden', 'Solo el proyecto Bloc del administrador puede consultar el buzón.', 403)
+    data = request.get_json(silent=True) or {}
+    try:
+        limit = int(data.get('limit') or 30)
+    except (TypeError, ValueError):
+        limit = 30
+    limit = max(1, min(limit, 40))
+    rows = (
+        ReceivedEmail.query.filter(ReceivedEmail.deleted.is_(False))
+        .order_by(ReceivedEmail.received_at.desc(), ReceivedEmail.id.desc())
+        .limit(limit)
+        .all()
+    )
+    messages = []
+    for email in rows:
+        text = (email.content_text or '')[:2000]
+        when = email.received_at.isoformat() if email.received_at else ''
+        messages.append({
+            'id': email.id,
+            'from': email.from_email or '',
+            'to': email.original_to_email or email.to_email or '',
+            'subject': (email.subject or '')[:180],
+            'text': text,
+            'receivedAt': when,
+        })
+    return _ok({'messages': messages})
+
+
+BLOC_COUPON_QUEUE_KEY = 'partner_bloc_coupon_queue'
+
+
+def _bloc_coupon_queue_load():
+    import json as _json
+
+    row = StoreSetting.query.filter_by(key=BLOC_COUPON_QUEUE_KEY).first()
+    if not row or not row.value:
+        return []
+    try:
+        data = _json.loads(row.value)
+    except Exception:
+        return []
+    return data if isinstance(data, list) else []
+
+
+def _bloc_coupon_queue_save(items):
+    import json as _json
+
+    row = StoreSetting.query.filter_by(key=BLOC_COUPON_QUEUE_KEY).first()
+    payload = _json.dumps(items[:200], ensure_ascii=False)
+    if row:
+        row.value = payload
+    else:
+        db.session.add(StoreSetting(key=BLOC_COUPON_QUEUE_KEY, value=payload))
+    db.session.commit()
+
+
+def _bloc_project_name():
+    host = (request.host or '').split(':', 1)[0].strip().lower()
+    if host:
+        return host
+    return str(current_app.config.get('SERVER_NAME') or 'tupremiumm.com').strip().lower()
+
+
+@partner_api_bp.route('/bloc/coupons/pending/', methods=['POST'])
+@_csrf_exempt
+@partner_auth_required(rate_bucket='mailbox', rate_limit=30)
+def partner_bloc_coupons_pending(user):
+    if not _partner_is_root(user):
+        return _err('forbidden', 'Solo el proyecto Bloc del administrador puede consultar cupones.', 403)
+    pending = [item for item in _bloc_coupon_queue_load() if not item.get('linked')]
+    return _ok({'requests': pending[:50]})
+
+
+@partner_api_bp.route('/bloc/coupons/link/', methods=['POST'])
+@_csrf_exempt
+@partner_auth_required(rate_bucket='mailbox', rate_limit=30)
+def partner_bloc_coupons_link(user):
+    if not _partner_is_root(user):
+        return _err('forbidden', 'Solo el proyecto Bloc puede marcar cupones vinculados.', 403)
+    data = request.get_json(silent=True) or {}
+    req_id = str(data.get('id') or '').strip()
+    if not req_id:
+        return _err('bad_request', 'Falta el id de la solicitud.', 400)
+    items = _bloc_coupon_queue_load()
+    touched = False
+    for item in items:
+        if str(item.get('id') or '') == req_id:
+            item['linked'] = True
+            item['linkedCode'] = str(data.get('code') or '')[:16]
+            item['linkedAt'] = int(time.time() * 1000)
+            touched = True
+            break
+    if not touched:
+        return _err('not_found', 'Solicitud no encontrada.', 404)
+    _bloc_coupon_queue_save(items)
+    return _ok({'id': req_id, 'linked': True})
+
+
+@partner_api_bp.route('/bloc/coupons/used/', methods=['POST'])
+@_csrf_exempt
+@partner_auth_required(rate_bucket='mailbox', rate_limit=30)
+def partner_bloc_coupons_used(user):
+    """El bloc avisa que alguien usó el cupón. Queda en el historial de compras."""
+    if not _partner_is_root(user):
+        return _err('forbidden', 'Solo el proyecto Bloc puede marcar cupones usados.', 403)
+    from app.store.balance_coupons import ensure_balance_coupon_schema, mark_coupon_used
+
+    if not ensure_balance_coupon_schema():
+        return _err('error', 'No se pudo guardar el uso.', 500)
+    data = request.get_json(silent=True) or {}
+    code = re.sub(r'[^A-Za-z0-9]', '', str(data.get('code') or '')).upper()[:16]
+    if not code:
+        return _err('bad_request', 'Falta el código.', 400)
+    row = mark_coupon_used(code, data.get('username') or '', data.get('role') or 'registro')
+    if not row:
+        return _err('not_found', 'Ese cupón no está pendiente.', 404)
+    return _ok({'code': code, 'status': 'used'})
+
+
+@partner_api_bp.route('/bloc/coupons/request/', methods=['POST'])
+@_csrf_exempt
+@partner_auth_required(rate_bucket='gen', rate_limit=60)
+def partner_bloc_coupons_request(user):
+    """Encola un cupón creado en este proyecto para que Bloc lo vincule."""
+    if _is_store_subuser(user):
+        return _subuser_api_forbidden()
+    data = request.get_json(silent=True) or {}
+    try:
+        amount = float(data.get('amount') or 0)
+    except (TypeError, ValueError):
+        amount = 0
+    if amount <= 0:
+        return _err('bad_request', 'Escribe un monto válido.', 400)
+    currency = 'USD' if str(data.get('currency') or '').upper() == 'USD' else 'COP'
+    code = re.sub(r'[^A-Za-z0-9]', '', str(data.get('code') or '')).upper()[:16]
+    actor = str(data.get('actor') or user.username or user.email or 'Usuario').strip()[:40]
+    project = str(data.get('project') or _bloc_project_name()).strip()[:80]
+    row = {
+        'id': secrets.token_hex(6),
+        'actor': actor,
+        'project': project,
+        'amount': amount,
+        'currency': currency,
+        'code': code,
+        'at': int(time.time() * 1000),
+        'linked': False,
+    }
+    items = _bloc_coupon_queue_load()
+    items.insert(0, row)
+    _bloc_coupon_queue_save(items)
+    return _ok({'request': row})
+
+
+@partner_api_bp.route('/project/balance/', methods=['POST'])
+@_csrf_exempt
+@partner_auth_required(rate_bucket='mailbox', rate_limit=30)
+def partner_project_balance(user):
+    """Saldo del proyecto vinculado. Lo escribe el admin en IMAP; el otro proyecto solo lo lee."""
+    data = request.get_json(silent=True) or {}
+    code = (data.get('product_code') or 'bloc_notas').strip()
+    project = (
+        LinkedProject.query.filter_by(user_id=user.id, product_code=code, enabled=True)
+        .order_by(LinkedProject.id.desc())
+        .first()
+    )
+    if not project:
+        return _err(
+            'not_found',
+            'Este usuario no tiene ese proyecto vinculado en IMAP.',
+            404,
+        )
+    prices = user.user_prices if isinstance(getattr(user, 'user_prices', None), dict) else {}
+    currency = 'USD' if str(prices.get('tipo_precio') or 'COP').strip().upper() == 'USD' else 'COP'
+    wallet = user.saldo_usd if currency == 'USD' else user.saldo_cop
+    return _ok({
+        'product_code': project.product_code,
+        'balance': round(float(wallet or 0), 2),
+        'currency': currency,
+        'channel': 'buzon' if project.product_code == 'bloc_notas' else '',
+    })
 
 
 def _partner_totp_for_email(email):

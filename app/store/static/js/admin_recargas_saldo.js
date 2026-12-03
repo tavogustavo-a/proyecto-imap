@@ -3232,6 +3232,9 @@
       var gwSecretSaved = !!m.gateway_secret_configured;
       var gwSecret2Saved = !!m.gateway_secret2_configured;
       gatewayFieldsHtml =
+        '<div class="admin-pm-gateway-creds' +
+        (layoutBrand === 'wompi' ? ' admin-pm-gateway-creds--wompi' : '') +
+        '">' +
         (layoutBrand === 'wompi'
           ? '<label class="admin-pm-field-label admin-pm-field-label--gateway-public">' +
             '<span class="sr-only">Llave pública</span>' +
@@ -3274,7 +3277,8 @@
             '" ' +
             (gwSecret2Saved ? '' : 'required ') +
             'autocomplete="new-password" value=""></label>'
-          : '');
+          : '') +
+        '</div>';
     }
     var payCur = normalizeAccumPayCurrency(m.payment_currency || 'COP');
     var showMultUsdCop = payCur === 'USD';
@@ -3334,6 +3338,7 @@
       (isBreb ? ' admin-pm-row--breb' : '') +
       (isBinancePay ? ' admin-pm-row--binance-pay' : '') +
       (isGateway ? ' admin-pm-row--gateway' : '') +
+      (layoutBrand === 'wompi' ? ' admin-pm-row--wompi' : '') +
       (m._isDraft ? ' admin-pm-row--draft' : '') +
       '" data-currency="' +
       cur +

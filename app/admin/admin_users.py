@@ -2829,6 +2829,9 @@ def add_linked_project(user_id):
         url=_this_project_api_url("/api/external/search"),
         token=token,
     )
+    product_err = _apply_linked_product(new_project, data, require=bool((data.get("product_code") or "").strip()))
+    if product_err:
+        return jsonify({"status": "error", "message": product_err}), 400
     db.session.add(new_project)
 
     try:
@@ -2861,6 +2864,10 @@ def update_linked_project(project_id):
         return jsonify({"status": "error", "message": "Faltan datos obligatorios (nombre o token)."}), 400
     project.token = token
     project.url = _this_project_api_url("/api/external/search")
+    if (data.get("product_code") or "").strip() or "balance" in data:
+        product_err = _apply_linked_product(project, data, require=bool((data.get("product_code") or "").strip()))
+        if product_err:
+            return jsonify({"status": "error", "message": product_err}), 400
     if owner:
         owner.master_token = token
 
@@ -3043,12 +3050,49 @@ def _test_owner_api_binding(owner, token, kind="codes"):
     )
 
 
+def _parse_linked_balance(raw):
+    if raw is None or raw == "":
+        return 0.0
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if value != value or value in (float("inf"), float("-inf")):
+        return None
+    return round(value, 2)
+
+
+def _apply_linked_product(project, data, *, require=False):
+    """Guarda el código interno, la URL del canal (buzón) y el saldo del proyecto."""
+    from app.models.user import linked_product_by_code
+
+    code = (data.get("product_code") or getattr(project, "product_code", None) or "").strip()
+    if require and not code:
+        return "Elige el proyecto."
+    if code:
+        product = linked_product_by_code(code)
+        if not product:
+            return "Ese proyecto no está dado de alta."
+        project.product_code = product["code"]
+        project.url = _this_project_api_url(product["path"])
+        if not (data.get("name") or "").strip():
+            project.name = product["label"]
+    if "balance" in data:
+        amount = _parse_linked_balance(data.get("balance"))
+        if amount is None:
+            return "El saldo no es válido."
+        project.balance = amount
+    return None
+
+
 def _linked_project_payload(project):
+    from app.models.user import linked_product_by_code
     from app.store.partner_api import partner_ips_for_user
 
     owner = project.user
     owner_username = owner.username if owner else (project.name or "")
     user_ips = partner_ips_for_user(owner) if owner else []
+    product = linked_product_by_code(getattr(project, "product_code", None))
     return {
         "id": project.id,
         "owner_user_id": project.user_id,
@@ -3058,6 +3102,10 @@ def _linked_project_payload(project):
         "token": project.token,
         "enabled": project.enabled,
         "ip": user_ips[-1] if user_ips else "",
+        "product_code": (project.product_code or "") if product or project.product_code else "",
+        "product_label": product["label"] if product else "",
+        "channel": product["channel"] if product else "",
+        "balance": float(project.balance or 0),
     }
 
 
@@ -3102,6 +3150,9 @@ def add_global_linked_project():
         url=_this_project_api_url("/api/external/search"),
         token=token,
     )
+    product_err = _apply_linked_product(new_project, data, require=True)
+    if product_err:
+        return jsonify({"status": "error", "message": product_err}), 400
     db.session.add(new_project)
     try:
         db.session.commit()
@@ -3136,6 +3187,9 @@ def manage_global_linked_project(project_id):
         project.name = name
         project.token = _apply_owner_api_token(owner, token)
         project.url = _this_project_api_url("/api/external/search")
+        product_err = _apply_linked_product(project, data, require=True)
+        if product_err:
+            return jsonify({"status": "error", "message": product_err}), 400
         ip_raw = (data.get("ip") or "").strip()
         if ip_raw:
             _bound, err = upsert_partner_ip_for_user(owner, ip_raw)

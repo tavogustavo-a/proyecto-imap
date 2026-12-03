@@ -108,6 +108,24 @@ class StoreAnnouncement(db.Model):
         return f'<StoreAnnouncement id={self.id} title={self.title!r}>'
 
 
+class BalanceCoupon(db.Model):
+    """Cupón de saldo ya usado: suma el saldo de la tienda y queda en el historial."""
+    __tablename__ = "store_balance_coupons"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    username = db.Column(db.String(120), nullable=False)
+    audience = db.Column(db.String(20), nullable=False)
+    target_name = db.Column(db.String(120), nullable=True)
+    amount = db.Column(db.Float, nullable=False, default=0)
+    currency = db.Column(db.String(3), nullable=False, default="COP")
+    product_code = db.Column(db.String(40), nullable=False, default="bloc_notas")
+    code = db.Column(db.String(16), nullable=False, default="")
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    uses = db.Column(db.Integer, nullable=False, default=1)
+    days = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class CouponRedemption(db.Model):
     """Uso de cupón en un checkout: permite aplicar max_uses_per_user en servidor."""
     __tablename__ = 'store_coupon_redemptions'

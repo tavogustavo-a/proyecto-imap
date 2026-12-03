@@ -115,7 +115,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const globalLinkedApisList = document.getElementById("globalLinkedApisList");
     const addGlobalApiBtn = document.getElementById("addGlobalApiBtn");
     const newGlobalApiOwner = document.getElementById("newGlobalApiOwner");
-    const newGlobalApiName = document.getElementById("newGlobalApiName");
+    const newGlobalApiProduct = document.getElementById("newGlobalApiProduct");
     const newGlobalApiIp = document.getElementById("newGlobalApiIp");
     const newGlobalApiToken = document.getElementById("newGlobalApiToken");
     const globalApiMsg = document.getElementById("globalApiMsg");
@@ -124,6 +124,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const closeEditGlobalApiModalBtn = document.getElementById("closeEditGlobalApiModalBtn");
     const editGlobalApiId = document.getElementById("editGlobalApiId");
     const editGlobalApiOwner = document.getElementById("editGlobalApiOwner");
+    const editGlobalApiProduct = document.getElementById("editGlobalApiProduct");
     const editGlobalApiName = document.getElementById("editGlobalApiName");
     const editGlobalApiIp = document.getElementById("editGlobalApiIp");
     const editGlobalApiToken = document.getElementById("editGlobalApiToken");
@@ -262,8 +263,8 @@ document.addEventListener('DOMContentLoaded', function() {
             div.className = "linked-api-item d-flex justify-content-between align-items-center mb-05 p-05 text-left";
             div.innerHTML = `
                 <div class="flex-grow-1 ml-05">
-                    <strong>${escapeHtml(p.name || ownerLabelFromProject(p))}</strong>
-                    <br><small class="text-muted">${escapeHtml(ownerLabelFromProject(p))}${p.ip ? " · " + escapeHtml(p.ip) : ""}</small>
+                    <strong>${escapeHtml(p.product_label || p.name || ownerLabelFromProject(p))}</strong>
+                    <br><small class="text-muted">${escapeHtml(ownerLabelFromProject(p))}${p.product_code ? " · " + escapeHtml(p.product_code) : ""}${p.channel === "buzon" ? " · buzón" : ""}${p.ip ? " · " + escapeHtml(p.ip) : ""}</small>
                 </div>
                 <div class="d-flex gap-05 mr-05 align-items-center flex-wrap">
                     <button type="button" class="btn-blue row-test-btn test-global-project-btn" data-id="${p.id}" title="Probar" aria-label="Probar">
@@ -273,6 +274,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             data-id="${p.id}" data-owner-id="${p.owner_user_id || ""}" 
                             data-owner-username="${escapeHtml(ownerLabelFromProject(p))}"
                             data-name="${escapeHtml(p.name || "")}"
+                            data-product="${escapeHtml(p.product_code || "bloc_notas")}"
                             data-ip="${escapeHtml(p.ip || "")}"
                             data-token="${escapeHtml(p.token)}"
                             title="Editar" aria-label="Editar">
@@ -291,6 +293,7 @@ document.addEventListener('DOMContentLoaded', function() {
             btn.addEventListener("click", () => {
                 editGlobalApiId.value = btn.dataset.id;
                 fillOwnerSelect(editGlobalApiOwner, partnerBindUsers, btn.dataset.ownerId || "", btn.dataset.ownerUsername || "");
+                if (editGlobalApiProduct) editGlobalApiProduct.value = btn.dataset.product || "bloc_notas";
                 if (editGlobalApiName) editGlobalApiName.value = btn.dataset.name || "";
                 if (editGlobalApiIp) editGlobalApiIp.value = btn.dataset.ip || "";
                 editGlobalApiToken.value = btn.dataset.token;
@@ -348,11 +351,11 @@ document.addEventListener('DOMContentLoaded', function() {
     if (addGlobalApiBtn) {
         addGlobalApiBtn.addEventListener("click", () => {
             const ownerUserId = newGlobalApiOwner ? newGlobalApiOwner.value : "";
-            const name = newGlobalApiName ? newGlobalApiName.value.trim() : "";
+            const productCode = newGlobalApiProduct ? newGlobalApiProduct.value : "";
             const ip = newGlobalApiIp ? newGlobalApiIp.value.trim() : "";
             const token = newGlobalApiToken.value.trim();
 
-            if (!ownerUserId || !name || !ip || !token) {
+            if (!ownerUserId || !productCode || !ip || !token) {
                 globalApiMsg.textContent = "Faltan datos obligatorios.";
                 globalApiMsg.className = "text-italic text-danger";
                 return;
@@ -367,7 +370,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
                 body: JSON.stringify({
                     owner_user_id: parseInt(ownerUserId, 10),
-                    name,
+                    product_code: productCode,
                     ip,
                     token
                 })
@@ -382,7 +385,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     } else if (newGlobalApiOwner) {
                         newGlobalApiOwner.value = "";
                     }
-                    if (newGlobalApiName) newGlobalApiName.value = "";
+                    if (newGlobalApiProduct) newGlobalApiProduct.value = "";
                     if (newGlobalApiIp) newGlobalApiIp.value = "";
                     newGlobalApiToken.value = "";
                     fetchGlobalApis();
@@ -413,6 +416,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const ownerUserId = editGlobalApiOwner ? editGlobalApiOwner.value : "";
             const payload = {
                 owner_user_id: ownerUserId ? parseInt(ownerUserId, 10) : null,
+                product_code: editGlobalApiProduct ? editGlobalApiProduct.value : "",
                 name: editGlobalApiName ? editGlobalApiName.value.trim() : "",
                 ip: editGlobalApiIp ? editGlobalApiIp.value.trim() : "",
                 token: editGlobalApiToken.value.trim()

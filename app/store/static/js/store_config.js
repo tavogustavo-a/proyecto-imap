@@ -10,6 +10,9 @@
   const VIEW_COMPACT = 'compact';
   const VIEW_TEXT = 'text';
   const VIEW_6 = 'view6';
+  const SECTION_TIENDA = 'tienda';
+  const SECTION_SERVICIOS = 'servicios';
+  const SECTION_PRODUCTOS = 'productos';
   const API_URL = '/tienda/api/store-front-ui-prefs';
 
   var __storePrefsSaveTimer = null;
@@ -183,9 +186,18 @@
       patch.storeView = local.storeView === 'table' ? VIEW_LIST : local.storeView;
       dirty = true;
     }
+    if (!__storePrefsMemory.storeSection && local.storeSection) {
+      patch.storeSection = local.storeSection;
+      dirty = true;
+    }
     if (dirty) {
       writePrefs(patch);
     }
+  }
+
+  function normalizeStoreSection(section) {
+    if (section === SECTION_SERVICIOS || section === SECTION_PRODUCTOS) return section;
+    return SECTION_TIENDA;
   }
 
   function normalizeStoreView(view) {
@@ -219,6 +231,29 @@
   window.storeFrontGetStoreView = function () {
     return normalizeStoreView(readPrefs().storeView);
   };
+  window.storeFrontGetSection = function () {
+    return normalizeStoreSection(readPrefs().storeSection);
+  };
+
+  window.storeFrontApplySection = function () {
+    const section = window.storeFrontGetSection();
+    if (document.body) document.body.setAttribute('data-store-section', section);
+    document.querySelectorAll('.store-section-tab').forEach(function (btn) {
+      const on = btn.getAttribute('data-store-section') === section;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  };
+
+  function bindStoreSectionTabs() {
+    document.querySelectorAll('.store-section-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const next = normalizeStoreSection(btn.getAttribute('data-store-section'));
+        writePrefs({ storeSection: next });
+        window.storeFrontApplySection();
+      });
+    });
+  }
 
   window.storeFrontApplyStoreView = function () {
     const wrap = document.getElementById('storeProductsWrap');
@@ -422,6 +457,8 @@
       migrateLocalStorageToServerOnce();
     }
     migrateLegacyPrefs();
+    window.storeFrontApplySection();
+    bindStoreSectionTabs();
     window.storeFrontApplyStoreView();
     window.storeFrontApplyPriceTablePanel();
     bindPriceTableCollapseToggle();

@@ -2,7 +2,7 @@
 
 {% block title %}{{ title }}{% endblock %}
 
-{% block head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20260906-gateways-v1"><meta name="csrf_token" content="{{ csrf_token() }}">{% endblock %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261202-regex-select"><meta name="csrf_token" content="{{ csrf_token() }}">{% endblock %}
 {% block content %}
 <div class="purchase-history-page purchase-history-admin admin-recargas-page"
      data-list-url="{{ url_for('store_bp.api_admin_balance_recharges') }}"
@@ -482,28 +482,28 @@
       <div class="admin-recarga-email-imap-form">
         <div class="admin-recarga-email-imap-form__row-pair">
           <div class="admin-recarga-email-imap-form__row">
-            <label for="adminRecargasNewImapHost" class="form-label">Host</label>
-            <input type="text" id="adminRecargasNewImapHost" name="admin_recargas_new_imap_host" class="form-control" placeholder="imap.gmail.com" autocomplete="off">
+            <label for="adminRecargasNewImapHost" class="sr-only">Host</label>
+            <input type="text" id="adminRecargasNewImapHost" name="admin_recargas_new_imap_host" class="form-control" placeholder="Host" autocomplete="off">
           </div>
           <div class="admin-recarga-email-imap-form__row admin-recarga-email-imap-form__row--port">
-            <label for="adminRecargasNewImapPort" class="form-label">Puerto</label>
-            <input type="number" id="adminRecargasNewImapPort" name="admin_recargas_new_imap_port" class="form-control" value="993" min="1" max="65535" autocomplete="off">
+            <label for="adminRecargasNewImapPort" class="sr-only">Puerto</label>
+            <input type="number" id="adminRecargasNewImapPort" name="admin_recargas_new_imap_port" class="form-control" value="993" min="1" max="65535" placeholder="Puerto" autocomplete="off">
           </div>
         </div>
         <div class="admin-recarga-email-imap-form__row-pair">
           <div class="admin-recarga-email-imap-form__row">
-            <label for="adminRecargasNewImapUser" class="form-label">Usuario</label>
-            <input type="text" id="adminRecargasNewImapUser" name="admin_recargas_new_imap_user" class="form-control" placeholder="correo@dominio.com" autocomplete="off">
+            <label for="adminRecargasNewImapUser" class="sr-only">Usuario</label>
+            <input type="text" id="adminRecargasNewImapUser" name="admin_recargas_new_imap_user" class="form-control" placeholder="Usuario" autocomplete="off">
           </div>
           <div class="admin-recarga-email-imap-form__row">
-            <label for="adminRecargasNewImapPass" class="form-label">Contraseña</label>
-            <input type="password" id="adminRecargasNewImapPass" name="admin_recargas_new_imap_pass" class="form-control" placeholder="Contraseña IMAP" autocomplete="new-password">
+            <label for="adminRecargasNewImapPass" class="sr-only">Contraseña</label>
+            <input type="password" id="adminRecargasNewImapPass" name="admin_recargas_new_imap_pass" class="form-control" placeholder="Contraseña" autocomplete="new-password">
           </div>
         </div>
         <div class="admin-recarga-email-imap-form__row-pair admin-recarga-email-imap-form__row-pair--folders">
           <div class="admin-recarga-email-imap-form__row admin-recarga-email-imap-form__row--folders">
-            <label for="adminRecargasNewImapFolders" class="form-label">Carpetas</label>
-            <input type="text" id="adminRecargasNewImapFolders" name="admin_recargas_new_imap_folders" class="form-control" value="INBOX" placeholder="INBOX" autocomplete="off">
+            <label for="adminRecargasNewImapFolders" class="sr-only">Carpetas</label>
+            <input type="text" id="adminRecargasNewImapFolders" name="admin_recargas_new_imap_folders" class="form-control" value="INBOX" placeholder="Carpetas" autocomplete="off">
           </div>
           <div class="admin-recarga-email-imap-form__actions">
             <button type="button" class="btn-panel btn-green btn-sm" id="adminRecargasCreateImapBtn">Agregar servidor</button>
@@ -520,18 +520,32 @@
         <table class="admin-pm-users-table" aria-label="Servidores IMAP">
           <thead>
             <tr>
-              <th scope="col">Host</th>
               <th scope="col">Usuario</th>
               <th scope="col">Carpetas</th>
               <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody id="adminRecargasEmailImapTableBody">
-            <tr><td colspan="4" class="admin-pm-users-empty">Cargando…</td></tr>
+            <tr><td colspan="3" class="admin-pm-users-empty">Cargando…</td></tr>
           </tbody>
         </table>
       </div>
       <p id="adminRecargasEmailImapModalMsg" class="admin-recarga-email-regex-modal-msg mb-0" role="status" aria-live="polite" hidden></p>
+    </div>
+  </div>
+
+  <div id="adminRecargasBuzonFoldersModal" class="admin-pm-users-modal admin-recarga-email-modal d-none" role="dialog" aria-modal="true" aria-labelledby="adminRecargasBuzonFoldersTitle" hidden>
+    <div class="admin-pm-users-modal__backdrop" data-buzon-folders-close="1"></div>
+    <div class="admin-pm-users-modal__panel admin-recarga-buzon-folders-panel">
+      <div class="admin-pm-users-modal__head admin-pm-users-modal__head--title-center">
+        <h2 id="adminRecargasBuzonFoldersTitle" class="admin-pm-users-modal__title">Carpetas del buzón</h2>
+        <button type="button" class="admin-pm-users-modal__close" data-buzon-folders-close="1" aria-label="Cerrar">&times;</button>
+      </div>
+      <p class="admin-recarga-buzon-folders-note">Marca las carpetas que la revisión de recargas va a consultar.</p>
+      <div id="adminRecargasBuzonFoldersList" class="admin-recarga-buzon-folders-list"></div>
+      <div class="admin-recarga-email-imap-form__actions">
+        <button type="button" class="btn-panel btn-green btn-sm" id="adminRecargasBuzonFoldersSave">Guardar</button>
+      </div>
     </div>
   </div>
 
@@ -546,27 +560,27 @@
         <input type="hidden" id="adminRecargasEditImapId" name="admin_recargas_edit_imap_id" value="">
         <div class="admin-recarga-email-imap-form__row-pair">
           <div class="admin-recarga-email-imap-form__row">
-            <label for="adminRecargasEditImapHost" class="form-label">Host</label>
-            <input type="text" id="adminRecargasEditImapHost" name="admin_recargas_edit_imap_host" class="form-control" placeholder="imap.gmail.com" autocomplete="off" required>
+            <label for="adminRecargasEditImapHost" class="sr-only">Host</label>
+            <input type="text" id="adminRecargasEditImapHost" name="admin_recargas_edit_imap_host" class="form-control" placeholder="Host" autocomplete="off" required>
           </div>
           <div class="admin-recarga-email-imap-form__row admin-recarga-email-imap-form__row--port">
-            <label for="adminRecargasEditImapPort" class="form-label">Puerto</label>
-            <input type="number" id="adminRecargasEditImapPort" name="admin_recargas_edit_imap_port" class="form-control" value="993" min="1" max="65535" autocomplete="off" required>
+            <label for="adminRecargasEditImapPort" class="sr-only">Puerto</label>
+            <input type="number" id="adminRecargasEditImapPort" name="admin_recargas_edit_imap_port" class="form-control" value="993" min="1" max="65535" placeholder="Puerto" autocomplete="off" required>
           </div>
         </div>
         <div class="admin-recarga-email-imap-form__row-pair">
           <div class="admin-recarga-email-imap-form__row">
-            <label for="adminRecargasEditImapUser" class="form-label">Usuario</label>
-            <input type="text" id="adminRecargasEditImapUser" name="admin_recargas_edit_imap_user" class="form-control" placeholder="correo@dominio.com" autocomplete="off" required>
+            <label for="adminRecargasEditImapUser" class="sr-only">Usuario</label>
+            <input type="text" id="adminRecargasEditImapUser" name="admin_recargas_edit_imap_user" class="form-control" placeholder="Usuario" autocomplete="off" required>
           </div>
           <div class="admin-recarga-email-imap-form__row">
-            <label for="adminRecargasEditImapPass" class="form-label">Contraseña</label>
-            <input type="password" id="adminRecargasEditImapPass" name="admin_recargas_edit_imap_pass" class="form-control" placeholder="Dejar vacío para no cambiar" autocomplete="new-password">
+            <label for="adminRecargasEditImapPass" class="sr-only">Contraseña</label>
+            <input type="password" id="adminRecargasEditImapPass" name="admin_recargas_edit_imap_pass" class="form-control" placeholder="Contraseña" autocomplete="new-password">
           </div>
         </div>
         <div class="admin-recarga-email-imap-form__row">
-          <label for="adminRecargasEditImapFolders" class="form-label">Carpetas</label>
-          <input type="text" id="adminRecargasEditImapFolders" name="admin_recargas_edit_imap_folders" class="form-control" value="INBOX" placeholder="INBOX" autocomplete="off" required>
+          <label for="adminRecargasEditImapFolders" class="sr-only">Carpetas</label>
+          <input type="text" id="adminRecargasEditImapFolders" name="admin_recargas_edit_imap_folders" class="form-control" value="INBOX" placeholder="Carpetas" autocomplete="off" required>
         </div>
         <div class="admin-recarga-email-imap-form__actions">
           <button type="submit" class="btn-panel btn-green btn-sm" id="adminRecargasUpdateImapBtn">Actualizar</button>
@@ -584,5 +598,5 @@
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_cleanup.js') }}?v=20260611-cleanup-mobile" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_saldo.js') }}?v=20260906-gateways-v1" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_auto_email.js') }}?v=20260607-regex-display-label" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_auto_email.js') }}?v=20261203-settings-json" defer></script>
 {% endblock %}

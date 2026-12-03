@@ -1745,6 +1745,7 @@ def api_admin_licencias_ui_prefs():
 
 
 _STORE_FRONT_VIEWS = frozenset({'grid', 'list', 'compact', 'text', 'view6'})
+_STORE_FRONT_SECTIONS = frozenset({'tienda', 'servicios', 'productos'})
 _CODIGOS_VIEWS = frozenset({'cards', 'compact', 'grid', 'table', 'icons'})
 
 
@@ -1771,6 +1772,9 @@ def _sanitize_store_front_ui_prefs(raw):
         view = 'list'
     if isinstance(view, str) and view in _STORE_FRONT_VIEWS:
         out['storeView'] = view
+    section = raw.get('storeSection')
+    if isinstance(section, str) and section in _STORE_FRONT_SECTIONS:
+        out['storeSection'] = section
     return out
 
 
@@ -2321,6 +2325,12 @@ def store_front():
         sp = getattr(user, 'store_front_ui_prefs', None)
         if isinstance(sp, dict):
             store_front_ui_prefs = _sanitize_store_front_ui_prefs(sp)
+    saldo_cupon_ready = False
+    try:
+        from app.store.balance_coupons import notas_configured
+        saldo_cupon_ready = bool(notas_configured())
+    except Exception:
+        saldo_cupon_ready = False
     resp = make_response(render_template(
         'store_front.html',
         products=products,
@@ -2343,6 +2353,7 @@ def store_front():
         limite_deuda_cop=limite_deuda_cop,
         store_front_ui_prefs=store_front_ui_prefs,
         store_view_only=store_view_only,
+        saldo_cupon_ready=saldo_cupon_ready,
     ))
     _attach_document_no_store_headers(resp)
     return resp
@@ -5348,6 +5359,223 @@ def admin_proveedores_anadir_fuera():
         'admin_proveedores_anadir_fuera.html',
         title='proveedores fuera',
     )
+
+
+@store_bp.route('/admin/panel-bemovil', endpoint='admin_panel_bemovil')
+@admin_required
+def admin_panel_bemovil():
+    """Plantilla admin: Panel Bemovil (contenido pendiente)."""
+    return render_template(
+        'admin_panel_bemovil.html',
+        title='Panel Bemovil',
+    )
+
+
+def _bemovil_json(payload, status=200):
+    return _attach_private_no_cache_headers(jsonify(payload)), status
+
+
+@store_bp.route('/api/bemovil/status', methods=['POST'])
+@csrf_exempt_route
+@admin_required
+def api_bemovil_status():
+    from app.store.bemovil_client import BemovilError, business_summary, configured
+
+    if not configured():
+        return _bemovil_json({
+            'ok': False,
+            'configured': False,
+            'message': '',
+        })
+    try:
+        summary = business_summary()
+    except BemovilError as exc:
+        return _bemovil_json({'ok': False, 'configured': True, 'message': str(exc)}, exc.status if exc.status < 500 else 502)
+    except requests.RequestException:
+        return _bemovil_json({'ok': False, 'configured': True, 'message': 'No hubo respuesta de Bemovil.'}, 502)
+    return _bemovil_json({'ok': True, 'configured': True, 'business': summary})
+
+
+@store_bp.route('/api/bemovil/products', methods=['POST'])
+@csrf_exempt_route
+@admin_required
+def api_bemovil_products():
+    from app.store.bemovil_client import BemovilError, post, product_rows
+
+    body = request.get_json(silent=True) or {}
+    data = body.get('data') if isinstance(body.get('data'), dict) else {}
+    query = {'limit': 200}
+    search = str(data.get('search') or '').strip()
+    if search:
+        query['search'] = search[:40]
+    if data.get('categoryId') not in (None, ''):
+        try:
+            query['categoryId'] = int(data.get('categoryId'))
+        except (TypeError, ValueError):
+            pass
+    try:
+        payload = post('/api/v1/products/list', query)
+    except BemovilError as exc:
+        return _bemovil_json({'ok': False, 'message': str(exc)}, exc.status if exc.status < 500 else 502)
+    except requests.RequestException:
+        return _bemovil_json({'ok': False, 'message': 'No hubo respuesta de Bemovil.'}, 502)
+    return _bemovil_json({'ok': True, 'products': product_rows(payload)})
+
+
+@store_bp.route('/api/bemovil/product', methods=['POST'])
+@csrf_exempt_route
+@admin_required
+def api_bemovil_product():
+    from app.store.bemovil_client import BemovilError, post
+
+    body = request.get_json(silent=True) or {}
+    try:
+        product_id = int(body.get('productId') or 0)
+    except (TypeError, ValueError):
+        product_id = 0
+    if product_id <= 0:
+        return _bemovil_json({'ok': False, 'message': 'Producto inválido.'}, 400)
+    try:
+        payload = post('/api/v1/products/get', {'productId': product_id})
+    except BemovilError as exc:
+        return _bemovil_json({'ok': False, 'message': str(exc)}, exc.status if exc.status < 500 else 502)
+    except requests.RequestException:
+        return _bemovil_json({'ok': False, 'message': 'No hubo respuesta de Bemovil.'}, 502)
+    return _bemovil_json({'ok': True, 'product': payload.get('data')})
+
+
+@store_bp.route('/api/bemovil/query', methods=['POST'])
+@csrf_exempt_route
+@admin_required
+def api_bemovil_query():
+    from app.store.bemovil_client import BemovilError, clean_sale_data, post
+
+    try:
+        data = clean_sale_data((request.get_json(silent=True) or {}).get('data'))
+        payload = post('/api/v1/transactions/query', data)
+    except BemovilError as exc:
+        return _bemovil_json({'ok': False, 'message': str(exc)}, exc.status if exc.status < 500 else 502)
+    except requests.RequestException:
+        return _bemovil_json({'ok': False, 'message': 'No hubo respuesta de Bemovil.'}, 502)
+    return _bemovil_json({'ok': True, 'result': payload})
+
+
+@store_bp.route('/api/bemovil/sell', methods=['POST'])
+@csrf_exempt_route
+@admin_required
+def api_bemovil_sell():
+    from app.store.bemovil_client import BemovilError, clean_sale_data, new_sale_id, post
+
+    sale_id = new_sale_id()
+    try:
+        data = clean_sale_data((request.get_json(silent=True) or {}).get('data'))
+        payload = post('/api/v1/transactions/sell', data, {'_id': sale_id})
+    except BemovilError as exc:
+        return _bemovil_json({'ok': False, 'message': str(exc)}, exc.status if exc.status < 500 else 502)
+    except requests.RequestException:
+        return _bemovil_json({'ok': False, 'message': 'No hubo respuesta de Bemovil.'}, 502)
+    result = payload.get('data') if isinstance(payload.get('data'), dict) else {}
+    return _bemovil_json({
+        'ok': True,
+        'message': payload.get('message') or 'Exitoso',
+        'transactionId': result.get('transactionId') or '',
+        'saleId': sale_id,
+    })
+
+
+@store_bp.route('/api/saldo-cupon/status', methods=['GET'])
+@admin_required
+def api_saldo_cupon_status():
+    from app.store.balance_coupons import saldo_cupon_ready
+
+    return jsonify({'ok': True, 'ready': saldo_cupon_ready()})
+
+
+@store_bp.route('/api/saldo-cupon', methods=['POST'])
+@csrf_exempt_route
+@admin_required
+def api_saldo_cupon_create():
+    from app.store.balance_coupons import (
+        create_balance_coupon,
+        ensure_balance_coupon_schema,
+        normalize_code,
+        notas_configured,
+    )
+    from app.store.models import BalanceCoupon
+
+    if not notas_configured():
+        return jsonify({'ok': False, 'message': 'Notas Tupremiumm no está configurado en la API.'}), 400
+    if not ensure_balance_coupon_schema():
+        return jsonify({'ok': False, 'message': 'No se pudo preparar el cupón.'}), 500
+    data = request.get_json(silent=True) or {}
+    try:
+        amount = round(float(data.get('amount')), 2)
+        uses = int(data.get('uses') or 1)
+        days = int(data.get('days') or 0)
+    except (TypeError, ValueError):
+        return jsonify({'ok': False, 'message': 'Escribe el saldo y los usos.'}), 400
+    if amount <= 0 or amount > 100000000 or uses < 1 or uses > 1000 or days < 0:
+        return jsonify({'ok': False, 'message': 'Revisa el saldo, los usos y los días.'}), 400
+    code = normalize_code(data.get('code'))
+    if len(code) < 7 or len(code) > 16:
+        return jsonify({
+            'ok': False,
+            'message': 'El código debe tener entre 7 y 16 letras o números.',
+        }), 400
+    if BalanceCoupon.query.filter_by(code=code).first():
+        return jsonify({'ok': False, 'message': 'Usa otro código. Ese ya fue creado o usado.'}), 409
+    admin = User.query.filter_by(username=session.get('username')).first()
+    if not admin:
+        return jsonify({'ok': False, 'message': 'No se encontró el administrador.'}), 404
+    try:
+        row, balance, currency = create_balance_coupon(admin, amount, code, uses, days)
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({'ok': False, 'message': str(exc)}), 400
+    except Exception as exc:
+        db.session.rollback()
+        if 'ya existe' in str(exc).lower():
+            return jsonify({'ok': False, 'message': 'Usa otro código. Ese ya fue creado o usado.'}), 409
+        return jsonify({'ok': False, 'message': 'El bloc no guardó el cupón. No se descontó el saldo.'}), 502
+    return jsonify({
+        'ok': True,
+        'message': f'Cupón {row.code} pendiente en el bloc.',
+        'code': row.code,
+        'balance': balance,
+        'currency': currency,
+    })
+
+
+@store_bp.route('/api/saldo-cupon/cancel', methods=['POST'])
+@csrf_exempt_route
+@admin_required
+def api_saldo_cupon_cancel():
+    from app.store.balance_coupons import cancel_balance_coupon, ensure_balance_coupon_schema
+    from app.store.models import BalanceCoupon
+
+    if not ensure_balance_coupon_schema():
+        return jsonify({'ok': False, 'message': 'No se pudo preparar el cupón.'}), 500
+    data = request.get_json(silent=True) or {}
+    try:
+        coupon_id = int(data.get('id') or 0)
+    except (TypeError, ValueError):
+        coupon_id = 0
+    row = BalanceCoupon.query.get(coupon_id) if coupon_id else None
+    if not row:
+        return jsonify({'ok': False, 'message': 'Ese cupón no está.'}), 404
+    try:
+        cancel_balance_coupon(row)
+    except ValueError as exc:
+        used = "ya se usó" in str(exc).lower() or (row.status or "") == "used"
+        return jsonify({
+            'ok': False,
+            'message': str(exc),
+            'status': 'used' if used else row.status or '',
+        }), 409
+    except Exception:
+        db.session.rollback()
+        return jsonify({'ok': False, 'message': 'No se pudo dejar inactivo en el bloc. El saldo sigue reservado.'}), 502
+    return jsonify({'ok': True, 'message': 'Cupón cancelado. El saldo volvió a la tienda y quedó inactivo en el bloc.'})
 
 
 @store_bp.route('/admin/sms')
@@ -11562,13 +11790,28 @@ def api_admin_balance_recharge_email_review_settings():
         list_imap_server_options,
         list_payment_method_options,
         buzon_enabled,
+        buzon_folders,
+        buzon_folder_catalog,
     )
 
     settings = get_email_review_settings()
+    try:
+        catalog = buzon_folder_catalog()
+        folders = buzon_folders()
+    except Exception:
+        current_app.logger.exception('Catálogo de carpetas del buzón')
+        catalog = [
+            {'value': 'inbox', 'label': 'Recibidos'},
+            {'value': 'trash', 'label': 'Papelera'},
+            {'value': 'spam', 'label': 'Spam'},
+        ]
+        folders = ['inbox']
     return jsonify({
         'success': True,
         'settings': settings,
         'buzon_enabled': buzon_enabled(),
+        'buzon_folders': folders,
+        'buzon_folder_catalog': catalog,
         'regex_entries': list_email_regex_entries(),
         'imap_options': list_imap_server_options(),
         'payment_method_options': list_payment_method_options(),
@@ -11661,17 +11904,29 @@ def api_admin_balance_recharge_email_review_regex_item(entry_id):
 @store_bp.route('/api/admin/balance-recharge/email-review/buzon', methods=['POST'])
 @admin_required
 def api_admin_balance_recharge_email_review_buzon():
-    from app.store.balance_recharge_email_review import set_buzon_enabled, buzon_enabled
+    from app.store.balance_recharge_email_review import (
+        set_buzon_enabled,
+        set_buzon_folders,
+        buzon_enabled,
+        buzon_folders,
+    )
 
     data = request.get_json(silent=True) or {}
-    if 'enabled' not in data:
-        return jsonify({'success': False, 'message': 'Indica enabled true/false.'}), 400
-    enabled = bool(data.get('enabled'))
-    set_buzon_enabled(enabled)
+    if 'enabled' not in data and 'folders' not in data:
+        return jsonify({'success': False, 'message': 'Indica el estado o las carpetas.'}), 400
+    message = 'Buzón actualizado.'
+    if 'folders' in data:
+        set_buzon_folders(data.get('folders'))
+        message = 'Carpetas del buzón guardadas.'
+    if 'enabled' in data:
+        enabled = bool(data.get('enabled'))
+        set_buzon_enabled(enabled)
+        message = 'Consulta al buzón ' + ('activada' if enabled else 'desactivada') + '.'
     return jsonify({
         'success': True,
         'buzon_enabled': buzon_enabled(),
-        'message': 'Consulta al buzón IMAP ' + ('activada' if enabled else 'desactivada') + '.',
+        'buzon_folders': buzon_folders(),
+        'message': message,
     })
 
 

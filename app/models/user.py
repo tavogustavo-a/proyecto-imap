@@ -376,10 +376,31 @@ class RememberDevice(db.Model):
     )
 
 
+# Proyectos que IMAP reconoce. El código viaja con la API vinculada.
+# channel=buzon usa el buzón de este proyecto; path es el endpoint que guarda.
+LINKED_PRODUCT_CATALOG = (
+    {
+        "code": "bloc_notas",
+        "label": "Notas Tupremiumm",
+        "channel": "buzon",
+        "path": "/api/partner/v1/mailbox/recent/",
+    },
+)
+
+
+def linked_product_by_code(code):
+    key = (code or "").strip()
+    for item in LINKED_PRODUCT_CATALOG:
+        if item["code"] == key:
+            return item
+    return None
+
+
 class LinkedProject(db.Model):
     """
     Almacena URLs y tokens de otros proyectos vinculados a un usuario.
     Permite realizar búsquedas cruzadas entre diferentes plataformas.
+    product_code identifica el proyecto (bloc_notas, …) y balance es su saldo en IMAP.
     """
     __tablename__ = "linked_projects"
 
@@ -388,6 +409,8 @@ class LinkedProject(db.Model):
     name = db.Column(db.String(100), nullable=False)
     url = db.Column(db.String(255), nullable=False)
     token = db.Column(db.String(255), nullable=False)
+    product_code = db.Column(db.String(40), nullable=True)
+    balance = db.Column(db.Float, nullable=False, default=0)
     enabled = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 

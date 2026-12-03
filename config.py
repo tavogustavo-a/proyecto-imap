@@ -179,6 +179,13 @@ class Config:
     # Obligatoria en el endpoint /api/sms/android-receive (BD o esta env).
     ANDROID_SMS_API_KEY = os.getenv("ANDROID_SMS_API_KEY", None)
 
+    # Bemovil (distribuidor). Token de staging o producción, o celular y clave del portal.
+    BEMOVIL_API_BASE = os.getenv("BEMOVIL_API_BASE", "https://apiv2.bemovil.net").rstrip("/")
+    BEMOVIL_TOKEN = os.getenv("BEMOVIL_TOKEN", None)
+    BEMOVIL_CELLPHONE = os.getenv("BEMOVIL_CELLPHONE", None)
+    BEMOVIL_PASSWORD = os.getenv("BEMOVIL_PASSWORD", None)
+    BEMOVIL_COUNTRY = os.getenv("BEMOVIL_COUNTRY", "CO")
+
     # Push nativo app Android (FCM HTTP v1 — cuenta de servicio).
     # Ruta al JSON de Firebase → Project settings → Service accounts → Generate new private key.
     FCM_SERVICE_ACCOUNT_FILE = os.getenv("FCM_SERVICE_ACCOUNT_FILE", None)

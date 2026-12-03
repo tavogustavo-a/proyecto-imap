@@ -537,8 +537,61 @@
         addBtn.click();
       }
     });
+    var apiModal = document.getElementById('apiEnabledModal');
+    var apiModalTitle = document.getElementById('apiEnabledModalTitle');
+    var apiModalText = document.getElementById('apiEnabledModalText');
+    var apiModalOk = document.getElementById('apiEnabledOk');
+    var apiModalCancel = document.getElementById('apiEnabledCancel');
+    var apiPending = null;
+
+    function closeApiModal() {
+      apiPending = null;
+      if (apiModal) apiModal.hidden = true;
+    }
+
+    function openApiModal(turningOn) {
+      if (!apiModal || !apiModalTitle || !apiModalText || !apiModalOk) {
+        chk.checked = turningOn;
+        persist(turningOn ? 'API activa.' : 'API desactivada.');
+        return;
+      }
+      apiPending = turningOn;
+      apiModalTitle.textContent = turningOn ? 'Activar la API' : 'Desactivar la API';
+      apiModalText.textContent = turningOn
+        ? 'Los endpoints vuelven a responder para las IPs permitidas.'
+        : 'Todos los endpoints responderán 503 hasta que la vuelvas a activar.';
+      apiModalOk.textContent = turningOn ? 'Activar' : 'Desactivar';
+      apiModalOk.classList.toggle('is-off', !turningOn);
+      apiModal.hidden = false;
+      apiModalOk.focus();
+    }
+
     chk.addEventListener('change', function () {
-      persist(chk.checked ? 'API activa.' : 'API desactivada.');
+      var turningOn = chk.checked;
+      chk.checked = !turningOn;
+      openApiModal(turningOn);
+    });
+    if (apiModalOk) {
+      apiModalOk.addEventListener('click', function () {
+        if (apiPending === null || saving) return;
+        var turningOn = apiPending;
+        chk.checked = turningOn;
+        closeApiModal();
+        persist(turningOn ? 'API activa.' : 'API desactivada.').then(function (ok) {
+          if (!ok) chk.checked = !turningOn;
+        });
+      });
+    }
+    if (apiModalCancel) {
+      apiModalCancel.addEventListener('click', closeApiModal);
+    }
+    if (apiModal) {
+      apiModal.addEventListener('click', function (event) {
+        if (event.target === apiModal) closeApiModal();
+      });
+    }
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && apiModal && !apiModal.hidden) closeApiModal();
     });
 
     renderIps();

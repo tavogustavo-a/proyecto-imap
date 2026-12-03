@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from app.models import ReceivedEmail
 from app.store.balance_recharge_analyzer import (
@@ -682,7 +682,17 @@ def _fetch_buzon_emails(
     *,
     since_date: date | None = None,
 ) -> list[dict[str, Any]]:
-    q = ReceivedEmail.query.filter(ReceivedEmail.deleted.is_(False))
+    from app.models.email_buzon import EmailTag
+    from app.services.search_service import _received_email_in_folders
+    from app.store.balance_recharge_email_review import buzon_folders
+
+    folder_keys = buzon_folders()
+    if not folder_keys:
+        return []
+    spam_tag = EmailTag.query.filter(func.lower(EmailTag.name) == 'spam').first()
+    q = ReceivedEmail.query
+    if 'trash' not in folder_keys:
+        q = q.filter(ReceivedEmail.deleted.is_(False))
     cutoffs: list[datetime] = []
     if limit_days > 0:
         cutoffs.append(datetime.now(timezone.utc) - timedelta(days=int(limit_days)))
@@ -700,8 +710,11 @@ def _fetch_buzon_emails(
         conds = [ReceivedEmail.from_email.ilike(f'%{s}%') for s in sender_filters]
         q = q.filter(or_(*conds))
     rows = q.order_by(ReceivedEmail.received_at.desc()).limit(_MAX_BUZON_ROWS).all()
+    spam_id = spam_tag.id if spam_tag else None
     out: list[dict[str, Any]] = []
     for email in rows:
+        if not _received_email_in_folders(email, folder_keys, spam_id):
+            continue
         rdt = email.received_at
         if rdt is None:
             rdt = datetime.now(timezone.utc)

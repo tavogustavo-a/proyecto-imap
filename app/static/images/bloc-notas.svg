@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" role="img" aria-label="Notas Tupremiumm">
+  <rect x="36" y="8" width="92" height="64" rx="6" fill="#ffffff"/>
+  <rect x="36" y="8" width="16" height="64" rx="6" fill="#e8edf5"/>
+  <circle cx="44" cy="22" r="3.2" fill="#0f172a"/>
+  <circle cx="44" cy="40" r="3.2" fill="#0f172a"/>
+  <circle cx="44" cy="58" r="3.2" fill="#0f172a"/>
+  <path d="M62 26 h52 M62 38 h52 M62 50 h34" fill="none" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M112 46 l16 16 -8 2 -10 -16 z" fill="#f59e0b" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M124 58 l6 6" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+</svg>

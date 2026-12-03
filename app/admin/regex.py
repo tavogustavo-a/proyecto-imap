@@ -94,6 +94,8 @@ def netflix_link_action_label(regex_row):
         return 'Aprobar inicio de sesión'
     if 'confirma tu nuevo inicio de sesion en crunchyroll' in description_plain:
         return 'Aprobar inicio de sesión'
+    if 'confirma tu nuevo inicio de sesion en max' in description_plain or 'confirma tu nuevo inicio de sesion en hbo' in description_plain:
+        return 'Aprobar inicio de sesión'
     if 'ingresar con link ha spotify' in description_plain:
         return 'Aprobar inicio de sesión'
     sender = str(getattr(regex_row, 'sender', '') or '').lower()
@@ -178,4 +180,33 @@ def extract_regex(mail_dict, regexes):
         except re.error:
             pass
 
+    _prefer_max_login_over_code(results, regexes)
     return results
+
+
+def _plain_regex_description(regex_row):
+    text = re.sub(r'\s+', ' ', str(getattr(regex_row, 'description', '') or '')).casefold()
+    for src, dst in (('á', 'a'), ('é', 'e'), ('í', 'i'), ('ó', 'o'), ('ú', 'u')):
+        text = text.replace(src, dst)
+    return text
+
+
+def _prefer_max_login_over_code(results, regexes):
+    """Si el correo es el de confirmar inicio en Max/HBO, ese regex gana al de código."""
+    if not results:
+        return
+    by_id = {row.id: row for row in regexes}
+    has_login = False
+    code_ids = []
+    for regex_id in results:
+        row = by_id.get(regex_id)
+        if row is None:
+            continue
+        plain = _plain_regex_description(row)
+        if 'confirma tu nuevo inicio de sesion en max' in plain or 'confirma tu nuevo inicio de sesion en hbo' in plain:
+            has_login = True
+        if plain == 'codigo max/hbo':
+            code_ids.append(regex_id)
+    if has_login:
+        for regex_id in code_ids:
+            results.pop(regex_id, None)

@@ -2,7 +2,9 @@
 
 {% block title %}Tienda Pública{% endblock %}
 
-{% block head %}{{ super() }}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261029-store-search-height"><link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}"><meta name="csrf_token" content="{{ csrf_token() }}">{% endblock %}
+{% block body_attrs %}data-store-section="{% if (store_front_ui_prefs or {}).get('storeSection') in ('servicios', 'productos') %}{{ (store_front_ui_prefs or {}).get('storeSection') }}{% else %}tienda{% endif %}"{% endblock %}
+
+{% block head %}{{ super() }}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261203-card-dos"><link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}"><meta name="csrf_token" content="{{ csrf_token() }}">{% endblock %}
 {% block content %}
 {% set store_can_buy = current_user and not (store_view_only|default(false)) %}
 <div class="container container-max-width-900 store-light store-front-main">
@@ -60,6 +62,117 @@
     <div id="menuOverlay" class="menu-overlay"></div>
   {% endif %}
 
+  <div class="store-section-tabs" role="tablist" aria-label="Secciones de la tienda">
+    <button type="button" class="store-section-tab" role="tab" data-store-section="tienda" aria-selected="false">Tienda pública</button>
+    <button type="button" class="store-section-tab" role="tab" data-store-section="servicios" aria-selected="false">Servicios y recarga</button>
+    <button type="button" class="store-section-tab" role="tab" data-store-section="productos" aria-selected="false">Nuestros productos</button>
+  </div>
+
+  {% if is_admin %}
+  <section id="bemovilServicios" class="store-section--servicios bemovil-panel" aria-label="Servicios y recarga Bemovil"
+           data-status-url="{{ url_for('store_bp.api_bemovil_status') }}"
+           data-products-url="{{ url_for('store_bp.api_bemovil_products') }}"
+           data-product-url="{{ url_for('store_bp.api_bemovil_product') }}"
+           data-query-url="{{ url_for('store_bp.api_bemovil_query') }}"
+           data-sell-url="{{ url_for('store_bp.api_bemovil_sell') }}">
+    <p id="bemovilStatus" class="bemovil-status"></p>
+    <div class="bemovil-tools">
+      <label class="sr-only" for="bemovilSearch">Buscar producto Bemovil</label>
+      <input type="search" id="bemovilSearch" class="search-input" placeholder="Buscar recarga o servicio" autocomplete="off">
+      <button type="button" id="bemovilReload" class="store-section-tab is-active">Actualizar</button>
+    </div>
+    <label class="bemovil-label" for="bemovilProduct">Producto</label>
+    <select id="bemovilProduct" class="search-input"></select>
+    <div id="bemovilFields" class="bemovil-fields"></div>
+    <div class="bemovil-actions">
+      <button type="button" id="bemovilQuery" class="store-section-tab">Consultar</button>
+      <button type="button" id="bemovilSell" class="store-section-tab is-active">Vender</button>
+    </div>
+    <p id="bemovilResult" class="bemovil-result" aria-live="polite"></p>
+  </section>
+  {% endif %}
+
+  {% if saldo_cupon_ready %}
+  <section id="saldoCuponProductos" class="store-section--productos" aria-label="Nuestros productos"
+           data-create-url="{{ url_for('store_bp.api_saldo_cupon_create') }}"
+           data-ready="1">
+    <div class="store-products-wrap store-products-wrap--view-grid d-flex flex-wrap gap-1">
+      <div class="card product-texture-bg product-card product-card--saldo">
+        <div class="product-img-container">
+          <img src="{{ url_for('static', filename='images/bloc-notas.svg') }}?v=20261203-notas" alt="Notas Tupremiumm" class="product-img">
+        </div>
+        <div class="product-card-name-col">
+          <div class="product-name">Notas Tupremiumm</div>
+        </div>
+        <div class="product-card-actions-col">
+          <div class="product-card-qty-add-row d-flex align-items-center justify-content-center">
+            {% if is_admin %}
+            <button type="button" id="saldoCuponOpen" class="saldo-cupon-open" title="Comprar saldo" aria-label="Comprar saldo" aria-haspopup="dialog">
+              <i class="fas fa-ticket-alt" aria-hidden="true"></i>
+              <span>Comprar saldo</span>
+            </button>
+            {% endif %}
+            <div class="notas-project-url-row">
+              <a class="notas-project-url" href="https://notas.tupremiumm.com/" target="_blank" rel="noopener noreferrer">notas.tupremiumm.com</a>
+              <button type="button" id="notasProjectCopy" class="notas-project-copy" title="Copiar" aria-label="Copiar notas.tupremiumm.com" data-copy="https://notas.tupremiumm.com/">
+                <i class="fas fa-copy" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% if is_admin %}
+    <div id="saldoCuponModal" class="saldo-cupon-modal" hidden>
+      <div class="saldo-cupon-modal__card" role="dialog" aria-modal="true" aria-labelledby="saldoCuponTitle">
+        <div class="saldo-cupon-modal__head">
+          <h3 id="saldoCuponTitle" class="saldo-cupon-panel__title">Crear saldo cupón <button type="button" id="saldoCuponInfo" class="saldo-cupon-info-btn" title="Qué hace cada campo" aria-label="Qué hace cada campo" aria-haspopup="dialog" aria-controls="saldoCuponInfoModal"><i class="fas fa-info-circle" aria-hidden="true"></i></button></h3>
+          <button type="button" id="saldoCuponClose" class="saldo-cupon-close" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="saldo-cupon-line">
+          <label class="saldo-cupon-label" for="saldoCuponAmount">Monto</label>
+          <input type="number" id="saldoCuponAmount" class="search-input" min="0.01" step="0.01" placeholder="Monto" size="8" autocomplete="off">
+        </div>
+        <div class="saldo-cupon-line">
+          <label class="saldo-cupon-label" for="saldoCuponUses">Usos</label>
+          <input type="number" id="saldoCuponUses" class="search-input" min="1" step="1" value="1" size="4" autocomplete="off">
+        </div>
+        <div class="saldo-cupon-line">
+          <label class="saldo-cupon-label" for="saldoCuponDays">Días (opcional)</label>
+          <input type="number" id="saldoCuponDays" class="search-input" min="0" step="1" placeholder="Sin vencimiento" size="16" autocomplete="off">
+        </div>
+        <div class="saldo-cupon-line">
+          <label class="saldo-cupon-label" for="saldoCuponCode">Código</label>
+          <div class="saldo-cupon-code-wrap">
+            <input type="text" id="saldoCuponCode" class="search-input" placeholder="Código" maxlength="16" minlength="7" autocomplete="off" required spellcheck="false">
+            <button type="button" id="saldoCuponGen" class="saldo-cupon-gen" title="Generar código" aria-label="Generar código"><i class="fas fa-sync-alt" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <div class="saldo-cupon-actions">
+          <button type="button" id="saldoCuponSave" class="saldo-cupon-save">Crear</button>
+        </div>
+        <p id="saldoCuponMsg" class="saldo-cupon-msg" role="status"></p>
+      </div>
+    </div>
+    <div id="saldoCuponInfoModal" class="saldo-cupon-info-modal" hidden>
+      <div class="saldo-cupon-modal__card saldo-cupon-info-card" role="dialog" aria-modal="true" aria-labelledby="saldoCuponInfoTitle">
+        <div class="saldo-cupon-modal__head">
+          <h3 id="saldoCuponInfoTitle" class="saldo-cupon-panel__title">Crear saldo cupón</h3>
+          <button type="button" id="saldoCuponInfoClose" class="saldo-cupon-close" aria-label="Cerrar">&times;</button>
+        </div>
+        <div class="saldo-cupon-info">
+          <p><strong>Monto.</strong> El saldo que reserva la tienda y que entrega el cupón.</p>
+          <p><strong>Usos.</strong> Cuántas veces se puede usar. Para usuarios y sub-usuarios queda en 1.</p>
+          <p><strong>Días (opcional).</strong> Si lo dejas vacío, no vence.</p>
+          <p><strong>Código.</strong> Se genera solo, de 8 caracteres. Puedes cambiarlo: entre 7 y 16 letras o números. El icono crea otro. Si ya se creó o se usó, hay que poner otro.</p>
+          <p>Mientras nadie lo use se puede revertir: en Historial de compras la ✕ devuelve el saldo y el cupón queda inactivo en el bloc. Si ya se usó, no se puede cancelar.</p>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {% if store_view_only|default(false) %}
   <div class="store-view-only-banner" role="status">
     Solo visualización: puedes ver productos y existencias. No puedes comprar ni reservar.
@@ -67,7 +180,7 @@
   {% endif %}
 
   <!-- Form de búsqueda -->
-  <div class="search-form-container">
+  <div class="search-form-container store-section--tienda">
     <form id="ajax-search-form" class="mb-05" name="storeSearchForm">
       <div class="d-flex gap-05 store-search-actions">
         <label for="searchStoreInput" class="sr-only">Buscar producto</label>
@@ -98,7 +211,7 @@
 
   {% if products and store_can_buy %}
   {% set tipo_precio_table = (tipo_precio_store|default('usd'))|lower %}
-  <div id="storePriceTablePanel" class="store-price-table-panel" hidden>
+  <div id="storePriceTablePanel" class="store-price-table-panel store-section--tienda" hidden>
     <div class="store-price-table-panel__toolbar">
       <span class="store-price-table-panel__title">Cuentas y precios</span>
       <button
@@ -185,7 +298,7 @@
   {%- endmacro %}
   <span id="storeRenewCustomerHelp" class="sr-only" hidden>{{ renew_customer_help_text }}</span>
 
-  <div id="storeProductsWrap" class="store-products-wrap store-products-wrap--view-grid d-flex flex-wrap gap-1">
+  <div id="storeProductsWrap" class="store-products-wrap store-products-wrap--view-grid d-flex flex-wrap gap-1 store-section--tienda">
     {# is_admin ya está disponible desde el context processor #}
     {% set tipo_precio = (tipo_precio_store|default('usd'))|lower %}
     <div id="storeCatalogFullTableWrap" class="store-catalog-full-table-wrap" hidden aria-hidden="true">
@@ -403,7 +516,7 @@
 
   <!-- Resumen visual de productos seleccionados para procesar pago -->
   {% if not store_view_only|default(false) %}
-  <div id="resumenPago" class="resumen-pago-modern">
+  <div id="resumenPago" class="resumen-pago-modern store-section--tienda">
     <div class="resumen-header">
       <h4 class="resumen-title">
         <i class="fas fa-shopping-cart"></i>
@@ -480,7 +593,7 @@
 </div>
 
 <!-- Contorno aparte: Anuncios (debajo de tienda/resumen, encima de cupones) -->
-<div id="storeAnunciosPanel" class="container container-max-width-900 store-anuncios-panel mx-auto d-none" hidden>
+<div id="storeAnunciosPanel" class="container container-max-width-900 store-anuncios-panel mx-auto d-none store-section--tienda" hidden>
   <div class="store-anuncios-zig" aria-hidden="true"></div>
   <div class="store-anuncios-panel__header">
     <div class="store-anuncios-icon" aria-hidden="true"><i class="fas fa-bullhorn"></i></div>
@@ -502,7 +615,7 @@
 </div>
 
 {% if coupons and current_user and (not current_user.parent_id or current_user.can_use_coupons) and not store_view_only|default(false) %}
-  <div class="container container-max-width-900 store-front-coupons-wrap mx-auto">
+  <div class="container container-max-width-900 store-front-coupons-wrap mx-auto store-section--tienda">
   {% for coupon in coupons %}
     <div class="store-light coupon-card">
       <strong class="coupon-title">{{ coupon.name }}</strong><br>
@@ -711,7 +824,11 @@
 
 {% block scripts %}
 <meta name="clear_trigger_log_url" content="{{ url_for('admin_bp.clear_trigger_log') }}">
-<script src="{{ url_for('store_bp.static', filename='js/store_config.js') }}?v=20260709-store-prefs-bd" defer></script>
+<script src="{{ url_for('store_bp.static', filename='js/store_config.js') }}?v=20261202-store-sections-csp" defer></script>
+{% if is_admin %}
+<script src="{{ url_for('store_bp.static', filename='js/bemovil_servicios.js') }}?v=20261202-bemovil-sin-aviso" defer></script>
+<script src="{{ url_for('store_bp.static', filename='js/saldo_cupon.js') }}?v=20261203-copiado" defer></script>
+{% endif %}
 <script src="{{ url_for('store_bp.static', filename='js/store_front.js') }}?v=20260807-renew-spinner" defer></script>
 {% if not store_view_only|default(false) %}
 <script src="{{ url_for('store_bp.static', filename='js/store_renovacion.js') }}?v=20260520-buena-revisada" defer></script>

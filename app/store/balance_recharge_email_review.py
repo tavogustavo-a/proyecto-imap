@@ -29,6 +29,7 @@ def _default_settings() -> dict[str, Any]:
         'regex_entries': [],
         'imap_servers': [],
         'buzon_enabled': False,
+        'buzon_folders': ['inbox'],
     }
 
 
@@ -326,6 +327,9 @@ def _parse_settings_row(row: StoreSetting | None) -> dict[str, Any]:
     data['imap_servers'] = imap_servers
 
     data['buzon_enabled'] = bool(stored.get('buzon_enabled', False))
+    stored_folders = stored.get('buzon_folders')
+    if isinstance(stored_folders, list):
+        data['buzon_folders'] = normalize_buzon_folders(stored_folders)
     return data
 
 
@@ -530,3 +534,45 @@ def set_buzon_enabled(enabled: bool) -> bool:
     data['buzon_enabled'] = bool(enabled)
     _persist_settings(data)
     return bool(enabled)
+
+
+def normalize_buzon_folders(raw) -> list[str]:
+    allowed_fixed = {'inbox', 'trash', 'spam'}
+    out: list[str] = []
+    for item in raw or []:
+        key = str(item or '').strip().lower()
+        if key in allowed_fixed or key.startswith('tag:'):
+            if key not in out:
+                out.append(key)
+    return out
+
+
+def buzon_folders() -> list[str]:
+    stored = get_email_review_settings().get('buzon_folders')
+    if isinstance(stored, list):
+        return normalize_buzon_folders(stored)
+    return ['inbox']
+
+
+def set_buzon_folders(raw) -> list[str]:
+    folders = normalize_buzon_folders(raw)
+    data = get_email_review_settings()
+    data['buzon_folders'] = folders
+    _persist_settings(data)
+    return folders
+
+
+def buzon_folder_catalog() -> list[dict[str, str]]:
+    from app.models.email_buzon import EmailTag
+
+    catalog = [
+        {'value': 'inbox', 'label': 'Recibidos'},
+        {'value': 'trash', 'label': 'Papelera'},
+        {'value': 'spam', 'label': 'Spam'},
+    ]
+    for tag in EmailTag.query.order_by(EmailTag.name.asc()).all():
+        name = str(tag.name or '').strip()
+        if not name or name.lower() == 'spam':
+            continue
+        catalog.append({'value': 'tag:' + str(tag.id), 'label': name})
+    return catalog

@@ -151,6 +151,7 @@
       margin-top: .5rem;
     }
     .partner-docs .ip-add-row #ipInput,
+    .partner-docs .ip-add-row #codesTokenValue,
     .partner-docs .ip-add-row #ipAddBtn,
     .partner-docs .ip-add-row .pd-owner-picker-btn {
       box-sizing: border-box;
@@ -327,8 +328,38 @@
       width: auto;
       color-scheme: dark;
     }
-    .partner-docs .ip-add-row #ipInput {
+    .partner-docs .ip-add-row #ipInput,
+    .partner-docs .ip-add-row #codesTokenValue {
       padding: 0 .55rem !important;
+      height: 2.15rem;
+      min-height: 2.15rem;
+      max-height: 2.15rem;
+      box-sizing: border-box;
+    }
+    .partner-docs h2.proyectos-propios-title {
+      margin: .85rem 0 .55rem;
+      border-radius: 8px;
+    }
+    .partner-docs select.api-input {
+      background: #0a0f1c !important;
+      color: var(--pd-tx) !important;
+      border: 1px solid var(--pd-line2) !important;
+      color-scheme: dark;
+      width: auto !important;
+    }
+    .partner-docs #editGlobalApiModal .api-input,
+    .partner-docs #editGlobalApiModal select.api-input,
+    .partner-docs #editGlobalApiModal .pd-owner-picker,
+    .partner-docs #editGlobalApiModal .pd-owner-picker-btn {
+      width: 100% !important;
+      max-width: 100% !important;
+      box-sizing: border-box;
+      min-height: 2.15rem;
+    }
+    .partner-docs #editGlobalApiModal select.api-input {
+      height: 2.15rem;
+      margin-left: auto;
+      margin-right: auto;
     }
     .partner-docs input[type=text]::placeholder,
     .partner-docs #ipInput::placeholder {
@@ -672,6 +703,64 @@
     .partner-docs .toc a { color: #93c5fd; text-decoration: none; margin-right: .9rem; font-size: .85rem; }
     .partner-docs .toc a:hover { text-decoration: underline; }
     .partner-docs label.switch { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; font-weight: 600; }
+    .partner-docs .pd-confirm {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(4, 8, 16, .62);
+    }
+    .partner-docs .pd-confirm[hidden] { display: none !important; }
+    .partner-docs .pd-confirm__card {
+      width: min(26rem, 100%);
+      background: #101b2e;
+      color: #e8f1ff;
+      border: 1px solid rgba(96, 165, 250, .45);
+      border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+      padding: 1.15rem 1.2rem 1rem;
+    }
+    .partner-docs .pd-confirm__card h3 {
+      margin: 0 0 .45rem;
+      font-size: 1.05rem;
+      text-align: center;
+    }
+    .partner-docs .pd-confirm__card p {
+      margin: 0 0 1rem;
+      color: #9fb3cc;
+      text-align: center;
+      line-height: 1.45;
+    }
+    .partner-docs .pd-confirm__actions {
+      display: flex;
+      justify-content: center;
+      gap: .55rem;
+    }
+    .partner-docs .pd-confirm__cancel,
+    .partner-docs .pd-confirm__ok {
+      min-width: 7.2rem;
+      height: 2.15rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .partner-docs .pd-confirm__cancel {
+      background: #0a0f1c;
+      color: #e8f1ff;
+      border: 1px solid rgba(96, 165, 250, .45);
+    }
+    .partner-docs .pd-confirm__ok {
+      background: linear-gradient(180deg, #2f73bc, #1d5696);
+      color: #fff;
+      border: 1px solid #9ac8f6;
+    }
+    .partner-docs .pd-confirm__ok.is-off {
+      background: linear-gradient(180deg, #c44747, #8d2424);
+      border-color: #f0a0a0;
+    }
   </style>
 {% endblock %}
 
@@ -726,10 +815,6 @@
   <h1>Documentación API Partner</h1>
   <p class="mut">
     Base: <code id="baseUrl">{{ base_url }}</code>
-    · Estado:
-    {% if api_enabled %}<span class="pill pill-on">ACTIVA</span>
-    {% else %}<span class="pill pill-off">DESACTIVADA</span>{% endif %}
-    · Esta página se genera en vivo desde la base de datos: al cambiar productos o botones se actualiza sola.
   </p>
   <p class="toc">
     <a href="#auth">Autenticación</a><a href="#limites">Límites y seguridad</a><a href="#perfil">Perfil</a>
@@ -1065,6 +1150,16 @@
       <p class="mut">Generada: {{ generated_at.strftime('%Y-%m-%d %H:%M') }} UTC · Los datos de productos y botones se leen de la base de datos en cada visita.</p>
     </div>
   </section>
+  <div id="apiEnabledModal" class="pd-confirm" hidden>
+    <div class="pd-confirm__card" role="dialog" aria-modal="true" aria-labelledby="apiEnabledModalTitle">
+      <h3 id="apiEnabledModalTitle">API</h3>
+      <p id="apiEnabledModalText"></p>
+      <div class="pd-confirm__actions">
+        <button type="button" id="apiEnabledCancel" class="pd-confirm__cancel">Cancelar</button>
+        <button type="button" id="apiEnabledOk" class="pd-confirm__ok">Confirmar</button>
+      </div>
+    </div>
+  </div>
 </div>
 </div>
 {% endblock %}
@@ -1077,9 +1172,9 @@
   {% if is_admin %}
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_dashboard.js') }}?v={{ licencias_static_version }}-apidocs8" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_dashboard.js') }}?v={{ licencias_static_version }}-apidocs10" defer></script>
   {% endif %}
   {% if show_partner_admin %}
-  <script src="{{ url_for('store_bp.static', filename='js/partner_api_docs.js') }}?v={{ licencias_static_version }}-ipbind12" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/partner_api_docs.js') }}?v={{ licencias_static_version }}-api-confirm" defer></script>
   {% endif %}
 {% endblock %}
