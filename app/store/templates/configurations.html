@@ -71,6 +71,11 @@
         <small class="form-text text-muted">Solo si el grupo tiene temas: el número corto del tema (p. ej. 5811), no el -100… del grupo. Si lo dejas vacío, va al chat general del grupo.</small>
       </div>
       <div class="mb-1">
+        <label for="drive-whatsapp-groups" class="form-label">Grupos WhatsApp (opcional):</label>
+        <input type="text" id="drive-whatsapp-groups" name="drive_whatsapp_groups" class="form-control" placeholder="Ventas Netflix, HBO Max" autocomplete="off" spellcheck="false">
+        <small class="form-text text-muted">Nombres de los grupos, separados por coma. La cuenta de WhatsApp Web lee las fotos y videos nuevos y los sube igual que Telegram: al Drive procesado y al grupo de Telegram.</small>
+      </div>
+      <div class="mb-1">
         <label for="drive-processing-time" class="form-label">Intervalo de ejecución:</label>
         <input type="text" id="drive-processing-time" name="drive_processing_time" class="form-control" placeholder="Ej: 5h (cada 5 horas) o 10m (cada 10 minutos)" required autocomplete="off" pattern="[0-9]+[hHmM]" title="Formato: número seguido de 'h' (horas) o 'm' (minutos). Ejemplos: 1h, 2h, 30m, 60m">
       </div>
@@ -581,6 +586,11 @@
         <small class="form-text text-muted">Número del tema en Extraer id (5811, 5829…). Requiere el ID del grupo arriba.</small>
       </div>
       <div class="mb-1">
+        <label for="edit-drive-whatsapp-groups" class="form-label">Grupos WhatsApp (opcional):</label>
+        <input type="text" id="edit-drive-whatsapp-groups" name="drive_whatsapp_groups" class="form-control" placeholder="Ventas Netflix, HBO Max" autocomplete="off" spellcheck="false">
+        <small class="form-text text-muted">Nombres de los grupos, separados por coma. La cuenta de WhatsApp Web lee las fotos y videos nuevos y los sube igual que Telegram.</small>
+      </div>
+      <div class="mb-1">
         <label for="edit-drive-processing-time" class="form-label">Intervalo de ejecución:</label>
         <input type="text" id="edit-drive-processing-time" name="drive_processing_time" class="form-control" placeholder="Ej: 5h (cada 5 horas) o 10m (cada 10 minutos)" required autocomplete="off" pattern="[0-9]+[hHmM]" title="Formato: número seguido de 'h' (horas) o 'm' (minutos). Ejemplos: 1h, 2h, 30m, 60m">
       </div>
@@ -671,6 +681,6 @@
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/drive_manager.js') }}?v=20261105-channel-id" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/drive_manager.js') }}?v=20261203-wa-grupos" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/whatsapp_manager.js') }}?v=20261105-tg-show" defer></script>
 {% endblock %}

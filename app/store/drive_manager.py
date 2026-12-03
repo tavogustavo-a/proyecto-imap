@@ -59,6 +59,8 @@ def ensure_drive_telegram_columns() -> None:
             ('telegram_send_problems', 'ALTER TABLE drive_transfers ADD COLUMN telegram_send_problems TEXT'),
             ('source_telegram_chats', 'ALTER TABLE drive_transfers ADD COLUMN source_telegram_chats TEXT'),
             ('source_telegram_state', 'ALTER TABLE drive_transfers ADD COLUMN source_telegram_state TEXT'),
+            ('source_whatsapp_groups', 'ALTER TABLE drive_transfers ADD COLUMN source_whatsapp_groups TEXT'),
+            ('source_whatsapp_state', 'ALTER TABLE drive_transfers ADD COLUMN source_whatsapp_state TEXT'),
         ]
         for name, ddl in additions:
             if name in cols:
@@ -1202,6 +1204,16 @@ def execute_transfer_simple(transfer, app):
                                 'problema': 'No se pudo copiar la publicidad de los grupos de Telegram (' + type(exc).__name__ + ').',
                             }]
                             logger.exception('No se pudo copiar la publicidad de los grupos de Telegram')
+                        try:
+                            from app.store.whatsapp_group_ads import import_whatsapp_ads
+                            extra_notes.extend(import_whatsapp_ads(transfer_obj, service, sender) or [])
+                        except Exception as exc:
+                            extra_notes.append({
+                                'file': '',
+                                'destino': '',
+                                'problema': 'No se pudo copiar la publicidad de los grupos de WhatsApp (' + type(exc).__name__ + ').',
+                            })
+                            logger.exception('No se pudo copiar la publicidad de los grupos de WhatsApp')
                         if sender is not None:
                             sender.problems.extend(extra_notes)
                         else:

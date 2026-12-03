@@ -15885,6 +15885,7 @@ def list_drive_transfers():
                     'telegram_group_id': getattr(t, 'telegram_group_id', None) or '',
                     'telegram_topic_id': getattr(t, 'telegram_topic_id', None) or '',
                     'source_telegram_chats': getattr(t, 'source_telegram_chats', None) or '',
+                    'source_whatsapp_groups': getattr(t, 'source_whatsapp_groups', None) or '',
                     'telegram_send_problems': _drive_tg_problems(getattr(t, 'telegram_send_problems', None))[0],
                     'telegram_send_at': _drive_tg_problems(getattr(t, 'telegram_send_problems', None))[1],
                     'processing_time': t.processing_time if isinstance(t.processing_time, str) else (t.processing_time.strftime('%I:%M %p') if t.processing_time else None),  # Soporta ambos formatos (legacy y nuevo)
@@ -15953,6 +15954,7 @@ def create_drive_transfer():
             telegram_group_id=group_id,
             telegram_topic_id=topic_id,
             source_telegram_chats=(data.get('drive_source_telegram') or '').strip() or None,
+            source_whatsapp_groups=(data.get('drive_whatsapp_groups') or '').strip() or None,
             processing_time=processing_time_str.upper(),  # Guardar como string (ej: "5H", "10M")
             activated_at=datetime.utcnow(),  # Establecer activated_at al crear
             consecutive_errors=0,  # Valor por defecto para el campo NOT NULL
@@ -16014,6 +16016,10 @@ def update_drive_transfer(transfer_id):
             from app.store.drive_manager import ensure_drive_telegram_columns
             ensure_drive_telegram_columns()
             transfer.source_telegram_chats = (data.get('drive_source_telegram') or '').strip() or None
+        if 'drive_whatsapp_groups' in data:
+            from app.store.drive_manager import ensure_drive_telegram_columns
+            ensure_drive_telegram_columns()
+            transfer.source_whatsapp_groups = (data.get('drive_whatsapp_groups') or '').strip() or None
         dest_err = _drive_destination_error(
             transfer.drive_processed_id,
             getattr(transfer, 'telegram_group_id', None),

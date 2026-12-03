@@ -582,10 +582,21 @@
 
 </div> {# Fin contenedor principal .container #}
 
+<div id="buzonOffModal" class="modal-overlay buzon-off-modal d-none" role="dialog" aria-modal="true" aria-labelledby="buzonOffTitle">
+  <div class="admin-card">
+    <h4 id="buzonOffTitle" class="text-center mb-05">Apagar buzón</h4>
+    <p class="text-center mb-1">¿Quieres apagar el buzón de mensajes?</p>
+    <div class="buzon-off-actions">
+      <button type="button" id="buzonOffCancel" class="btn-blue">Cancelar</button>
+      <button type="button" id="buzonOffConfirm" class="btn-red">Apagar</button>
+    </div>
+  </div>
+</div>
+
 <script src="{{ url_for('static', filename='js/admin_imap.js') }}?v=20261101-imap-link" defer></script>
 <script src="{{ url_for('static', filename='js/admin_imap2.js') }}?v=20261101-imap-link" defer></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/admin_dashboard.js') }}?v=20261020-security-settings-ajax" defer></script>
+<script src="{{ url_for('static', filename='js/admin_dashboard.js') }}?v=20261203-buzon-off" defer></script>
 {% endblock %}

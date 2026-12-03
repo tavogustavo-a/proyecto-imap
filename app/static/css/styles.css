@@ -8439,6 +8439,22 @@ button.delete-cleanup-btn:has(> i.fa-trash) {
   z-index: 10000;
 }
 
+.buzon-off-modal {
+  background: rgba(2, 6, 23, 0.72);
+}
+
+.buzon-off-modal .admin-card {
+  text-align: center;
+  margin: 0 auto;
+}
+
+.buzon-off-modal .buzon-off-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 /* Estilos para dominio personalizado en lista */
 .imap-domain-label {
   color: #4CAF50;

@@ -36,6 +36,7 @@ document.addEventListener('DOMContentLoaded', function() {
             drive_telegram_group: telegramGroup,
             drive_telegram_topic: telegramTopic,
             drive_source_telegram: document.getElementById('drive-source-telegram')?.value || '',
+            drive_whatsapp_groups: document.getElementById('drive-whatsapp-groups')?.value || '',
             drive_processing_time: processingTime
         };
         
@@ -84,6 +85,7 @@ document.addEventListener('DOMContentLoaded', function() {
             formData.append('drive_telegram_group', data.drive_telegram_group || '');
             formData.append('drive_telegram_topic', data.drive_telegram_topic || '');
             formData.append('drive_source_telegram', data.drive_source_telegram || '');
+            formData.append('drive_whatsapp_groups', data.drive_whatsapp_groups || '');
             formData.append('drive_processing_time', data.drive_processing_time);
             
             
@@ -618,6 +620,8 @@ window.editDriveTransfer = async function(transferId) {
         if (editTopic) editTopic.value = transfer.telegram_topic_id || '';
         const editSource = document.getElementById('edit-drive-source-telegram');
         if (editSource) editSource.value = transfer.source_telegram_chats || '';
+        const editWhatsapp = document.getElementById('edit-drive-whatsapp-groups');
+        if (editWhatsapp) editWhatsapp.value = transfer.source_whatsapp_groups || '';
         if (window.paintDriveSourcePreview) window.paintDriveSourcePreview('edit-drive-source-telegram', 'edit-drive-source-telegram-preview');
         
         // Mostrar intervalo tal como está (ej: "5H", "10M")
@@ -851,6 +855,7 @@ function setupDriveEditModal() {
             formData.append('drive_telegram_group', data.drive_telegram_group || '');
             formData.append('drive_telegram_topic', data.drive_telegram_topic || '');
             formData.append('drive_source_telegram', data.drive_source_telegram || '');
+            formData.append('drive_whatsapp_groups', data.drive_whatsapp_groups || '');
             formData.append('drive_processing_time', data.drive_processing_time);
             
             

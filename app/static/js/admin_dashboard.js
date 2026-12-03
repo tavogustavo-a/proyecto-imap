@@ -6,11 +6,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const toggleBuzonBtn = document.getElementById('toggleEmailBuzonBtn');
     
     if (toggleBuzonBtn) {
-        toggleBuzonBtn.addEventListener('click', function() {
-            const btn = this;
-            if (btn.disabled) return;
-            btn.disabled = true;
+        const buzonOffModal = document.getElementById('buzonOffModal');
+        const buzonOffCancel = document.getElementById('buzonOffCancel');
+        const buzonOffConfirm = document.getElementById('buzonOffConfirm');
 
+        function closeBuzonOffModal() {
+            if (buzonOffModal) buzonOffModal.classList.add('d-none');
+        }
+
+        function sendBuzonToggle(btn) {
+            btn.disabled = true;
             fetch('/admin/toggle_email_buzon_ajax', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
@@ -27,7 +32,33 @@ document.addEventListener('DOMContentLoaded', function() {
             })
             .catch(function() { })
             .finally(function() { btn.disabled = false; });
+        }
+
+        toggleBuzonBtn.addEventListener('click', function() {
+            const btn = this;
+            if (btn.disabled) return;
+            const isOn = btn.getAttribute('data-enabled') === 'true';
+            if (isOn && buzonOffModal) {
+                buzonOffModal.classList.remove('d-none');
+                return;
+            }
+            sendBuzonToggle(btn);
         });
+
+        if (buzonOffCancel) {
+            buzonOffCancel.addEventListener('click', closeBuzonOffModal);
+        }
+        if (buzonOffModal) {
+            buzonOffModal.addEventListener('click', function(e) {
+                if (e.target === buzonOffModal) closeBuzonOffModal();
+            });
+        }
+        if (buzonOffConfirm) {
+            buzonOffConfirm.addEventListener('click', function() {
+                closeBuzonOffModal();
+                sendBuzonToggle(toggleBuzonBtn);
+            });
+        }
     }
 
     const observerSwitch = document.getElementById('observerEnabledSwitch');
