@@ -2,7 +2,7 @@
 
 {% block title %}{{ title }}{% endblock %}
 
-{% block head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261202-regex-select"><meta name="csrf_token" content="{{ csrf_token() }}">{% endblock %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261204-cop-visible"><meta name="csrf_token" content="{{ csrf_token() }}">{% endblock %}
 {% block content %}
 <div class="purchase-history-page purchase-history-admin admin-recargas-page"
      data-list-url="{{ url_for('store_bp.api_admin_balance_recharges') }}"
@@ -23,7 +23,6 @@
       <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
-    <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
   </div>
@@ -248,12 +247,14 @@
       </div>
       <p id="adminPaymentMethodsMsg" class="admin-pm-methods-msg" role="status" aria-live="polite"></p>
       <h2 class="admin-pm-currency-header purchase-history-page-title admin-recargas-methods-subtitle">
-        Medios de pago $COP
-        <span class="purchase-history-cleanup-info-wrap">
+        <span class="admin-pm-currency-heading">Medios de pago $<span id="adminPmCopLabel" class="js-cop-label">{{ cop_label|default('COP', true) }}</span></span>
+        <span class="purchase-history-cleanup-info-wrap admin-pm-currency-tools">
           <button type="button" id="adminPmMethodsCopInfoBtn" class="purchase-history-cleanup-info-btn" aria-expanded="false" aria-controls="adminPmMethodsCopInfoBox" title="Más información">
             <i class="fas fa-info-circle" aria-hidden="true"></i>
-            <span class="sr-only">Más información sobre medios de pago $COP</span>
+            <span class="sr-only">Más información sobre medios de pago {{ cop_label|default('COP', true) }}</span>
           </button>
+          <button type="button" id="adminPmCopLabelEdit" class="admin-pm-currency-edit" title="Cambiar moneda" aria-label="Cambiar moneda"><i class="fas fa-pencil-alt" aria-hidden="true"></i></button>
+          <input type="text" id="adminPmCopLabelInput" class="admin-pm-currency-edit-input" hidden maxlength="8" autocomplete="off" spellcheck="false" aria-label="Nueva moneda">
           <div id="adminPmMethodsCopInfoBox" class="purchase-history-cleanup-info-box" hidden>
             En cada fila elige el <strong>medio</strong> (Nequi, Bancolombia, DaviPlata, Bre-B Bancolombia, etc.): el nombre visible se completa solo. Indica <strong>cuenta</strong> o <strong>llave Bre-B</strong> según el banco. En <strong>Usuarios</strong> marca quién puede verlo: sin marcar a nadie, ningún cliente lo ve. Pulsa <strong>Guardar</strong> en cada fila.
           </div>
@@ -287,7 +288,7 @@
             <span class="sr-only">Más información sobre acumulador y conversión manual</span>
           </button>
           <div id="adminPmMethodsAccumInfoBox" class="purchase-history-cleanup-info-box" hidden>
-            Medios para pagos en moneda distinta a la del cliente. Indica la <strong>moneda acumulada</strong> y los <strong>multiplicadores</strong>: USDT→COP (ej. 3650: 100 USDT → 365.000 COP) y COP→USDT (ej. 0.00026: 365.000 COP → ~94.9 USDT, con comisión incluida).
+            Medios para pagos en moneda distinta a la del cliente. Indica la <strong>moneda acumulada</strong> y los <strong>multiplicadores</strong>: USDT→<span class="js-cop-label">{{ cop_label|default('COP', true) }}</span> (ej. 3650: 100 USDT → 365.000 <span class="js-cop-label">{{ cop_label|default('COP', true) }}</span>) y <span class="js-cop-label">{{ cop_label|default('COP', true) }}</span>→USDT (ej. 0.00026: 365.000 <span class="js-cop-label">{{ cop_label|default('COP', true) }}</span> → ~94.9 USDT, con comisión incluida).
           </div>
         </span>
       </h2>
@@ -367,7 +368,7 @@
   <div id="adminPmUsersModal" class="admin-pm-users-modal d-none" role="dialog" aria-modal="true" aria-labelledby="adminPmUsersModalTitle" hidden>
     <div class="admin-pm-users-modal__backdrop" data-pm-modal-close="1"></div>
     <div class="admin-pm-users-modal__panel">
-      <div class="admin-pm-users-modal__head">
+      <div class="admin-pm-users-modal__head admin-pm-users-modal__head--title-center">
         <h2 id="adminPmUsersModalTitle" class="admin-pm-users-modal__title">
           <span id="adminPmUsersModalTitleText">Usuarios del medio</span>
           <span class="purchase-history-cleanup-info-wrap admin-pm-users-modal__info-wrap">
@@ -589,6 +590,21 @@
       <p id="adminRecargasEmailImapEditMsg" class="admin-recarga-email-regex-modal-msg mb-0" role="status" aria-live="polite" hidden></p>
     </div>
   </div>
+  <div id="adminPmDeleteModal" class="admin-pm-users-modal admin-pm-delete-modal d-none" role="dialog" aria-modal="true" aria-labelledby="adminPmDeleteModalTitle" hidden>
+    <div class="admin-pm-users-modal__backdrop" data-pm-delete-close="1"></div>
+    <div class="admin-pm-users-modal__panel admin-pm-delete-modal__panel">
+      <div class="admin-pm-users-modal__head admin-pm-users-modal__head--title-center">
+        <h2 id="adminPmDeleteModalTitle" class="admin-pm-users-modal__title">Eliminar este medio</h2>
+        <button type="button" class="admin-pm-users-modal__close admin-pm-delete-modal__close" data-pm-delete-close="1" aria-label="Cerrar">&times;</button>
+      </div>
+      <p id="adminPmDeleteModalName" class="admin-pm-delete-modal__name">Medio de pago</p>
+      <p id="adminPmDeleteModalExplain" class="admin-pm-delete-modal__explain">Se borra al momento: desaparece de la lista, los clientes asignados dejan de verlo, y se eliminan su QR y los regex de este medio. Las consignaciones ya hechas se conservan.</p>
+      <div class="admin-pm-delete-modal__actions">
+        <button type="button" class="btn-panel btn-blue btn-sm" id="adminPmDeleteCancel">Cancelar</button>
+        <button type="button" class="btn-panel btn-red btn-sm" id="adminPmDeleteConfirm">Eliminar</button>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -597,6 +613,6 @@
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_cleanup.js') }}?v=20260611-cleanup-mobile" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_saldo.js') }}?v=20260906-gateways-v1" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_auto_email.js') }}?v=20261203-settings-json" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_saldo.js') }}?v=20261204-cop-label3" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/admin_recargas_auto_email.js') }}?v=20261204-regex-cuenta" defer></script>
 {% endblock %}

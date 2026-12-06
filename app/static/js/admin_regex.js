@@ -31,6 +31,13 @@ document.addEventListener("DOMContentLoaded", function() {
       });
     }
   
+    function attrEscape(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;");
+    }
+
     function sortRegexesByDescription(regexes) {
       return [...(regexes || [])].sort((a, b) => {
         const da = (a.description || "").toLocaleLowerCase("es");
@@ -58,8 +65,13 @@ document.addEventListener("DOMContentLoaded", function() {
         if (!r.protected) {
           html += `
             <button
+              type="button"
               class="btn-orange mr-05 edit-regex-btn row-icon-btn"
-              data-edit-url="/admin/edit_regex/${r.id}"
+              data-id="${r.id}"
+              data-sender="${attrEscape(r.sender || "")}"
+              data-pattern="${attrEscape(r.pattern || "")}"
+              data-description="${attrEscape(r.description || "")}"
+              data-enabled="${r.enabled ? "true" : "false"}"
               title="Editar"
               aria-label="Editar"
             >
@@ -122,17 +134,15 @@ document.addEventListener("DOMContentLoaded", function() {
       regexListContainer.addEventListener("click", (e) => {
         const target = e.target;
   
-        // Acción Editar
-        if (target.classList.contains("edit-regex-btn")) {
+        const editBtn = target.closest(".edit-regex-btn");
+        if (editBtn) {
           e.preventDefault();
-          const editUrl = target.dataset.editUrl;
-          if (editUrl) {
-            window.location.href = editUrl;
-          }
+          openRegexEditModal(editBtn);
+          return;
         }
   
         // Acción Toggle
-        else if (e.target.closest(".toggle-regex")) {
+        if (e.target.closest(".toggle-regex")) {
           e.preventDefault();
           const toggleBtn = e.target.closest(".toggle-regex");
           const regexId = toggleBtn.getAttribute("data-id");
@@ -159,7 +169,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }
   
         // Acción Eliminar
-        else if (target.classList.contains("delete-regex") || target.closest(".delete-regex")) {
+        if (target.classList.contains("delete-regex") || target.closest(".delete-regex")) {
           e.preventDefault();
           e.stopPropagation();
           const button = target.classList.contains("delete-regex") ? target : target.closest(".delete-regex");
@@ -247,5 +257,77 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     })
     .catch(err => {});
+
+    function showEditError(node, message) {
+      if (!node) return;
+      if (!message) {
+        node.textContent = "";
+        node.hidden = true;
+        return;
+      }
+      node.textContent = message;
+      node.hidden = false;
+    }
+
+    function closeEditModal(id) {
+      const modal = document.getElementById(id);
+      if (modal) modal.classList.add("d-none");
+    }
+
+    function openRegexEditModal(button) {
+      const modal = document.getElementById("editRegexModal");
+      if (!modal) return;
+      document.getElementById("editRegexId").value = button.dataset.id || "";
+      document.getElementById("editRegexSender").value = button.dataset.sender || "";
+      document.getElementById("editRegexPattern").value = button.dataset.pattern || "";
+      document.getElementById("editRegexDescription").value = button.dataset.description || "";
+      document.getElementById("editRegexEnabled").checked = button.dataset.enabled === "true";
+      showEditError(document.getElementById("editRegexError"), "");
+      modal.classList.remove("d-none");
+    }
+
+    const editRegexForm = document.getElementById("editRegexForm");
+    if (editRegexForm) {
+      editRegexForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        const errorNode = document.getElementById("editRegexError");
+        showEditError(errorNode, "");
+        fetch("/admin/update_regex_ajax", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCsrfToken()
+          },
+          body: JSON.stringify({
+            id: parseInt(document.getElementById("editRegexId").value, 10),
+            sender: document.getElementById("editRegexSender").value,
+            pattern: document.getElementById("editRegexPattern").value,
+            description: document.getElementById("editRegexDescription").value,
+            enabled: document.getElementById("editRegexEnabled").checked
+          })
+        })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+        .then(function (result) {
+          if (!result.ok || result.data.status !== "ok") {
+            throw new Error((result.data && result.data.message) || "No se pudo guardar");
+          }
+          closeEditModal("editRegexModal");
+          return reloadRegexList();
+        })
+        .catch(function (err) {
+          showEditError(errorNode, err.message || "No se pudo guardar");
+        });
+      });
+    }
+
+    document.querySelectorAll('[data-close-edit="editRegexModal"]').forEach(function (button) {
+      button.addEventListener("click", function () { closeEditModal("editRegexModal"); });
+    });
+    const editRegexModal = document.getElementById("editRegexModal");
+    if (editRegexModal) {
+      editRegexModal.addEventListener("click", function (event) {
+        if (event.target === editRegexModal) closeEditModal("editRegexModal");
+      });
+    }
   });
   

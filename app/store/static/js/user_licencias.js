@@ -2813,6 +2813,20 @@
                 } catch (_mig) {}
             }
 
+            bar.addEventListener('click', function (ev) {
+                if (ev.target === bar) {
+                    var toggleBtn = document.getElementById('btnUserLicVencimientos');
+                    if (toggleBtn) toggleBtn.click();
+                }
+            });
+            var closeNotifyBtn = document.getElementById('userLicNotifyModalClose');
+            if (closeNotifyBtn) {
+                closeNotifyBtn.addEventListener('click', function () {
+                    var toggleBtn = document.getElementById('btnUserLicVencimientos');
+                    if (toggleBtn) toggleBtn.click();
+                });
+            }
+
             var chkWire = document.getElementById('userLicCaducidadNotifyEnabled');
             if (chkWire) {
                 chkWire.addEventListener('change', function () {

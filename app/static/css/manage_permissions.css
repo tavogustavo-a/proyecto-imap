@@ -1,45 +1,66 @@
 /* app/static/css/manage_permissions.css */
 
-/* Contenedor principal - más ancho en pantallas grandes */
-.container-max-width-1200 {
-  max-width: 95%;
-  margin: 0 auto;
-  padding: 0 1rem;
-}
-
 /* Sobrescribir el max-width: 750px del .admin-card global */
-.container-max-width-1200 .admin-card {
+.perm-page .admin-card {
   max-width: 100% !important;
-}
-
-@media (min-width: 1200px) {
-  .container-max-width-1200 .admin-card {
-    max-width: 100% !important;
-  }
-}
-
-@media (min-width: 1600px) {
-  .container-max-width-1200 .admin-card {
-    max-width: 100% !important;
-  }
-}
-
-@media (min-width: 1920px) {
-  .container-max-width-1200 .admin-card {
-    max-width: 100% !important;
-  }
 }
 
 .permissions-table-container {
   overflow-x: auto;
   overflow-y: clip;
   margin-top: 1rem;
+  display: block;
 }
 
-/* La tabla de permisos cabe en la tarjeta. Si es un recuadro con scroll,
-   el movimiento se queda ahí y la página se paraliza. */
-.perm-page .perm-main-card .permissions-table-container {
-  overflow: visible;
+.perm-page .permissions-table {
+  width: max-content;
+  min-width: 0;
+  margin-left: auto;
+  margin-right: auto;
+  border-collapse: collapse;
+}
+
+.perm-page .permissions-table th,
+.perm-page .permissions-table td {
+  border-right: 1px solid #d5d8e0;
+}
+
+.perm-page .permissions-table th {
+  border-right-color: rgba(255, 255, 255, 0.28);
+  padding: 0.4rem 0.45rem;
+}
+
+.perm-page .permissions-table th:last-child,
+.perm-page .permissions-table td:last-child {
+  border-right: none;
+}
+
+.perm-page .permissions-table th:not(:first-child),
+.perm-page .permissions-table td:not(:first-child) {
+  width: 1%;
+  min-width: 0;
+  max-width: none;
+  padding-left: 0.45rem;
+  padding-right: 0.45rem;
+  text-align: center;
+}
+
+.perm-page .permissions-table th:not(:first-child) {
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.perm-page .permissions-table td:first-child .perm-user-moneda {
+  margin-left: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.perm-user-moneda--usd {
+  color: #1d4ed8;
+}
+.perm-user-moneda--cop {
+  color: #15803d;
 }
 
 /* Las tablas de abajo no existen para el layout hasta que se acercan.
@@ -54,12 +75,14 @@
 }
 
 .permissions-table {
-  width: 100%;
-  border-collapse: separate;
+  width: max-content;
+  min-width: 0;
+  margin-left: auto;
+  margin-right: auto;
+  border-collapse: collapse;
   border-spacing: 0;
   background: white;
-  /* Ancho de columnas fijo: al abrir o plegar no se mide cada casilla. */
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 .permissions-table thead {
@@ -81,12 +104,14 @@
   background: var(--ui-static-1);
   text-align: left;
   white-space: nowrap;
+  width: 1%;
   max-width: none;
-  width: 9.5rem;
 }
 
 .perm-page .permissions-table td:first-child {
-  width: 9.5rem;
+  width: 1%;
+  white-space: nowrap;
+  max-width: none;
 }
 
 .permissions-table td {
@@ -139,10 +164,51 @@
   font-size: 1rem;
 }
 
-.search-stats-container {
+.perm-page .usuarios-list-toolbar {
+  width: 100%;
+}
+
+.perm-page .usuarios-per-page-select {
+  min-width: 5.5rem;
+  width: auto;
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #ccc;
+  background: #fff;
+  flex: 0 0 auto;
+}
+
+.perm-page .pagination-buttons {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0.35rem;
+  width: 100%;
+}
+
+.perm-page .pagination-buttons:empty {
+  display: none;
+  margin: 0;
+}
+
+.perm-page .pagination-buttons button {
+  border-radius: 999px;
+}
+
+.perm-page .pagination-buttons span {
+  font-weight: 600;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.search-stats-container {
+  flex-wrap: nowrap;
   align-items: center;
   margin-bottom: 1rem;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .stat-card-inline {
@@ -168,7 +234,7 @@
 .search-input-wrapper {
   position: relative;
   flex: 1;
-  min-width: 200px;
+  min-width: 0;
   width: 100%;
   display: block;
   overflow: visible;
@@ -253,32 +319,29 @@
   color: var(--ui-static-2);
 }
 
-/* Estilos específicos para la tabla de recursos */
-.permissions-table td:nth-child(2) {
+#resourcesPermissionsTable td:nth-child(2) {
   font-weight: 500;
 }
 
 
 /* Estilos para headers de recursos en la tabla de recursos */
 #resourcesPermissionsTable {
-  width: calc(9.5rem + var(--perm-resource-cols, 1) * 7.4rem);
-  min-width: 100%;
-  table-layout: fixed;
+  width: max-content;
+  min-width: 0;
+  table-layout: auto;
 }
 
 #resourcesPermissionsTable th:not(:first-child),
 #resourcesPermissionsTable td:not(:first-child) {
-  width: 7.4rem;
+  width: 1%;
+  min-width: 0;
+  max-width: none;
 }
 
 #resourcesPermissionsTable th:not(:first-child) {
-  font-size: 0.85rem;
-  padding: 0.5rem 0.25rem;
-  min-width: 7.4rem;
-  max-width: 7.4rem;
-  white-space: normal;
-  word-wrap: break-word;
-  line-height: 1.3;
+  font-size: 0.82rem;
+  padding: 0.4rem 0.45rem;
+  white-space: nowrap;
 }
 
 #resourcesPermissionsTable td:not(:first-child) {
@@ -288,23 +351,29 @@
 
 /* Estilos para la tabla de precios por usuario - usa los mismos estilos que permissions-table */
 #user-prices-table {
-  width: 100%;
-  border-collapse: separate;
+  width: max-content;
+  min-width: 0;
+  border-collapse: collapse;
   border-spacing: 0;
   background: white;
-  border-radius: 8px;
-  overflow: hidden;
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 #user-prices-table th:first-child,
 #user-prices-table td:first-child {
-  width: 9.5rem;
+  width: 1%;
+  white-space: nowrap;
 }
 
 #user-prices-table th:nth-child(2),
 #user-prices-table td:nth-child(2) {
-  width: auto;
+  width: 1%;
+  white-space: nowrap;
+}
+
+#user-prices-table th:nth-child(3),
+#user-prices-table td:nth-child(3) {
+  min-width: 8rem;
 }
 
 #user-prices-table thead {
@@ -377,6 +446,7 @@
   line-height: 1.15;
   padding: 0.22rem 0.45rem;
   width: max-content;
+  max-width: none;
   margin: 0 auto;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
@@ -428,14 +498,20 @@
 }
 
 #user-prices-table th.user-prices-th-tipo .user-prices-tipo-info-btn {
-  margin-left: 0.35rem;
+  margin-left: 0.28rem;
   vertical-align: middle;
-  width: 1.32rem;
-  height: 1.32rem;
-  min-width: 1.32rem;
-  font-size: 0.78em;
-  border-radius: 4px;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  max-width: 14px;
+  max-height: 14px;
+  padding: 0;
+  font-size: 9px;
+  line-height: 1;
+  border-radius: 3px;
   border-width: 1.5px;
+  box-shadow: none;
 }
 
 /* Icono «i» azul cuadrado — mismo estilo que la tienda (info-icon-square). */
@@ -721,6 +797,18 @@ button.info-icon.info-icon-square {
 .perm-section-toggle {
   cursor: pointer;
   user-select: none;
+}
+
+.perm-page > .admin-card {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+@media (max-width: 768px) {
+  .perm-section-toggle[data-section-key="permisos"] {
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
 }
 
 .perm-section-toggle .perm-section-title-icon {
@@ -1070,4 +1158,108 @@ button.info-icon.info-icon-square {
 .action-amber-balance:hover {
   background-color: #ca6f1d;
   color: white;
+}
+
+.videos-prod-open-btn {
+  width: 1.7rem;
+  height: 1.45rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 0.78rem;
+}
+
+.videos-prod-modal {
+  position: relative;
+  width: min(42rem, calc(100vw - 1.5rem));
+  max-width: none;
+  min-width: 0;
+  max-height: min(84vh, 40rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem 1rem 1rem;
+}
+
+.videos-prod-modal-head {
+  display: block;
+  padding: 0 1.6rem;
+}
+
+.videos-prod-modal-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  z-index: 2;
+  width: 1.6rem !important;
+  height: 1.6rem;
+  padding: 0 !important;
+  border: none;
+  background: transparent;
+  color: #e74c3c;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.videos-prod-modal-head h4 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.15rem;
+}
+
+.videos-prod-modal-user {
+  display: none;
+}
+
+.videos-prod-modal-table-wrap {
+  overflow: auto;
+  max-height: 26rem;
+  border-radius: 8px;
+}
+
+.videos-prod-modal-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.videos-prod-modal-table td {
+  padding: 0.5rem 0.75rem;
+  border: none;
+  text-align: left;
+}
+
+.videos-prod-modal-table tr.videos-prod-item td {
+  background: #fff;
+}
+
+.videos-prod-modal-table tr.videos-prod-item--alt td {
+  background: #e6e8ee;
+}
+
+.videos-prod-modal-table tr.videos-prod-section td {
+  width: auto;
+  background: #1e3a8a;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  padding: 0.4rem 0.75rem;
+}
+
+.videos-prod-modal-table td:last-child {
+  width: 2.4rem;
+  text-align: center;
+}
+
+.videos-prod-modal-status:empty {
+  display: none;
+}
+
+.videos-prod-modal-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }

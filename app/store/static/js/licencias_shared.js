@@ -852,7 +852,6 @@ function showAdminLicenciasNotificacionesModal() {
     '        <button type="button" class="admin-lic-notify-prefs-modal-close" aria-label="Cerrar">&times;</button>' +
     '      </div>' +
     '      <div class="admin-lic-notify-prefs-body">' +
-    '        <p class="admin-lic-notify-prefs-section-title">Tipos de aviso</p>' +
     '        <p class="admin-lic-notify-prefs-hint">Activa o desactiva qué avisos quieres recibir (app / web). Por defecto todos activos.</p>' +
     '        <div class="admin-lic-notify-prefs-types">' +
     '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeLicenseReport" checked autocomplete="off"> <span>Reportes de clientes</span></label>' +
@@ -862,7 +861,7 @@ function showAdminLicenciasNotificacionesModal() {
     '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeStockUpload" checked autocomplete="off"> <span>Cuentas subidas (stock nuevo)</span></label>' +
     '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeWaDigest" checked autocomplete="off"> <span>Fallback WhatsApp (app + correo)</span></label>' +
     '        </div>' +
-    '        <p class="admin-lic-notify-prefs-section-title">Alerta al recibir</p>' +
+    '        <p class="admin-lic-notify-prefs-section-title admin-lic-notify-prefs-section-title--center"><i class="fas fa-volume-up" aria-hidden="true"></i> Alerta al recibir</p>' +
     '        <p class="admin-lic-notify-prefs-hint">Desactivados por defecto. Puedes activarlos manualmente.</p>' +
     '        <div class="admin-lic-notify-prefs-feedback">' +
     '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyVibrateEnabled" autocomplete="off"> <span>Vibrar</span></label>' +

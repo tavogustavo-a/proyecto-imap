@@ -7,8 +7,12 @@ document.addEventListener('DOMContentLoaded', function () {
     
     // Formulario de creación (el POST sigue siendo tradicional por ahora)
 
+    const rulesById = new Map();
+
     function renderSecurityRules(rules) {
         if (!rulesListContainer) return;
+        rulesById.clear();
+        (rules || []).forEach(function (rule) { rulesById.set(String(rule.id), rule); });
         if (!rules || rules.length === 0) {
             rulesListContainer.innerHTML = '<p>No hay reglas de seguridad creadas.</p>';
             return;
@@ -24,7 +28,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div><strong>Patrón Observador:</strong> <code>${escapeHTML(rule.observer_pattern)}</code></div>
                 <div class="security-rule-actions d-flex flex-wrap justify-content-center align-items-center gap-05 mt-05">
                     ${stateSwitchHtml(!!rule.enabled, 'toggle-security-rule', `data-id="${rule.id}" data-enabled="${rule.enabled ? 'true' : 'false'}"`)}
-                    <a href="/admin/edit_security_rule/${rule.id}" class="btn-panel btn-orange btn-sm btn-edit-security-rule row-icon-btn" title="Editar" aria-label="Editar"><i class="fas fa-pen" aria-hidden="true"></i></a>
+                    <button type="button" class="btn-panel btn-orange btn-sm edit-security-rule row-icon-btn" data-id="${rule.id}" title="Editar" aria-label="Editar"><i class="fas fa-pen" aria-hidden="true"></i></button>
                     <button class="btn-panel btn-red btn-sm delete-security-rule" data-id="${rule.id}" title="Eliminar">
                       <i class="fas fa-trash"></i>
                     </button>
@@ -88,6 +92,13 @@ document.addEventListener('DOMContentLoaded', function () {
             if (isProcessing) {
                 event.preventDefault();
                 event.stopPropagation();
+                return;
+            }
+
+            const editRuleBtn = target.closest('.edit-security-rule');
+            if (editRuleBtn) {
+                event.preventDefault();
+                openSecurityRuleModal(rulesById.get(String(editRuleBtn.dataset.id)));
                 return;
             }
 
@@ -268,4 +279,74 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     });
+
+    function showRuleEditError(message) {
+        const node = document.getElementById('editSecurityRuleError');
+        if (!node) return;
+        if (!message) {
+            node.textContent = '';
+            node.hidden = true;
+            return;
+        }
+        node.textContent = message;
+        node.hidden = false;
+    }
+
+    function closeSecurityRuleModal() {
+        const modal = document.getElementById('editSecurityRuleModal');
+        if (modal) modal.classList.add('d-none');
+    }
+
+    function openSecurityRuleModal(rule) {
+        const modal = document.getElementById('editSecurityRuleModal');
+        if (!modal || !rule) return;
+        document.getElementById('editSecurityRuleId').value = rule.id;
+        document.getElementById('editSecurityRuleSender').value = rule.sender || '';
+        document.getElementById('editSecurityRuleDescription').value = rule.description || '';
+        document.getElementById('editSecurityRuleTrigger').value = rule.trigger_pattern || '';
+        document.getElementById('editSecurityRuleObserver').value = rule.observer_pattern || '';
+        document.getElementById('editSecurityRuleEnabled').checked = !!rule.enabled;
+        showRuleEditError('');
+        modal.classList.remove('d-none');
+    }
+
+    const editSecurityRuleForm = document.getElementById('editSecurityRuleForm');
+    if (editSecurityRuleForm) {
+        editSecurityRuleForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            showRuleEditError('');
+            fetch('/admin/update_security_rule_ajax', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                body: JSON.stringify({
+                    id: parseInt(document.getElementById('editSecurityRuleId').value, 10),
+                    sender: document.getElementById('editSecurityRuleSender').value,
+                    description: document.getElementById('editSecurityRuleDescription').value,
+                    trigger_pattern: document.getElementById('editSecurityRuleTrigger').value,
+                    observer_pattern: document.getElementById('editSecurityRuleObserver').value,
+                    enabled: document.getElementById('editSecurityRuleEnabled').checked
+                })
+            })
+            .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+            .then(function (result) {
+                if (!result.ok || result.data.status !== 'ok') {
+                    throw new Error((result.data && result.data.message) || 'No se pudo guardar');
+                }
+                renderSecurityRules(result.data.rules || []);
+                closeSecurityRuleModal();
+            })
+            .catch(function (err) {
+                showRuleEditError(err.message || 'No se pudo guardar');
+            });
+        });
+    }
+    document.querySelectorAll('[data-close-modal="editSecurityRuleModal"]').forEach(function (button) {
+        button.addEventListener('click', closeSecurityRuleModal);
+    });
+    const editSecurityRuleModal = document.getElementById('editSecurityRuleModal');
+    if (editSecurityRuleModal) {
+        editSecurityRuleModal.addEventListener('click', function (event) {
+            if (event.target === editSecurityRuleModal) closeSecurityRuleModal();
+        });
+    }
 }); 

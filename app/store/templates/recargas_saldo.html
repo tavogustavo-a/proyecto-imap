@@ -69,7 +69,7 @@
               <input type="radio" name="payment_method_id" value="{{ m.id }}" {% if loop.first %}checked{% endif %} required>
               <div class="balance-recharge-method-body">
                 <div class="balance-recharge-method-head{% if m.is_accumulator %} balance-recharge-method-head--accum{% endif %}">
-                  <span class="balance-recharge-method-label">{{ m.label }}{% if m.is_accumulator %} ({{ m.payment_currency_label|default('COP') }}){% endif %}</span>
+                  <span class="balance-recharge-method-label">{{ m.label }}{% if m.is_accumulator %} ({{ m.payment_currency_label|default(cop_label, true) }}){% endif %}</span>
                   {% if m.is_accumulator %}
                     {% if (m.is_breb_bancolombia or m.is_breb_nequi) and m.bre_b_llave %}
                     <div class="balance-recharge-method-accum-account-row">

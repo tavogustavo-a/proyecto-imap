@@ -146,8 +146,51 @@ def observer_test_imap(server_id):
 @admin_bp.route("/observer_edit_imap/<int:server_id>", methods=["GET"])
 @admin_required
 def observer_edit_imap(server_id):
-    srv = IMAPModel.query.get_or_404(server_id)
-    return render_template("edit_imap.html", srv=srv, observer_mode=True)
+    return redirect(url_for("admin_bp.view_trigger_logs_page"))
+
+
+@admin_bp.route("/observer_update_imap_ajax", methods=["POST"])
+@admin_required
+def observer_update_imap_ajax():
+    data = request.get_json(silent=True) or {}
+    try:
+        server_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Servidor no encontrado"}), 404
+    srv = IMAPModel.query.get(server_id)
+    if not srv:
+        return jsonify({"status": "error", "message": "Servidor no encontrado"}), 404
+    host = str(data.get("host") or "").strip()
+    username = str(data.get("username") or "").strip()
+    if not host and username:
+        host = _detect_imap_host_from_email(username) or ""
+    if not host:
+        return jsonify({"status": "error", "message": "El host del servidor IMAP es obligatorio."}), 400
+    if not username:
+        return jsonify({"status": "error", "message": "El usuario es obligatorio."}), 400
+    try:
+        port = int(data.get("port") or 993)
+    except (TypeError, ValueError):
+        port = 993
+    try:
+        _update_server(
+            server_id,
+            host,
+            port,
+            username,
+            str(data.get("password") or ""),
+            str(data.get("folders") or "INBOX"),
+            str(data.get("description") or "").strip() or None,
+        )
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": "Ya existe un servidor con el mismo host, puerto y usuario."}), 400
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error("Error editando IMAP observador: %s", exc, exc_info=True)
+        return jsonify({"status": "error", "message": "No se pudo guardar el servidor."}), 500
+    servers = IMAPModel.query.all()
+    return jsonify({"status": "ok", "servers": [_observer_server_payload(s) for s in servers]})
 
 # ---------- AJAX ----------
 

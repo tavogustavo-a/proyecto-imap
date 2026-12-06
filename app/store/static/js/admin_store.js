@@ -242,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
               <td>${c.name}</td>
-              <td>$${fmtMoney(c.discount_cop)} COP</td>
+              <td>$${fmtMoney(c.discount_cop)} ${((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP')}</td>
               <td>$${fmtMoney(c.discount_usd)} USD</td>
               <td>${c.products.map(p=>p.name).join(', ')}</td>
               <td>${c.duration_days} días</td>

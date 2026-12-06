@@ -5,13 +5,14 @@
   <meta charset="UTF-8">
   <title>{% block title %}Consulta de Codigos{% endblock %}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="{{ url_for('static', filename='js/currency_label.js') }}?v=20261204-cop-label"></script>
   {% block head %}
     <meta name="csrf_token" content="{{ csrf_token() }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
   {% endblock %}
 
   <link rel="icon" href="{{ url_for('static', filename='images/favicon.svg') }}?v=20241220" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=20261203-buzon-off">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=20261206-logs-btn">
   <style id="ui-chrome-vars">
     :root {
       --ui-static-1: {{ ui_chrome.static1 if ui_chrome is defined else '#1e3a8a' }};
@@ -33,7 +34,7 @@
   {% endif %}
 </head>
 
-<body class="theme-active {{ site_settings.get('current_theme','tema1') }}" data-opacity="{{ site_settings.get('card_opacity','0.8') }}" data-debug-mode="{{ 'true' if config.DEBUG else 'false' }}" {% block body_attrs %}{% endblock %}>
+<body class="theme-active {{ site_settings.get('current_theme','tema1') }}" data-opacity="{{ site_settings.get('card_opacity','0.8') }}" data-debug-mode="{{ 'true' if config.DEBUG else 'false' }}" data-cop-label="{{ cop_label|default('COP') }}" {% block body_attrs %}{% endblock %}>
   <div id="loading-overlay">
     <h2>Por favor espere...</h2>
   </div>

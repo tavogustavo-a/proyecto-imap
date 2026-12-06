@@ -332,7 +332,9 @@ def _wompi_build_checkout(
     integrity = _method_secret(method, 'gateway_secret2')
     cents = int((Decimal(str(amount)) * 100).to_integral_value())
     if cents < 150000:  # 1.500 COP: mínimo práctico de Wompi
-        return {'ok': False, 'checkout_url': '', 'provider_ref': '', 'error': 'El monto mínimo con Wompi es 1.500 COP.'}
+        from app.store.balance_recharge_payment import get_cop_currency_label
+
+        return {'ok': False, 'checkout_url': '', 'provider_ref': '', 'error': f'El monto mínimo con Wompi es 1.500 {get_cop_currency_label()}.'}
     signature = hashlib.sha256(
         f'{reference}{cents}COP{integrity}'.encode('utf-8')
     ).hexdigest()

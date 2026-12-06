@@ -5,14 +5,14 @@
 
 {% block head %}
 <meta name="csrf_token" content="{{ csrf_token() }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=20261030-perm-menu">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_permissions.css') }}?v=20261107-perm-resize">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=20261203-menu-alto">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_permissions.css') }}?v=20261204-perm-x">
 <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
 {% endblock %}
 
 {% block content %}
 
-<div class="container container-max-width-1200 perm-page"
+<div class="container perm-page"
      data-clear-trigger-log-url="{{ url_for('admin_bp.clear_trigger_log') }}"
      data-logout-all-cookies-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}">
 
@@ -21,7 +21,6 @@
       <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
-    <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
   </div>
@@ -43,7 +42,7 @@
     </div>
     <h3 class="m-0 mb-1 text-center w-100 perm-section-toggle" data-section-key="permisos" title="Clic para contraer o expandir esta sección" role="button" tabindex="0">🔐 Gestión Centralizada de Permisos</h3>
     <div class="perm-section-body">
-    <div class="d-flex align-items-center justify-content-between gap-2 mb-1 search-stats-container">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1 search-stats-container usuarios-list-toolbar">
       <div class="search-input-wrapper">
         <input 
           type="text" 
@@ -63,9 +62,15 @@
           <i class="fas fa-times"></i>
         </button>
       </div>
-      <div class="stat-card stat-card-inline">
-        <span class="stat-label-inline">Usuarios: </span>
-        <span class="stat-value-inline" id="totalUsers">0</span>
+      <div>
+        <label for="showPermUsersCount" class="sr-only">Mostrar cantidad usuarios</label>
+        <select id="showPermUsersCount" class="form-select usuarios-per-page-select" autocomplete="off">
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
+          <option value="50">50</option>
+          <option value="all" selected>Todos</option>
+        </select>
       </div>
     </div>
     
@@ -82,15 +87,17 @@
             <th title="Acceso a Chat Soporte">Chat</th>
             <th title="Gestionar Sub-usuarios">Gestionar<br>Sub-usuarios</th>
             <th title="Usuario de Soporte">Soporte</th>
+            <th title="Herramientas admin">Herramientas<br>admin</th>
           </tr>
         </thead>
         <tbody id="permissionsTableBody">
           <tr>
-            <td colspan="9" class="text-center text-secondary">Cargando usuarios...</td>
+            <td colspan="10" class="text-center text-secondary">Cargando usuarios...</td>
           </tr>
         </tbody>
       </table>
     </div>
+    <div class="d-flex justify-content-center mt-2 pagination-buttons" id="permUsersPagination"></div>
     
     <div class="d-flex justify-content-center mt-1">
       <button id="savePermissionsBtn" class="btn-panel btn-green save-permissions-btn">
@@ -102,61 +109,24 @@
     </div>
   </div>
   
-  <!-- Nueva sección para gestionar permisos de recursos de herramientas admin -->
-  <div class="admin-card mt-2">
-    <div class="d-flex justify-content-center align-items-center mb-1">
-      <h3 class="m-0 text-center perm-section-toggle" data-section-key="herramientas" title="Clic para contraer o expandir esta sección" role="button" tabindex="0"><i class="fas fa-tools perm-section-title-icon" aria-hidden="true"></i> Gestión de Permisos de Herramientas Admin</h3>
-    </div>
-    <div class="perm-section-body">
-    <div class="d-flex align-items-center justify-content-between gap-2 mb-1 search-stats-container">
-      <div class="search-input-wrapper">
-        <input 
-          type="text" 
-          id="searchResourcesInput" 
-          name="search_resources"
-          class="search-users-input search-users-input-flex" 
-          placeholder="Buscar usuario..."
-          autocomplete="off"
-        >
-        <button 
-          type="button" 
-          id="clearResourcesSearchBtn" 
-          class="search-clear-btn"
-          title="Limpiar búsqueda"
-          aria-label="Limpiar búsqueda"
-        >
-          <i class="fas fa-times"></i>
-        </button>
+  <div id="videosProduccionModal" class="modal-overlay d-none" role="presentation">
+    <div class="modal-balance-content videos-prod-modal" role="dialog" aria-modal="true" aria-labelledby="videosProduccionTitle">
+      <div class="videos-prod-modal-head">
+        <h4 id="videosProduccionTitle" class="m-0">Videos de Producción</h4>
+        <span id="videosProduccionUser" class="videos-prod-modal-user"></span>
+        <button type="button" id="videosProduccionClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
       </div>
-      <div class="stat-card stat-card-inline">
-        <span class="stat-label-inline">Recursos: </span>
-        <span class="stat-value-inline" id="totalResources">0</span>
+      <div class="videos-prod-modal-table-wrap">
+        <table class="videos-prod-modal-table">
+          <tbody id="videosProduccionBody"></tbody>
+        </table>
       </div>
-    </div>
-    
-    <div class="permissions-table-container">
-      <table class="permissions-table" id="resourcesPermissionsTable">
-        <thead>
-          <tr>
-            <th>Usuario</th>
-            <!-- Los headers de recursos se generarán dinámicamente -->
-          </tr>
-        </thead>
-        <tbody id="resourcesPermissionsTableBody">
-          <tr>
-            <td colspan="1" class="text-center text-secondary">Cargando recursos...</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    
-    <div class="d-flex justify-content-center mt-1">
-      <button id="saveResourcesPermissionsBtn" class="btn-panel btn-green save-permissions-btn">
-        <i class="fas fa-save"></i> Guardar Cambios de Recursos
-      </button>
-    </div>
-    
-    <div id="saveResourcesStatus" class="mt-1 text-center"></div>
+      <p id="videosProduccionStatus" class="videos-prod-modal-status m-0"></p>
+      <div class="videos-prod-modal-actions">
+        <button type="button" id="videosProduccionMarkAll" class="btn-panel btn-blue">Marcar Todos</button>
+        <button type="button" id="videosProduccionUnmarkAll" class="btn-panel btn-orange">Desmarcar Todos</button>
+        <button type="button" id="videosProduccionSave" class="btn-panel btn-green">Guardar</button>
+      </div>
     </div>
   </div>
   
@@ -166,7 +136,7 @@
       <h3 class="m-0 text-center perm-section-toggle" data-section-key="precios" title="Clic para contraer o expandir esta sección" role="button" tabindex="0">💰 Gestión de Precios por Usuario</h3>
     </div>
     <div class="perm-section-body">
-    <div class="d-flex align-items-center justify-content-between gap-2 mb-1 search-stats-container">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1 search-stats-container usuarios-list-toolbar">
       <div class="search-input-wrapper">
         <input 
           type="text" 
@@ -185,6 +155,16 @@
         >
           <i class="fas fa-times"></i>
         </button>
+      </div>
+      <div>
+        <label for="showPermPricesCount" class="sr-only">Mostrar cantidad usuarios</label>
+        <select id="showPermPricesCount" class="form-select usuarios-per-page-select" autocomplete="off">
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
+          <option value="50">50</option>
+          <option value="all" selected>Todos</option>
+        </select>
       </div>
     </div>
     
@@ -214,6 +194,7 @@
         </tbody>
       </table>
     </div>
+    <div class="d-flex justify-content-center mt-2 pagination-buttons" id="permPricesPagination"></div>
     
     <div id="saveUserPricesStatus" class="mt-1 text-center" role="status" aria-live="polite"></div>
     </div>
@@ -314,15 +295,15 @@
 <div id="user-prices-tipo-info-modal-overlay" class="modal-overlay d-none" role="presentation">
   <div class="modal-balance-content modal-user-prices-tipo-info-content" role="dialog" aria-modal="true" aria-labelledby="userPricesTipoInfoModalTitle">
     <h4 id="userPricesTipoInfoModalTitle" class="text-center mb-2">Opciones de tipo de precio</h4>
-    <p class="user-prices-tipo-info-intro mb-2">Cada casilla define qué puede hacer el usuario en la tienda y en licencias. Solo una moneda (USD o COP) puede estar activa a la vez.</p>
+    <p class="user-prices-tipo-info-intro mb-2">Cada casilla define qué puede hacer el usuario en la tienda y en licencias. Solo una moneda (USD o {{ cop_label }}) puede estar activa a la vez.</p>
     <ul class="user-prices-tipo-info-list mb-0">
       <li class="user-prices-tipo-info-item">
         <span class="user-prices-tipo-info-term">USD</span>
         <span class="user-prices-tipo-info-desc">Precios, saldo y cobros en dólares estadounidenses. Activa el catálogo de productos en USD.</span>
       </li>
       <li class="user-prices-tipo-info-item">
-        <span class="user-prices-tipo-info-term">COP</span>
-        <span class="user-prices-tipo-info-desc">Precios, saldo y cobros en pesos colombianos. Activa el catálogo de productos en COP.</span>
+        <span class="user-prices-tipo-info-term">{{ cop_label }}</span>
+        <span class="user-prices-tipo-info-desc">Precios, saldo y cobros en esta moneda. Activa el catálogo de productos en {{ cop_label }}.</span>
       </li>
       <li class="user-prices-tipo-info-item">
         <span class="user-prices-tipo-info-term">Soporte licencias</span>
@@ -346,7 +327,7 @@
       </li>
       <li class="user-prices-tipo-info-item">
         <span class="user-prices-tipo-info-term">Productos</span>
-        <span class="user-prices-tipo-info-desc">Catálogo personalizado y descuentos por producto para este usuario. Requiere USD o COP activo; se edita con el lápiz de «Productos asociados».</span>
+        <span class="user-prices-tipo-info-desc">Catálogo personalizado y descuentos por producto para este usuario. Requiere USD o {{ cop_label }} activo; se edita con el lápiz de «Productos asociados».</span>
       </li>
     </ul>
     <div class="d-flex justify-content-center mt-2">
@@ -377,7 +358,7 @@
         <input type="number" id="modal-balance-usd" name="usd" class="form-control" step="0.01" placeholder="Monto (negativo = deuda)" autocomplete="off" aria-label="Monto USD">
       </div>
       <div class="form-group" id="modal-group-cop">
-        <input type="number" id="modal-balance-cop" name="cop" class="form-control" step="1" placeholder="Monto (negativo = deuda)" autocomplete="off" aria-label="Monto COP">
+        <input type="number" id="modal-balance-cop" name="cop" class="form-control" step="1" placeholder="Monto (negativo = deuda)" autocomplete="off" aria-label="Monto {{ cop_label }}">
       </div>
       <div class="d-flex justify-content-between mt-1">
         <button type="button" id="close-balance-modal-btn" name="cancel_balance" class="btn-panel btn-red close-balance-modal">Cancelar</button>
@@ -394,5 +375,5 @@
 <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}?v=20261030-perm-menu" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261107-perm-resize" defer></script>
+<script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261204-perm-herr" defer></script>
 {% endblock %}

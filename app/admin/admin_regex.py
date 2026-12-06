@@ -1,8 +1,7 @@
 # app/admin/admin_regex.py
 
-import re
 from flask import (
-    request, redirect, url_for, flash, render_template, jsonify, session, current_app
+    request, redirect, url_for, flash, jsonify, session, current_app
 )
 from .admin_bp import admin_bp
 from app.extensions import db
@@ -112,39 +111,35 @@ def create_regex():
 @admin_bp.route("/edit_regex/<int:regex_id>", methods=["GET", "POST"])
 @admin_required
 def edit_regex(regex_id):
-    r = RegexModel.query.get_or_404(regex_id)
+    return redirect(url_for("admin_bp.regex_page"))
+
+
+@admin_bp.route("/update_regex_ajax", methods=["POST"])
+@admin_required
+def update_regex_ajax():
+    data = request.get_json(silent=True) or {}
+    try:
+        regex_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Regex no encontrado"}), 404
+    r = RegexModel.query.get(regex_id)
+    if not r:
+        return jsonify({"status": "error", "message": "Regex no encontrado"}), 404
     if r.protected:
-        flash("Este regex está protegido y no se puede editar.", "danger")
-        return redirect(url_for("admin_bp.regex_page"))
-
-    if request.method == "POST":
-        pattern = request.form.get("pattern", "").strip()
-        description = request.form.get("description", "").strip()
-        enabled = True if request.form.get("enabled") == "on" else False
-        posted_sender = request.form.get("sender", "")
-        try:
-            sender = normalize_sender_list(posted_sender)
-        except InvalidSenderError as exc:
-            flash(str(exc), "danger")
-            db.session.rollback()
-            r = RegexModel.query.get_or_404(regex_id)
-            db.session.expunge(r)
-            r.sender = posted_sender.strip()
-            return render_template("edit_regex.html", regex=r)
-
-        if not pattern:
-            flash("El patrón Regex es obligatorio.", "danger")
-            return render_template("edit_regex.html", regex=r)
-        
-        if not description:
-            flash("La descripción es obligatoria.", "danger")
-            return render_template("edit_regex.html", regex=r)
-
-        update_regex_service(r, sender, pattern, description, enabled)
-        flash("Regex actualizado.", "success")
-        return redirect(url_for("admin_bp.regex_page"))
-
-    return render_template("edit_regex.html", regex=r)
+        return jsonify({"status": "error", "message": "Este regex está protegido y no se puede editar."}), 400
+    try:
+        sender = normalize_sender_list(data.get("sender", ""))
+    except InvalidSenderError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    pattern = str(data.get("pattern") or "").strip()
+    description = str(data.get("description") or "").strip()
+    if not pattern:
+        return jsonify({"status": "error", "message": "El patrón Regex es obligatorio."}), 400
+    if not description:
+        return jsonify({"status": "error", "message": "La descripción es obligatoria."}), 400
+    enabled = bool(data.get("enabled"))
+    update_regex_service(r, sender, pattern, description, enabled)
+    return jsonify({"status": "ok"})
 
 
 @admin_bp.route("/toggle_regex/<int:regex_id>", methods=["POST"])

@@ -1,7 +1,7 @@
 # app/admin/admin_filters.py
 
 from flask import (
-    request, redirect, url_for, flash, jsonify, render_template, session, current_app
+    request, redirect, url_for, flash, jsonify, session, current_app
 )
 from .admin_bp import admin_bp
 from app.extensions import db
@@ -119,35 +119,42 @@ def create_filter():
 @admin_bp.route("/edit_filter/<int:filter_id>", methods=["GET", "POST"])
 @admin_required
 def edit_filter(filter_id):
-    f = FilterModel.query.get_or_404(filter_id)
+    return redirect(url_for("admin_bp.regex_page"))
 
-    if request.method == "POST":
-        keyword = request.form.get("keyword", "").strip()
-        posted_sender = request.form.get("sender", "")
-        try:
-            sender = normalize_sender_list(posted_sender)
-        except InvalidSenderError as exc:
-            flash(str(exc), "danger")
-            db.session.rollback()
-            f = FilterModel.query.get_or_404(filter_id)
-            db.session.expunge(f)
-            f.sender = posted_sender.strip()
-            return render_template("edit_filter.html", filter=f)
-        enabled = True if request.form.get("enabled") == "on" else False
-        cut_after_html = request.form.get("cut_after_html", "").strip()
-        cut_before_html = request.form.get("cut_before_html", "").strip()
-        description = request.form.get("description", "").strip()
 
-        # Validar que description no esté vacío
-        if not description:
-            flash("La descripción del Filtro es obligatoria.", "danger")
-            return render_template("edit_filter.html", filter=f)
-
-        update_filter_service(f, sender, keyword, enabled, cut_after_html, cut_before_html, description)
-        flash("Filtro actualizado.", "success")
-        return redirect(url_for("admin_bp.filters_page"))
-
-    return render_template("edit_filter.html", filter=f)
+@admin_bp.route("/update_filter_ajax", methods=["POST"])
+@admin_required
+def update_filter_ajax():
+    data = request.get_json(silent=True) or {}
+    try:
+        filter_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Filtro no encontrado"}), 404
+    f = FilterModel.query.get(filter_id)
+    if not f:
+        return jsonify({"status": "error", "message": "Filtro no encontrado"}), 404
+    try:
+        sender = normalize_sender_list(data.get("sender", ""))
+    except InvalidSenderError as exc:
+        return jsonify({"status": "error", "message": str(exc)}), 400
+    keyword = str(data.get("keyword") or "").strip()
+    cut_after_html = str(data.get("cut_after_html") or "").strip()
+    cut_before_html = str(data.get("cut_before_html") or "").strip()
+    description = str(data.get("description") or "").strip()
+    if not sender and not keyword:
+        return jsonify({"status": "error", "message": "Se requiere al menos un remitente o una palabra clave."}), 400
+    if not description:
+        return jsonify({"status": "error", "message": "La descripción del filtro es obligatoria."}), 400
+    update_filter_service(
+        f,
+        sender,
+        keyword,
+        bool(data.get("enabled")),
+        cut_after_html,
+        cut_before_html,
+        description,
+    )
+    return jsonify({"status": "ok"})
 
 
 @admin_bp.route("/toggle_filter/<int:filter_id>", methods=["POST"])

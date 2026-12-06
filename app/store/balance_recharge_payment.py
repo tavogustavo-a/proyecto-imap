@@ -519,6 +519,36 @@ def payment_method_account_hint(method: Dict[str, Any]) -> str:
     return tail[:12]
 
 
+def payment_method_account_full(method: Dict[str, Any]) -> str:
+    """Cuenta, llave o billetera completa para elegir el medio sin abreviar."""
+    if not method:
+        return ''
+    if payment_method_is_breb_nequi(method) or payment_method_is_breb_bancolombia(method):
+        llave = payment_method_breb_llave_stored(method)
+        if llave:
+            return llave
+        suffix = str(method.get('bre_b_account_suffix') or '').strip()
+        if suffix:
+            return suffix
+    account = str(method.get('account_number') or '').strip()
+    if account:
+        return account
+    return str(method.get('bre_b_account_suffix') or '').strip()
+
+
+def payment_method_option_full_label(method: Dict[str, Any]) -> str:
+    label = str(method.get('label') or '').strip()
+    account = str(method.get('account_number') or '').strip()
+    if not account:
+        account = payment_method_account_full(method)
+    digits = payment_method_account_digits(method)
+    if digits and (not account or len(digits) > len(re.sub(r'\D', '', account))):
+        account = digits
+    if label and account and account.lower() not in label.lower():
+        return f'{label} · {account}'
+    return label or account
+
+
 def payment_method_option_display_label(method: Dict[str, Any]) -> str:
     """Nombre del medio + pista de cuenta para selectores admin."""
     label = str(method.get('label') or '').strip()
@@ -1328,6 +1358,110 @@ def _prune_all_accum_methods(methods: Dict[str, List[Dict[str, Any]]]) -> None:
         _prune_accum_allowed_user_ids(ent, price_map)
 
 
+def _cascade_removed_payment_methods(removed_ids: Set[str]) -> None:
+    """Quita el medio de los clientes y borra los regex que apuntan a él."""
+    if not removed_ids:
+        return
+    from sqlalchemy.orm.attributes import flag_modified
+
+    from app.models.user import User
+
+    users = User.query.filter(User.user_prices.isnot(None)).all()
+    for user_row in users:
+        prices = user_row.user_prices
+        if not isinstance(prices, dict):
+            continue
+        raw_ids = prices.get('payment_method_ids')
+        if not isinstance(raw_ids, list) or not raw_ids:
+            continue
+        kept: List[str] = []
+        changed = False
+        for raw_id in raw_ids:
+            method_id = str(raw_id or '').strip()
+            if not method_id:
+                continue
+            if method_id in removed_ids:
+                changed = True
+                continue
+            if method_id not in kept:
+                kept.append(method_id)
+        if not changed:
+            continue
+        updated = dict(prices)
+        updated['payment_method_ids'] = kept
+        user_row.user_prices = updated
+        flag_modified(user_row, 'user_prices')
+
+    from app.store.balance_recharge_email_review import SETTINGS_KEY as EMAIL_REVIEW_KEY
+
+    row = StoreSetting.query.filter_by(key=EMAIL_REVIEW_KEY).first()
+    if not row or not row.value:
+        return
+    try:
+        stored = json.loads(row.value)
+    except (TypeError, ValueError):
+        return
+    if not isinstance(stored, dict):
+        return
+    entries = stored.get('regex_entries')
+    if not isinstance(entries, list):
+        return
+    new_entries: List[Any] = []
+    removed_any = False
+    for item in entries:
+        if not isinstance(item, dict):
+            new_entries.append(item)
+            continue
+        linked = []
+        primary = str(item.get('payment_method_id') or '').strip()
+        if primary:
+            linked.append(primary)
+        extra = item.get('payment_method_ids')
+        if isinstance(extra, list):
+            for raw_id in extra:
+                method_id = str(raw_id or '').strip()
+                if method_id and method_id not in linked:
+                    linked.append(method_id)
+        if not linked:
+            new_entries.append(item)
+            continue
+        kept_ids = [method_id for method_id in linked if method_id not in removed_ids]
+        if kept_ids == linked:
+            new_entries.append(item)
+            continue
+        removed_any = True
+        if not kept_ids:
+            continue
+        updated = dict(item)
+        updated['payment_method_id'] = kept_ids[0]
+        updated['payment_method_ids'] = kept_ids
+        new_entries.append(updated)
+    if removed_any:
+        stored['regex_entries'] = new_entries
+        row.value = json.dumps(stored, ensure_ascii=False)
+
+
+def delete_payment_method_by_id(method_id: str, app=None) -> Optional[Dict[str, List[Dict[str, Any]]]]:
+    """Quita un medio ya guardado y limpia QR, clientes y regex en el mismo guardado."""
+    target = str(method_id or '').strip()
+    if not target:
+        return None
+    previous = get_payment_methods_config()
+    payload: Dict[str, List[Dict[str, Any]]] = {}
+    found = False
+    for cur in _METHOD_BUCKETS:
+        kept: List[Dict[str, Any]] = []
+        for item in previous.get(cur) or []:
+            if str(item.get('id') or '').strip() == target:
+                found = True
+                continue
+            kept.append(item)
+        payload[cur] = kept
+    if not found:
+        return None
+    return save_payment_methods_config(payload, app=app, previous=previous)
+
+
 def save_payment_methods_config(payload: Dict[str, Any], app=None, previous: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> Dict[str, List[Dict[str, Any]]]:
     from app.extensions import db
 
@@ -1429,6 +1563,8 @@ def save_payment_methods_config(payload: Dict[str, Any], app=None, previous: Opt
             old_fn = prev_by_id.get(mid, {}).get('qr_filename')
             if old_fn:
                 delete_payment_method_qr_file(app, old_fn)
+    if removed_ids:
+        _cascade_removed_payment_methods(removed_ids)
 
     row = StoreSetting.query.filter_by(key=SETTINGS_KEY).first()
     body = json.dumps(out, ensure_ascii=False)
@@ -2049,15 +2185,66 @@ def methods_accumulator_bucket(enabled_only: bool = True) -> List[Dict[str, Any]
     return rows
 
 
+_COP_LABEL_KEY = 'cop_currency_label'
+_COP_LABEL_RE = re.compile(r'^[A-Z]{2,8}$')
+_COP_LABEL_RESERVED = frozenset({'USD', 'USDT'})
+
+
+def get_cop_currency_label() -> str:
+    """Nombre visible de la moneda local. El código interno sigue siendo COP."""
+    from flask import g, has_request_context
+
+    if has_request_context():
+        cached = getattr(g, '_cop_currency_label', None)
+        if cached:
+            return cached
+    label = 'COP'
+    try:
+        row = StoreSetting.query.filter_by(key=_COP_LABEL_KEY).first()
+        raw = str(row.value or '').strip().upper() if row else ''
+        if _COP_LABEL_RE.match(raw) and raw not in _COP_LABEL_RESERVED:
+            label = raw
+    except Exception:
+        label = 'COP'
+    if has_request_context():
+        g._cop_currency_label = label
+    return label
+
+
+def set_cop_currency_label(raw: str) -> str:
+    from flask import g, has_request_context
+
+    from app.extensions import db
+
+    label = str(raw or '').strip().upper()
+    if not _COP_LABEL_RE.match(label) or label in _COP_LABEL_RESERVED:
+        raise ValueError('Escribe un código de 2 a 8 letras, distinto de USD.')
+    row = StoreSetting.query.filter_by(key=_COP_LABEL_KEY).first()
+    if row:
+        row.value = label
+    else:
+        db.session.add(StoreSetting(key=_COP_LABEL_KEY, value=label))
+    db.session.commit()
+    if has_request_context():
+        g._cop_currency_label = label
+    return label
+
+
 def method_bucket_display_name(bucket: str) -> str:
     key = (bucket or '').strip().upper()
     if key == 'USD':
         return 'USDT (USD)'
     if key == 'ACCUM':
         return 'Acumulador — conversión manual'
-    return key or 'COP'
+    if key == 'COP' or not key:
+        return get_cop_currency_label()
+    return key
 
 
 def currency_display_name(currency: str) -> str:
     c = (currency or '').strip().upper()
-    return 'USDT' if c == 'USD' else c
+    if c == 'USD':
+        return 'USDT'
+    if c == 'COP':
+        return get_cop_currency_label()
+    return c

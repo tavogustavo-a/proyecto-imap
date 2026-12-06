@@ -196,7 +196,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const x = Number(n);
     if (Number.isNaN(x)) return '$0';
     const cur = String(currency || 'COP').toUpperCase();
-    const suffix = cur === 'USD' ? ' USD' : ' COP';
+    const suffix = cur === 'USD' ? ' USD' : ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
     return (
       '$' +
       x.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) +
@@ -459,7 +459,7 @@ document.addEventListener('DOMContentLoaded', function () {
         icon: 'fa-sync-alt',
       },
       {
-        label: 'Ingresos COP',
+        label: 'Ingresos ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP'),
         value: formatMoney(formatCardValue(s.ingresos_cop), 'COP'),
         icon: 'fa-coins',
       },

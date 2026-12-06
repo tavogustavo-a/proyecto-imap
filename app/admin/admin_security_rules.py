@@ -27,6 +27,32 @@ def _get_all_security_rules_data(search_query=""):
     rules = rules_q.order_by(SecurityRule.id.desc()).all()
     return [rule.to_dict() for rule in rules]
 
+def _observer_regex_context():
+    """Datos de reglas y servidores observador para la página Observador de regex."""
+    from app.models.email_forwarding import normalize_folder_keys
+    from app.models.email_buzon import EmailTag
+
+    observer_buzon_folders = normalize_folder_keys(
+        get_site_setting("observer_buzon_folders", ""),
+        empty_as_none=True,
+    ) or []
+    buzon_folder_catalog = [
+        {"value": "inbox", "label": "Recibidos"},
+        {"value": "trash", "label": "Papelera"},
+        {"value": "spam", "label": "Spam"},
+    ]
+    for tag in EmailTag.query.order_by(EmailTag.name.asc()).all():
+        if (tag.name or "").strip().lower() == "spam":
+            continue
+        buzon_folder_catalog.append({"value": f"tag:{tag.id}", "label": tag.name})
+    return {
+        "rules": _get_all_security_rules_data(""),
+        "observer_servers": ObserverIMAPServer.query.all(),
+        "observer_buzon_folders": observer_buzon_folders,
+        "buzon_folder_catalog": buzon_folder_catalog,
+    }
+
+
 # --- Página para Listar y Crear Reglas de Seguridad ---
 @admin_bp.route("/security_rules", methods=["GET", "POST"])
 @admin_required
@@ -59,7 +85,7 @@ def security_rules_page():
             flash(f"Error al crear regla: {e}", "danger")
             current_app.logger.error(f"Error creando SecurityRule: {e}", exc_info=True)
         # Después de un POST (creación), siempre redirigimos a la página GET para ver la lista actualizada    
-        return redirect(url_for("admin_bp.security_rules_page")) 
+        return redirect(url_for("admin_bp.view_trigger_logs_page")) 
             
     # --- SECCIÓN GET MODIFICADA ---
     search_query = request.args.get("search_query", "").strip()
@@ -87,14 +113,7 @@ def security_rules_page():
         return jsonify({"status": "ok", "rules": rules_data})
     else:
         # Si es carga normal de página, pasamos los datos a la plantilla
-        return render_template(
-            "admin/security_rules.html",
-            rules=rules_data,
-            search_query=search_query,
-            observer_servers=observer_servers,
-            observer_buzon_folders=observer_buzon_folders,
-            buzon_folder_catalog=buzon_folder_catalog,
-        )
+        return redirect(url_for("admin_bp.view_trigger_logs_page"))
     # --- FIN SECCIÓN GET MODIFICADA ---
 
 # --- Página para Editar Regla de Seguridad ---
@@ -117,13 +136,42 @@ def edit_security_rule_page(rule_id):
             else:
                 db.session.commit()
                 flash("Regla de seguridad actualizada.", "success")
-                return redirect(url_for("admin_bp.security_rules_page"))
+                return redirect(url_for("admin_bp.view_trigger_logs_page"))
         except Exception as e:
             db.session.rollback()
             flash(f"Error al actualizar regla: {e}", "danger")
             current_app.logger.error(f"Error actualizando SecurityRule {rule_id}: {e}", exc_info=True)
 
-    return render_template("admin/edit_security_rule.html", rule=rule)
+    return redirect(url_for("admin_bp.view_trigger_logs_page"))
+
+
+@admin_bp.route("/update_security_rule_ajax", methods=["POST"])
+@admin_required
+def update_security_rule_ajax():
+    data = request.get_json(silent=True) or {}
+    try:
+        rule_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Regla no encontrada"}), 404
+    rule = SecurityRule.query.get(rule_id)
+    if not rule:
+        return jsonify({"status": "error", "message": "Regla no encontrada"}), 404
+    trigger_pattern = str(data.get("trigger_pattern") or "").strip()
+    observer_pattern = str(data.get("observer_pattern") or "").strip()
+    if not trigger_pattern or not observer_pattern:
+        return jsonify({"status": "error", "message": "Patrón Activador y Patrón Observador son obligatorios."}), 400
+    rule.sender = str(data.get("sender") or "").strip() or None
+    rule.description = str(data.get("description") or "").strip() or None
+    rule.trigger_pattern = trigger_pattern
+    rule.observer_pattern = observer_pattern
+    rule.enabled = bool(data.get("enabled"))
+    try:
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error("Error actualizando regla: %s", exc, exc_info=True)
+        return jsonify({"status": "error", "message": "No se pudo guardar la regla."}), 500
+    return jsonify({"status": "ok", "rules": _get_all_security_rules_data()})
 
 # --- Ruta AJAX para Borrar Regla (similar a otros) ---
 @admin_bp.route("/delete_security_rule_ajax", methods=["POST"])
@@ -186,7 +234,7 @@ def save_security_settings():
             flash(message, "success")
         else:
             flash(message, "danger")
-        return redirect(url_for("admin_bp.dashboard"))
+        return redirect(url_for("admin_bp.view_trigger_logs_page"))
 
     try:
         retention = request.form.get("log_retention_minutes")
@@ -295,7 +343,11 @@ def view_trigger_logs_page():
             }
         })
     else:
-        return render_template("admin/view_trigger_logs.html",
-                               logs=logs,
-                               pagination=log_pagination,
-                               search_query=search_query) 
+        rules_ctx = _observer_regex_context()
+        return render_template(
+            "admin/view_trigger_logs.html",
+            logs=logs,
+            pagination=log_pagination,
+            search_query=search_query,
+            **rules_ctx,
+        ) 

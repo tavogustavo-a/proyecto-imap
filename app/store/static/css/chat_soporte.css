@@ -1459,10 +1459,99 @@
   }
 }
 
+#users-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 0;
+  background: #fff;
+  box-sizing: border-box;
+}
+#users-table th,
+#users-table td {
+  border: 1px solid #111 !important;
+  box-sizing: border-box;
+}
+#users-table th {
+  background-color: #fff;
+}
+.support-users-table-shell {
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+  box-sizing: border-box;
+}
+.support-users-table-shell .table-wrapper-store {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  border: 1.5px solid #111 !important;
+  box-sizing: border-box !important;
+  background: #fff;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-x: contain;
+}
+#users-table td:first-child,
+#users-table th:first-child {
+  white-space: nowrap;
+}
+#users-table td:first-child strong {
+  white-space: nowrap;
+}
+#users-table tr:first-child th {
+  border-top: 0 !important;
+}
+#users-table tr:last-child td {
+  border-bottom: 0 !important;
+}
+#users-table th:first-child,
+#users-table td:first-child {
+  border-left: 0 !important;
+}
+#users-table th:last-child,
+#users-table td:last-child {
+  border-right: 0 !important;
+}
+
 /* ✅ REGLA ESPECÍFICA: Solo para la tabla de gestión de usuarios */
 @media (max-width: 768px) {
+  .support-users-toolbar {
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  .support-users-toolbar .search-container {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto !important;
+    max-width: none;
+    margin: 0 !important;
+  }
+  .support-users-toolbar .search-container input {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box;
+  }
+  .support-users-toolbar select {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+  }
+  .support-users-table-shell .table-wrapper-store {
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
   #users-table {
-    margin-right: 0.5rem !important; /* ✅ Agregar espacio a la derecha para que no se salga */
+    margin: 0 !important;
+    width: max-content !important;
+    min-width: 100% !important;
+    max-width: none !important;
+    table-layout: auto !important;
   }
 }
 

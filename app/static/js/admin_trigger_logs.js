@@ -121,6 +121,55 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    const observerSwitch = document.getElementById('observerEnabledSwitch');
+    const observerEnabledHidden = document.getElementById('observerEnabledHidden');
+    if (observerSwitch && observerEnabledHidden) {
+        observerSwitch.addEventListener('click', function () {
+            const currentlyOn = this.getAttribute('data-enabled') === 'true';
+            const on = !currentlyOn;
+            this.setAttribute('data-enabled', on ? 'true' : 'false');
+            if (window.paintStateSwitch) window.paintStateSwitch(this, on);
+            observerEnabledHidden.value = on ? '1' : '0';
+        });
+    }
+
+    const securitySettingsForm = document.getElementById('securitySettingsForm');
+    if (securitySettingsForm) {
+        securitySettingsForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            const submitBtn = securitySettingsForm.querySelector('button[type="submit"]');
+            if (submitBtn) submitBtn.disabled = true;
+            fetch(securitySettingsForm.action, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': csrfToken || ''
+                },
+                body: new FormData(securitySettingsForm),
+                credentials: 'same-origin'
+            })
+                .then(function (response) {
+                    return response.json().then(function (data) {
+                        return { ok: response.ok, data: data };
+                    });
+                })
+                .then(function (result) {
+                    const data = result.data || {};
+                    if (result.ok && data.success) {
+                        alert(data.message || 'Tiempos de seguridad guardados.');
+                    } else {
+                        alert(data.message || 'Error al guardar los tiempos.');
+                    }
+                })
+                .catch(function () {
+                    alert('Error de red al guardar los tiempos.');
+                })
+                .finally(function () {
+                    if (submitBtn) submitBtn.disabled = false;
+                });
+        });
+    }
+
     function escapeHTML(str) {
         if (typeof str !== 'string') return '';
         return str.replace(/[&<>"\']/g, function (match) {

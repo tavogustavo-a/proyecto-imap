@@ -5,6 +5,9 @@
 {% block head %}
   {{ super() }}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/html_tools.css') }}?v=20261206-en-parrafos">
+  <script src="{{ url_for('store_bp.static', filename='js/vendor/iconify-icon.min.js') }}" defer></script>
+  <meta name="html-tools-static-images" content="{{ url_for('static', filename='images/') }}">
 {% endblock %}
 
 {% block content %}
@@ -18,7 +21,6 @@
       <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
-    <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
   </div>
@@ -43,7 +45,12 @@
 
 {# --- Inicio Contenedor Párrafo 1 --- #}
 <div class="admin-card form-container-medium paragraph-section mb-1">
-  <h3 class="mt-0 text-center">Párrafo 1 no registrados</h3>
+  <div class="d-flex align-items-center justify-content-center gap-05 mb-1">
+    <h3 class="mt-0 mb-0 text-center">Párrafo 1 no registrados</h3>
+    <button type="button" class="btn-panel btn-blue admin-global-api-info-btn" data-paragraph-info="1" title="Información" aria-label="Qué hace el párrafo 1" aria-haspopup="dialog">
+      <i class="fas fa-info-circle" aria-hidden="true"></i>
+    </button>
+  </div>
 
   <form id="saveMsgForm1" action="{{ url_for('admin_bp.update_paragraph', num_paragraph=1) }}" method="POST" class="mb-05">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
@@ -58,7 +65,7 @@
   </form>
 
   <div class="d-flex align-items-center flex-wrap justify-content-center gap-05 mt-05 paragraph-actions-row">
-    <button type="submit" form="saveMsgForm1" class="btn-green paragraph-save-btn">Guardar</button>
+    <button type="button" class="btn-green paragraph-save-btn" data-save-form="saveMsgForm1">Guardar</button>
     <button
       type="button"
       class="cycle-paragraph-mode-btn {{ p1_btn_class|default('btn-red' if paragraph_mode == 'off' else 'btn-green', true) }}"
@@ -70,7 +77,12 @@
 
 {# --- Inicio Contenedor Párrafo 2 --- #}
 <div class="admin-card form-container-medium paragraph-section mb-2">
-  <h3 class="text-center">Párrafo usuarios</h3>
+  <div class="d-flex align-items-center justify-content-center gap-05 mb-1">
+    <h3 class="mt-0 mb-0 text-center">Párrafo 2 usuarios logueados</h3>
+    <button type="button" class="btn-panel btn-blue admin-global-api-info-btn" data-paragraph-info="2" title="Información" aria-label="Qué hace el párrafo 2" aria-haspopup="dialog">
+      <i class="fas fa-info-circle" aria-hidden="true"></i>
+    </button>
+  </div>
 
   <form id="saveMsgForm2" action="{{ url_for('admin_bp.update_paragraph', num_paragraph=2) }}" method="POST" class="mb-05">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
@@ -85,7 +97,7 @@
   </form>
 
   <div class="d-flex align-items-center flex-wrap justify-content-center gap-05 mt-05 paragraph-actions-row">
-    <button type="submit" form="saveMsgForm2" class="btn-green paragraph-save-btn">Guardar</button>
+    <button type="button" class="btn-green paragraph-save-btn" data-save-form="saveMsgForm2">Guardar</button>
     <button
       type="button"
       class="cycle-paragraph-mode-btn {{ p2_btn_class|default('btn-red' if paragraph2_mode == 'off' else 'btn-green', true) }}"
@@ -97,6 +109,197 @@
 
   </div>
 
+  <div class="admin-card mt-2 html-tools-container">
+    <h2 class="html-tools-title text-center w-100 m-0 mb-3">
+      <span class="html-tools-title-label"><i class="fas fa-code" aria-hidden="true"></i> Herramienta HTML</span>
+      <button type="button" id="btnHtmlToolsInfo" class="btn-panel btn-blue admin-global-api-info-btn" title="Información" aria-label="Información de la herramienta HTML" aria-controls="htmlToolsInfoModal">
+        <i class="fas fa-info-circle" aria-hidden="true"></i>
+      </button>
+    </h2>
+    <div class="html-tools-panels">
+      <div class="html-tools-panel">
+        <div class="html-toolbar">
+          <button type="button" id="btnUndo" title="Deshacer (Ctrl+Z)"><i class="fas fa-undo" aria-hidden="true"></i></button>
+          <button type="button" id="btnRedo" title="Rehacer (Ctrl+Y)"><i class="fas fa-redo" aria-hidden="true"></i></button>
+          <span class="html-toolbar-sep"></span>
+          <button type="button" id="btnRemoveFormat" title="Quitar formato"><i class="fas fa-eraser" aria-hidden="true"></i></button>
+          <span class="html-toolbar-sep"></span>
+          <button type="button" id="btnBold" title="Negrita"><i class="fas fa-bold"></i></button>
+          <button type="button" id="btnItalic" title="Cursiva"><i class="fas fa-italic"></i></button>
+          <button type="button" id="btnUnderline" title="Subrayado"><i class="fas fa-underline"></i></button>
+          <span class="html-toolbar-sep"></span>
+          <button type="button" id="btnAlignLeft" title="Alinear a la izquierda"><i class="fas fa-align-left"></i></button>
+          <button type="button" id="btnAlignCenter" title="Centrar"><i class="fas fa-align-center"></i></button>
+          <button type="button" id="btnAlignRight" title="Alinear a la derecha"><i class="fas fa-align-right"></i></button>
+          <button type="button" id="btnAlignJustify" title="Justificar"><i class="fas fa-align-justify"></i></button>
+          <span class="html-toolbar-sep"></span>
+          <span class="html-toolbar-icon-wrap">
+            <button type="button" id="btnFontSize" class="html-toolbar-icon-btn" title="Tamaño de letra"><i class="fas fa-text-height"></i></button>
+            <div id="sizeDropdown" class="html-toolbar-dropdown hidden">
+              <div class="html-toolbar-size-buttons">
+                <button type="button" class="html-size-btn" data-size="12px">12px</button>
+                <button type="button" class="html-size-btn" data-size="14px">14px</button>
+                <button type="button" class="html-size-btn" data-size="16px">16px</button>
+                <button type="button" class="html-size-btn" data-size="18px">18px</button>
+                <button type="button" class="html-size-btn" data-size="20px">20px</button>
+                <button type="button" class="html-size-btn" data-size="24px">24px</button>
+              </div>
+              <div class="html-toolbar-size-custom">
+                <input type="text" id="customFontSizeInput" class="html-toolbar-custom-size" placeholder="ej: 22px" maxlength="8">
+              </div>
+            </div>
+          </span>
+          <span class="html-toolbar-icon-wrap">
+            <button type="button" id="btnFontColor" class="html-toolbar-icon-btn" title="Color de texto"><i class="fas fa-palette"></i></button>
+            <input type="color" id="inputFontColor" name="inputFontColor" value="#000000" class="html-toolbar-color-hidden">
+          </span>
+          <span class="html-toolbar-icon-wrap">
+            <button type="button" id="btnHighlight" class="html-toolbar-icon-btn" title="Resaltar"><i class="fas fa-highlighter"></i></button>
+            <input type="color" id="inputHighlight" name="inputHighlight" value="#ffff00" class="html-toolbar-color-hidden">
+          </span>
+          <span class="html-toolbar-sep"></span>
+          <button type="button" id="btnParagraph" title="Párrafo"><i class="fas fa-paragraph"></i> Párrafo</button>
+          <button type="button" id="btnHeading2" class="html-toolbar-text-btn" title="Título H2">H2</button>
+          <button type="button" id="btnHeading3" class="html-toolbar-text-btn" title="Título H3">H3</button>
+          <button type="button" id="btnList" title="Lista con viñetas"><i class="fas fa-list"></i> Lista</button>
+          <button type="button" id="btnOrderedList" title="Lista numerada"><i class="fas fa-list-ol" aria-hidden="true"></i> 1,2,3</button>
+          <button type="button" id="btnLink" title="Enlace"><i class="fas fa-link"></i> Enlace</button>
+          <button type="button" id="btnImage" title="Imagen por URL"><i class="fas fa-image"></i> Imagen</button>
+          <button type="button" id="btnImageSize" title="Reducir o cambiar el tamaño de la imagen"><i class="fas fa-expand"></i> Tamaño</button>
+          <span class="html-toolbar-icon-wrap">
+            <button type="button" id="btnIcons" class="html-toolbar-icon-btn" title="Insertar icono"><i class="fas fa-icons"></i> Iconos</button>
+            <div id="iconsDropdown" class="html-toolbar-dropdown html-icons-dropdown hidden">
+              <div class="html-icons-header">
+                <input type="search" id="iconsSearch" class="form-control" placeholder="Buscar icono..." autocomplete="off">
+                <div class="html-icons-color-row">
+                  <label class="html-icons-color-label" for="iconsColor">Color:</label>
+                  <input type="color" id="iconsColor" value="#333333" title="Color del icono">
+                  <input type="text" id="iconsColorHex" class="form-control html-icons-color-hex" value="#333333" maxlength="7" placeholder="#333" aria-label="Código hexadecimal del color">
+                </div>
+              </div>
+              <div id="iconsGrid" class="html-icons-container"></div>
+              <div id="iconsTabs" class="html-icons-tabs">
+                <button type="button" class="html-icons-tab active" data-tab="general" title="General"><i class="fas fa-icons"></i></button>
+                <button type="button" class="html-icons-tab" data-tab="heroicons" title="Heroicons"><svg class="html-icons-tab-svg" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" /></svg></button>
+                <button type="button" class="html-icons-tab" data-tab="iconify" title="Iconify"><iconify-icon icon="mdi:palette" class="html-icons-tab-iconify"></iconify-icon></button>
+                <button type="button" class="html-icons-tab" data-tab="streaming" title="Streaming"><i class="fas fa-tv"></i></button>
+                <button type="button" class="html-icons-tab" data-tab="ccn" title="CCN"><i class="fas fa-search"></i></button>
+                <button type="button" class="html-icons-tab" data-tab="whatsapp" title="WhatsApp"><i class="fab fa-whatsapp"></i></button>
+              </div>
+            </div>
+          </span>
+        </div>
+        <div class="html-editor-wrap" id="htmlEditorWrap">
+          <div id="htmlEditor" contenteditable="true" role="textbox" aria-label="Editor de contenido HTML"></div>
+          <div id="htmlImageResizeOverlay" class="html-resize-overlay hidden">
+            <span class="html-resize-handle" data-handle="nw" title="Redimensionar"></span>
+            <span class="html-resize-handle" data-handle="n" title="Recortar"></span>
+            <span class="html-resize-handle" data-handle="ne" title="Redimensionar"></span>
+            <span class="html-resize-handle" data-handle="e" title="Recortar"></span>
+            <span class="html-resize-handle" data-handle="se" title="Redimensionar"></span>
+            <span class="html-resize-handle" data-handle="s" title="Recortar"></span>
+            <span class="html-resize-handle" data-handle="sw" title="Redimensionar"></span>
+            <span class="html-resize-handle" data-handle="w" title="Recortar"></span>
+          </div>
+        </div>
+      </div>
+      <div class="html-tools-panel html-output-wrap">
+        <label for="htmlOutput" class="html-panel-label">Código fuente HTML</label>
+        <textarea id="htmlOutput" placeholder="El HTML aparecerá aquí en tiempo real..."></textarea>
+        <div class="html-output-actions">
+          <button type="button" id="btnCleanHtml" class="html-output-btn html-output-btn-clean"><i class="fas fa-broom" aria-hidden="true"></i> Limpiar</button>
+          <button type="button" id="btnCopyHtml" class="html-output-btn html-output-btn-copy"><i class="fas fa-copy" aria-hidden="true"></i> Copiar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="toastCopy" class="toast-copy">¡Copiado!</div>
+
+<div id="htmlToolsInfoModal" class="html-modal-overlay hidden">
+  <div id="htmlToolsInfoBox" class="html-modal-box html-tools-info-box" role="dialog" aria-modal="true" aria-labelledby="htmlToolsInfoTitle">
+    <div class="html-modal-header">
+      <h4 id="htmlToolsInfoTitle">Herramienta HTML</h4>
+      <button type="button" id="htmlToolsInfoClose" class="html-modal-close" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="html-modal-body">
+      <p>Escribe en el editor visual y el código HTML se genera en tiempo real. También puedes editar el HTML directamente y se aplica al editor automáticamente.</p>
+      <p>Deshacer / Rehacer, quitar formato, títulos H2/H3, lista numerada y limpieza al pegar (sin fragmentos ni clases de WhatsApp).</p>
+      <p>Imágenes: se normalizan URLs de GitHub, Drive, Dropbox, etc.</p>
+    </div>
+    <div class="html-modal-footer">
+      <button type="button" id="htmlToolsInfoOk" class="btn-panel btn-blue">Entendido</button>
+    </div>
+  </div>
+</div>
+
+<div id="htmlImageMenu" class="html-image-menu hidden" role="menu">
+  <button type="button" data-action="shrink">Reducir a la mitad</button>
+  <button type="button" data-action="grow">Aumentar la mitad</button>
+  <button type="button" data-action="resize">Cambiar tamaño</button>
+</div>
+
+<div id="modalImageResize" class="html-modal-overlay hidden">
+  <div class="html-modal-box">
+    <div class="html-modal-header">
+      <h4>Redimensionar imagen</h4>
+      <button type="button" id="modalImageResizeClose" class="html-modal-close" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="html-modal-body">
+      <div class="mb-2">
+        <label for="modalResizeWidth" class="d-block mb-1">Ancho (px):</label>
+        <input type="number" id="modalResizeWidth" class="form-control" min="1" max="2000" placeholder="Ancho" autocomplete="off">
+      </div>
+      <div class="mb-2">
+        <label for="modalResizeHeight" class="d-block mb-1">Alto (px):</label>
+        <input type="number" id="modalResizeHeight" class="form-control" min="1" max="2000" placeholder="Alto" autocomplete="off">
+      </div>
+      <div class="form-check mb-2">
+        <input type="checkbox" id="modalResizeConstrain" class="form-check-input" checked>
+        <label for="modalResizeConstrain" class="form-check-label">Mantener proporciones</label>
+      </div>
+    </div>
+    <div class="html-modal-footer">
+      <button type="button" id="modalResizeCancel" class="btn-panel html-modal-btn-gray">Cancelar</button>
+      <button type="button" id="modalResizeApply" class="btn-panel btn-blue">Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalUrlInput" class="html-modal-overlay hidden">
+  <div id="modalUrlBox" class="html-modal-box">
+    <div class="html-modal-header">
+      <h4 id="modalUrlTitle">URL</h4>
+      <button type="button" id="modalUrlClose" class="html-modal-close" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="html-modal-body">
+      <label for="modalUrlInputField" class="d-block mb-2">URL:</label>
+      <input type="text" id="modalUrlInputField" name="modalUrlInputField" class="form-control" placeholder="https://" autocomplete="off">
+      <div id="modalImageSizeWrap" class="html-modal-image-size hidden">
+        <label for="modalImageWidth" class="d-block mb-1 mt-2">Ancho (px):</label>
+        <input type="number" id="modalImageWidth" class="form-control mb-2" placeholder="ej: 200" min="1" max="2000" autocomplete="off">
+        <label for="modalImageHeight" class="d-block mb-1">Alto (px):</label>
+        <input type="number" id="modalImageHeight" class="form-control" placeholder="ej: 150" min="1" max="2000" autocomplete="off">
+      </div>
+    </div>
+    <div class="html-modal-footer">
+      <button type="button" id="modalUrlCancel" class="btn-panel html-modal-btn-gray">Cancelar</button>
+      <button type="button" id="modalUrlOk" class="btn-panel btn-blue">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<div id="paragraphInfoModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
+  <div class="admin-card regex-filtro-edit-modal" role="dialog" aria-modal="true" aria-labelledby="paragraphInfoTitle">
+    <button type="button" id="paragraphInfoClose" class="regex-filtro-edit-close" aria-label="Cerrar">&times;</button>
+    <h3 id="paragraphInfoTitle" class="m-0 mb-1 text-center">Párrafo</h3>
+    <p id="paragraphInfoText" class="text-center m-0"></p>
+    <div class="regex-filtro-edit-actions">
+      <button type="button" id="paragraphInfoCancel" class="btn-red">Cancelar</button>
+    </div>
+  </div>
 </div>
 
 {% endblock %}
@@ -106,5 +309,6 @@
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_parrafos.js') }}?v=20261021-parrafo-btn-fix" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_parrafos.js') }}?v=20261206-parrafo-html" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/admin_html_tools.js') }}?v=20261206-en-parrafos" defer></script>
 {% endblock %}

@@ -4,7 +4,7 @@
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261204-prod-zebra">
 {% endblock %}
 
 {% block content %}
@@ -31,8 +31,8 @@
           <thead>
             <tr>
               <th class="edit-role-product-header">Producto</th>
-              <th>Ver<br>en tienda</th>
-              <th>Descuento<br>Adicional</th>
+              <th class="edit-role-narrow-header">Ver<br>en<br>tienda</th>
+              <th class="edit-role-narrow-header">Descuento<br>Adicional</th>
               <th class="edit-role-price-header">Precio<br>Final</th>
             </tr>
           </thead>
@@ -43,13 +43,13 @@
               <td><input type="checkbox" name="visible_{{ p.id }}" {% if p.id in productos_ids %}checked{% endif %}></td>
               <td>
                 <div class="edit-role-discount-inputs">
-                  <input type="number" step="1" min="0" name="discount_cop_extra_{{ p.id }}" value="{{ p.discount_cop_extra if p.discount_cop_extra is not none else 0 }}" placeholder="COP" class="edit-role-discount-input-small" inputmode="decimal">
-                  <input type="number" step="0.01" min="0" name="discount_usd_extra_{{ p.id }}" value="{{ p.discount_usd_extra if p.discount_usd_extra is not none else 0 }}" placeholder="USD" class="edit-role-discount-input-small" inputmode="decimal">
+                  <input type="number" step="1" name="discount_cop_extra_{{ p.id }}" value="{{ p.discount_cop_extra if p.discount_cop_extra is not none else 0 }}" placeholder="{{ cop_label }}" class="edit-role-discount-input-small" inputmode="decimal">
+                  <input type="number" step="0.01" name="discount_usd_extra_{{ p.id }}" value="{{ p.discount_usd_extra if p.discount_usd_extra is not none else 0 }}" placeholder="USD" class="edit-role-discount-input-small" inputmode="decimal">
                 </div>
               </td>
               <td class="td-final-price">
                 {% if tipo_precio == 'COP' %}
-                  ${% set final_cop = (p.price_cop|float - (p.discount_cop_extra|default(0)|float)) %}{{ format_number(final_cop) }} COP
+                  ${% set final_cop = (p.price_cop|float - (p.discount_cop_extra|default(0)|float)) %}{{ format_number(final_cop) }} {{ cop_label }}
                 {% else %}
                   ${% set final_usd = (p.price_usd|float - (p.discount_usd_extra|default(0)|float)) %}{{ format_number(final_usd) }} USD
                 {% endif %}
@@ -66,7 +66,7 @@
 
 {% block scripts %}
 {{ super() }}
-<script src="{{ url_for('store_bp.static', filename='js/edit_user_products.js') }}?v=20260729-catalog-live"></script>
+<script src="{{ url_for('store_bp.static', filename='js/edit_user_products.js') }}?v=20261204-desc-neg"></script>
 {% endblock %}
 
 {% macro format_number(n) %}

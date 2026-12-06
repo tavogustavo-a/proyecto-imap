@@ -149,21 +149,7 @@ def toggle_imap_management_ajax():
 @admin_bp.route("/filters")
 @admin_required
 def filters_page():
-    filter_search = request.args.get("filter_search", "").strip().lower()
-
-    filters_query = Filter.query
-    if filter_search:
-        filters_query = filters_query.filter(
-            (Filter.sender.ilike(f"%{filter_search}%"))
-            | (Filter.keyword.ilike(f"%{filter_search}%"))
-        )
-    filters_list = filters_query.all()
-
-    return render_template(
-        "filters.html",
-        filters=filters_list,
-        filter_search=filter_search
-    )
+    return redirect(url_for("admin_bp.regex_page"))
 
 @admin_bp.route("/regex")
 @admin_required
@@ -182,7 +168,8 @@ def regex_page():
     return render_template(
         "regex.html",
         regexes=regex_list,
-        regex_search=regex_search
+        regex_search=regex_search,
+        filters=Filter.query.all(),
     )
 
 @admin_bp.route("/parrafos", methods=["GET"])
@@ -636,6 +623,7 @@ def import_config():
         old_to_new_regex_ids = {}
         old_to_new_service_ids = {}
         old_to_new_user_ids = {} # Mapeo para IDs de usuario
+        old_to_new_imap_ids = {}
         
         # --- CORREGIDO: Obtener datos originales ANTES de modificarlos --- 
         original_services_data = config_data.get('services', []) 
@@ -860,19 +848,33 @@ def import_config():
                             users_to_create_phase2.append({'new_obj': new_user, 'old_data': u_data})
                         else:
                             pass
-            # 8. Crear reglas de seguridad
-            if security_rules_data:
-                for rule_data in security_rules_data:
-                    rule_data_cleaned = {k: v for k, v in rule_data.items() if k != 'id'}
-                    new_rule = SecurityRule(**rule_data_cleaned)
-                    db.session.add(new_rule)
-            
             # --- Crear IMAP Servers ---
             if imap_servers_data:
+                _imap_column_keys = {c.key for c in inspect(IMAPServer).columns}
                 for imap_data in imap_servers_data:
-                    imap_data_cleaned = {k: v for k, v in imap_data.items() if k not in ['id', 'original_id']}
+                    old_imap_id = imap_data.get('original_id') or imap_data.get('id')
+                    imap_data_cleaned = {
+                        k: v for k, v in imap_data.items()
+                        if k not in ['id', 'original_id'] and k in _imap_column_keys
+                    }
                     new_imap = IMAPServer(**imap_data_cleaned)
                     db.session.add(new_imap)
+                    db.session.flush()
+                    if old_imap_id is not None and new_imap.id is not None:
+                        old_to_new_imap_ids[old_imap_id] = new_imap.id
+
+            # Reglas después de los IMAP, para conservar el servidor vinculado.
+            if security_rules_data:
+                _rule_column_keys = {c.key for c in inspect(SecurityRule).columns}
+                for rule_data in security_rules_data:
+                    rule_data_cleaned = {
+                        k: v for k, v in rule_data.items()
+                        if k != 'id' and k in _rule_column_keys
+                    }
+                    old_rule_imap = rule_data_cleaned.get('imap_server_id')
+                    if old_rule_imap is not None:
+                        rule_data_cleaned['imap_server_id'] = old_to_new_imap_ids.get(old_rule_imap)
+                    db.session.add(SecurityRule(**rule_data_cleaned))
             
             # --- Crear Observer IMAP Servers ---
             if observer_imap_data:
@@ -1084,14 +1086,12 @@ def import_config():
                             regexes_to_link.append(regex_obj)
                 imap2_to_update.regexes = regexes_to_link
                 
-                # Vincular IMAP Servers vinculados (linked_imap_servers)
-                # Nota: Los IMAP servers vinculados deben existir en la base de datos
-                # Si no existen, se saltan (no se crean automáticamente)
+                # Los IMAP se recrean con IDs nuevos; hay que usar el mapa del archivo.
                 old_linked_imap_ids = imap2_data_item.get('linked_imap_ids', [])
                 linked_imaps_to_link = []
                 for old_imap_id in old_linked_imap_ids:
-                    # Los IMAP servers vinculados no se recrean, solo se vinculan si existen
-                    imap_obj = db.session.get(IMAPServer, old_imap_id)
+                    new_imap_id = old_to_new_imap_ids.get(old_imap_id, old_imap_id)
+                    imap_obj = db.session.get(IMAPServer, new_imap_id)
                     if imap_obj:
                         linked_imaps_to_link.append(imap_obj)
                 imap2_to_update.linked_imap_servers = linked_imaps_to_link

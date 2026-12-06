@@ -75,11 +75,11 @@ function collectDescuentosProductos(isCop) {
             let usd = 0;
             if (copInput) {
                 const n = parseFloat(copInput.value || 0);
-                cop = isNaN(n) ? 0 : Math.max(0, n);
+                cop = isNaN(n) ? 0 : n;
             }
             if (usdInput) {
                 const n = parseFloat(usdInput.value || 0);
-                usd = isNaN(n) ? 0 : Math.max(0, Math.round(n * 100) / 100);
+                usd = isNaN(n) ? 0 : Math.round(n * 100) / 100;
             }
             if (isCop) usd = 0;
             else cop = 0;
@@ -157,7 +157,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     tdFinal.textContent =
                         '$' +
                         formatEditMoneyAmount(Math.max(0, finalCop)) +
-                        ' COP';
+                        ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
                 } else {
                     const finalUsd =
                         parseFloat(priceUsd) - parseFloat(inputUsd?.value || 0);
@@ -199,7 +199,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (inputCop) inputCop.classList.add('input-error');
                         const msg = document.createElement('div');
                         msg.className = 'adicional-error-msg';
-                        msg.textContent = 'El precio final no puede\nser menor a 1 COP';
+                        msg.textContent = 'El precio final no puede\nser menor a 1 ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
                         tdAdicional.appendChild(msg);
                     }
                 } else {

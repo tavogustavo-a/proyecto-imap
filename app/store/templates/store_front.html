@@ -4,7 +4,7 @@
 
 {% block body_attrs %}data-store-section="{% if (store_front_ui_prefs or {}).get('storeSection') in ('servicios', 'productos') %}{{ (store_front_ui_prefs or {}).get('storeSection') }}{% else %}tienda{% endif %}"{% endblock %}
 
-{% block head %}{{ super() }}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261203-card-dos"><link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}"><meta name="csrf_token" content="{{ csrf_token() }}">{% endblock %}
+{% block head %}{{ super() }}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261203-menu-saldo-alto"><link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}"><meta name="csrf_token" content="{{ csrf_token() }}">{% endblock %}
 {% block content %}
 {% set store_can_buy = current_user and not (store_view_only|default(false)) %}
 <div class="container container-max-width-900 store-light store-front-main">
@@ -35,7 +35,6 @@
         <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
       </div>
       {% include 'includes/admin_menu_primary_links.html' %}
-      <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
       <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
       <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
     </div>
@@ -235,7 +234,7 @@
           <th scope="col" class="store-products-table__th store-products-table__th--period">Periodo</th>
           <th scope="col" class="store-products-table__th store-products-table__th--m2m">Mes a mes</th>
           {% if is_admin %}
-            <th scope="col" class="store-products-table__th store-products-table__th--price">COP</th>
+            <th scope="col" class="store-products-table__th store-products-table__th--price">{{ cop_label }}</th>
             <th scope="col" class="store-products-table__th store-products-table__th--price">USD</th>
           {% else %}
             <th scope="col" class="store-products-table__th store-products-table__th--price">Precio</th>
@@ -268,10 +267,10 @@
               {% if product_m2m %}Sí{% else %}No{% endif %}
             </td>
             {% if is_admin %}
-              <td class="store-products-table__price">${{ p.price_cop|money_amount }} COP</td>
+              <td class="store-products-table__price">${{ p.price_cop|money_amount }} {{ cop_label }}</td>
               <td class="store-products-table__price">${{ p.price_usd|money_amount }} USD</td>
             {% elif tipo_precio_table == 'cop' %}
-              <td class="store-products-table__price">${{ final_price_cop|money_amount }} COP</td>
+              <td class="store-products-table__price">${{ final_price_cop|money_amount }} {{ cop_label }}</td>
             {% else %}
               <td class="store-products-table__price">${{ final_price_usd|money_amount }} USD</td>
             {% endif %}
@@ -311,7 +310,7 @@
               <th scope="col" class="store-products-table__th store-products-table__th--m2m">Mes a mes</th>
               {% if store_can_buy %}
                 {% if is_admin %}
-                  <th scope="col" class="store-products-table__th store-products-table__th--price">COP</th>
+                  <th scope="col" class="store-products-table__th store-products-table__th--price">{{ cop_label }}</th>
                   <th scope="col" class="store-products-table__th store-products-table__th--price">USD</th>
                 {% else %}
                   <th scope="col" class="store-products-table__th store-products-table__th--price">Precio</th>
@@ -364,10 +363,10 @@
                 </td>
                 {% if store_can_buy %}
                   {% if is_admin %}
-                    <td class="store-products-table__price">${{ p.price_cop|money_amount }} COP</td>
+                    <td class="store-products-table__price">${{ p.price_cop|money_amount }} {{ cop_label }}</td>
                     <td class="store-products-table__price">${{ p.price_usd|money_amount }} USD</td>
                   {% elif tipo_precio == 'cop' %}
-                    <td class="store-products-table__price">${{ final_price_cop_v6|money_amount }} COP</td>
+                    <td class="store-products-table__price">${{ final_price_cop_v6|money_amount }} {{ cop_label }}</td>
                   {% else %}
                     <td class="store-products-table__price">${{ final_price_usd_v6|money_amount }} USD</td>
                   {% endif %}
@@ -491,13 +490,13 @@
           {% if store_can_buy %}
             <div class="product-price-col">
               {% if is_admin %}
-                <span class="product-price-cop">${{ p.price_cop|money_amount }} COP</span>
+                <span class="product-price-cop">${{ p.price_cop|money_amount }} {{ cop_label }}</span>
                 <span class="product-price-usd">${{ p.price_usd|money_amount }} USD</span>
               {% elif tipo_precio == 'cop' %}
                 {% set discount_cop = p.discount_cop_extra|default(0)|float %}
                 {% set calculated_price_cop = (p.price_cop|float - discount_cop)|round(2) %}
                 {% set final_price_cop = [calculated_price_cop, 0]|max %}
-                <span class="product-price-cop">${{ final_price_cop|money_amount }} COP</span>
+                <span class="product-price-cop">${{ final_price_cop|money_amount }} {{ cop_label }}</span>
               {% else %}
                 {% set discount_usd = p.discount_usd_extra|default(0)|float %}
                 {% set calculated_price_usd = (p.price_usd|float - discount_usd)|round(2) %}
@@ -541,7 +540,7 @@
           <span class="saldo-label">Saldo disponible:</span>
           <div class="saldo-amounts" id="resumenSaldoAmounts">
             {% if tipo_precio_store == 'cop' %}
-              <span class="saldo-cop">${{ saldo_cop|default(0)|money_amount }} COP</span>
+              <span class="saldo-cop">${{ saldo_cop|default(0)|money_amount }} {{ cop_label }}</span>
             {% else %}
               <span class="saldo-usd">${{ saldo_usd|default(0)|money_amount }} USD</span>
             {% endif %}
@@ -829,7 +828,7 @@
 <script src="{{ url_for('store_bp.static', filename='js/bemovil_servicios.js') }}?v=20261202-bemovil-sin-aviso" defer></script>
 <script src="{{ url_for('store_bp.static', filename='js/saldo_cupon.js') }}?v=20261203-copiado" defer></script>
 {% endif %}
-<script src="{{ url_for('store_bp.static', filename='js/store_front.js') }}?v=20260807-renew-spinner" defer></script>
+<script src="{{ url_for('store_bp.static', filename='js/store_front.js') }}?v=20261204-cop-label3" defer></script>
 {% if not store_view_only|default(false) %}
 <script src="{{ url_for('store_bp.static', filename='js/store_renovacion.js') }}?v=20260520-buena-revisada" defer></script>
 {% endif %}

@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function buildPagoConfirmMessage(totalCop, totalUsd) {
     var parts = [];
-    if (totalCop > 0) parts.push('$' + formatCatalogMoneyAmount(totalCop) + ' COP');
+    if (totalCop > 0) parts.push('$' + formatCatalogMoneyAmount(totalCop) + ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP'));
     if (totalUsd > 0) parts.push('$' + formatCatalogMoneyAmount(totalUsd) + ' USD');
     var totalTxt = parts.length ? parts.join(' + ') : '$0';
     var nItems = 0;
@@ -449,7 +449,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       var copEl = card.querySelector('.product-price-cop');
       if (copEl && priceCop != null && TIPO_PRECIO === 'cop') {
-        copEl.textContent = '$' + formatCatalogMoneyAmount(priceCop) + ' COP';
+        copEl.textContent = '$' + formatCatalogMoneyAmount(priceCop) + ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
       }
     }
     document
@@ -468,14 +468,14 @@ document.addEventListener('DOMContentLoaded', function() {
         var cells = row.querySelectorAll('.store-products-table__price');
         if (cells.length >= 2) {
           if (priceCop != null) {
-            cells[0].textContent = '$' + formatCatalogMoneyAmount(priceCop) + ' COP';
+            cells[0].textContent = '$' + formatCatalogMoneyAmount(priceCop) + ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
           }
           if (priceUsd != null) {
             cells[1].textContent = '$' + formatCatalogMoneyAmount(priceUsd) + ' USD';
           }
         } else if (cells.length === 1) {
           if (TIPO_PRECIO === 'cop' && priceCop != null) {
-            cells[0].textContent = '$' + formatCatalogMoneyAmount(priceCop) + ' COP';
+            cells[0].textContent = '$' + formatCatalogMoneyAmount(priceCop) + ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
           } else if (priceUsd != null) {
             cells[0].textContent = '$' + formatCatalogMoneyAmount(priceUsd) + ' USD';
           }
@@ -1568,7 +1568,7 @@ document.addEventListener('DOMContentLoaded', function() {
           ? (parseFloat(producto.descuento_cop) || 0)
           : (parseFloat(producto.descuento_usd) || 0);
         const descuentoTexto = discAmt > 0
-          ? `-$${discAmt} ${TIPO_PRECIO === 'cop' ? 'COP' : 'USD'}`
+          ? `-$${discAmt} ${storeUserSaldoCurrencyLabel()}`
           : '';
         descuentoDiv.textContent = descuentoTexto;
         // Agregar el descuento abajo de todo el producto
@@ -1596,7 +1596,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <button type="button" id="btnAplicarCuponCarritoDinamico" class="${botonClase}">${botonTexto}</button>
       </div>
       <div id="cuponInfoCarritoDinamico" class="cupon-info-carrito mt-1 ${tieneCupon ? '' : 'd-none'}">
-        <span class="cupon-aplicado-carrito">Cupón aplicado: ${tieneCupon ? cuponAplicado.nombre : ''} - $${tieneCupon ? descuentoCupon : 0} ${tieneCupon ? (TIPO_PRECIO === 'cop' ? 'COP' : 'USD') : ''}</span>
+        <span class="cupon-aplicado-carrito">Cupón aplicado: ${tieneCupon ? cuponAplicado.nombre : ''} - $${tieneCupon ? descuentoCupon : 0} ${tieneCupon ? storeUserSaldoCurrencyLabel() : ''}</span>
       </div>
     `;
     lista.appendChild(cuponDiv);
@@ -2061,7 +2061,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function storeUserSaldoCurrencyLabel() {
-    return TIPO_PRECIO === 'cop' ? 'COP' : 'USD';
+    return TIPO_PRECIO === 'cop' ? ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') : 'USD';
   }
 
   function storeFormatUserSaldoHtml(className) {
@@ -2173,7 +2173,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (totalCop > 0 && LIMITE_DEUDA_COP != null) {
         if (SALDO_COP - totalCop < -LIMITE_DEUDA_COP) {
           return (
-            'Supera tu límite de deuda COP (' +
+            'Supera tu límite de deuda ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' (' +
             Math.floor(LIMITE_DEUDA_COP) +
             '). Ajusta el pedido o recarga saldo.'
           );
@@ -2271,7 +2271,7 @@ document.addEventListener('DOMContentLoaded', function() {
           ? (parseFloat(producto.descuento_cop) || 0)
           : (parseFloat(producto.descuento_usd) || 0);
         descuentoDiv.textContent = discAmt > 0
-          ? `-$${discAmt} ${TIPO_PRECIO === 'cop' ? 'COP' : 'USD'}`
+          ? `-$${discAmt} ${storeUserSaldoCurrencyLabel()}`
           : '';
         item.appendChild(descuentoDiv);
       }
@@ -2650,7 +2650,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnAplicar = document.getElementById('btnAplicarCupon');
     const btnQuitar = document.getElementById('btnQuitarCupon');
     const cuponInput = document.getElementById('cuponInput');
-    const monedaLabel = TIPO_PRECIO === 'cop' ? 'COP' : 'USD';
+    const monedaLabel = storeUserSaldoCurrencyLabel();
 
     if (cuponInfo && cuponAplicadoSpan) {
       const descuentoText = `$${descuentoCupon} ${monedaLabel}`;
@@ -2674,7 +2674,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const cuponInputCarritoDinamico = document.getElementById('cuponInputCarritoDinamico');
 
       if (cuponAplicadoCarritoDinamico) {
-        const descuentoTextCarrito = `$${descuentoCupon} ${TIPO_PRECIO === 'cop' ? 'COP' : 'USD'}`;
+        const descuentoTextCarrito = `$${descuentoCupon} ${storeUserSaldoCurrencyLabel()}`;
         cuponAplicadoCarritoDinamico.textContent = `Cupón aplicado: ${cuponAplicado.nombre} - ${descuentoTextCarrito}`;
       }
       
@@ -2718,7 +2718,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const STORE_TIPO_REV_LS_KEY = 'storeLastTipoPrecioRevision';
 
   function storeMonedaActivaLabel() {
-    return TIPO_PRECIO === 'cop' ? 'COP' : 'USD';
+    return storeUserSaldoCurrencyLabel();
   }
 
   function syncStoreTipoPrecioLocalStorage() {
@@ -2767,7 +2767,7 @@ document.addEventListener('DOMContentLoaded', function() {
     renderizarCarrito();
     if (opts.notify) {
       alert(
-        'Tu moneda en la tienda cambió (USD/COP). Se vació el carrito, el cupón y las reservas de renovación.'
+        'Tu moneda en la tienda cambió (USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + '). Se vació el carrito, el cupón y las reservas de renovación.'
       );
     }
   }

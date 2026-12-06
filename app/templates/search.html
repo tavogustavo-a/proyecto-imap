@@ -322,7 +322,6 @@
       <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
-    <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
   </div>
@@ -401,7 +400,7 @@
 {% endblock %}
 
 {% block head %}{{ super() }}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=20261203-menu-saldo-alto">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/codigos_view.css') }}?v=20261112-codigos-gap">
 <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}">
 <meta name="csrf_token" content="{{ csrf_token() }}">

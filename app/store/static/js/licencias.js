@@ -12542,7 +12542,9 @@ function adminLicRefundFormatMoney(value, currency) {
     } else {
         body = n.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     }
-    return cur && (cur === 'USD' || cur === 'COP') ? body + ' ' + cur : body;
+    if (cur === 'USD') return body + ' USD';
+    if (cur === 'COP') return body + ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
+    return body;
 }
 
 function adminLicRefundChargedDaysValue(els) {
@@ -27293,7 +27295,7 @@ async function adminLicenseRunDayRenewalManual(btnEl) {
             okMsg += '\nNo había líneas pendientes de cobrar en el día ' + dayNum + '.';
         } else if (charged > 0) {
             okMsg +=
-                '\nNota: con «Puede tener deuda», el cobro suma a la cuenta Licencias del cliente (portal), no al saldo prepago USD/COP de la tienda.';
+                '\nNota: con «Puede tener deuda», el cobro suma a la cuenta Licencias del cliente (portal), no al saldo prepago USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' de la tienda.';
         }
         if (otherErr > 0) {
             okMsg += '\nOtras líneas sin cobrar (revisar usuario/precio/cuenta): ' + otherErr + '.';
@@ -27847,7 +27849,7 @@ function adminSaldoClientesFormatStoreBalance(client) {
         if (prepaidAmt > 0) prepaidLabel = adminSaldoClientesFormatMoneyNum(prepaidAmt) + ' USD';
     } else if (tp === 'cop') {
         prepaidAmt = Number(client.saldo_cop) || 0;
-        if (prepaidAmt > 0) prepaidLabel = adminSaldoClientesFormatMoneyNum(prepaidAmt) + ' COP';
+        if (prepaidAmt > 0) prepaidLabel = adminSaldoClientesFormatMoneyNum(prepaidAmt) + ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
     }
     const licDebt = Number(client.license_saldo);
     const hasDebt = Number.isFinite(licDebt) && licDebt > 1e-9;
@@ -27966,7 +27968,7 @@ async function adminSaldoClientesAdjust(userId, delta) {
     const tp = client.tipo_precio ? String(client.tipo_precio).toLowerCase() : '';
     if (tp !== 'usd' && tp !== 'cop') {
         showError(
-            'Este usuario no tiene moneda activa (USD/COP). Configúrala en Gestión de permisos.'
+            'Este usuario no tiene moneda activa (USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + '). Configúrala en Gestión de permisos.'
         );
         return;
     }
@@ -28116,11 +28118,11 @@ async function showSaldoClientesModal() {
         '</span>' +
         '</div>' +
         '<div id="saldoClientesInfoTip" class="saldo-clientes-info-tip hidden" role="tooltip">' +
-        '<p class="saldo-clientes-info-tip__lead">Prepago tienda (USD/COP) y deuda de licencias. Al <strong>sumar</strong>, el abono paga primero la deuda de licencias (cuenta más antigua → más nueva) y queda en el historial del cliente.</p>' +
+        '<p class="saldo-clientes-info-tip__lead">Prepago tienda (USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ') y deuda de licencias. Al <strong>sumar</strong>, el abono paga primero la deuda de licencias (cuenta más antigua → más nueva) y queda en el historial del cliente.</p>' +
         '<ul class="saldo-clientes-info-tip__list">' +
         '<li><strong>+ Sumar</strong> — abona al cliente: primero baja «Debe» de las cuentas (FIFO), luego acredita prepago.</li>' +
         '<li><strong>− Restar</strong> — primero baja la deuda de licencias (FIFO); si no hay, descuenta prepago.</li>' +
-        '<li>Si el usuario no tiene USD/COP configurado, edítalo primero en Gestión de permisos.</li>' +
+        '<li>Si el usuario no tiene USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' configurado, edítalo primero en Gestión de permisos.</li>' +
         '</ul>' +
         '</div>' +
         '</div>' +

@@ -2668,7 +2668,7 @@ def edit_user_products(user_id):
             if len(productos_permitidos_enabled) < len(productos_permitidos):
                 productos_permitidos = productos_permitidos_enabled
             
-            # Normalizar descuentos (claves str, floats >= 0 redondeados a 2 decimales).
+            # Un valor positivo descuenta. Un valor negativo suma al precio final.
             descuentos_norm = {}
             raw_disc = descuentos_productos_data if isinstance(descuentos_productos_data, dict) else {}
             for raw_key, raw_val in raw_disc.items():
@@ -2680,11 +2680,11 @@ def edit_user_products(user_id):
                     continue
                 entry = raw_val if isinstance(raw_val, dict) else {}
                 try:
-                    d_cop = max(0.0, round(float(entry.get('cop', 0) or 0), 2))
+                    d_cop = round(float(entry.get('cop', 0) or 0), 2)
                 except (TypeError, ValueError):
                     d_cop = 0.0
                 try:
-                    d_usd = max(0.0, round(float(entry.get('usd', 0) or 0), 2))
+                    d_usd = round(float(entry.get('usd', 0) or 0), 2)
                 except (TypeError, ValueError):
                     d_usd = 0.0
                 descuentos_norm[str(lid)] = {'cop': d_cop, 'usd': d_usd}

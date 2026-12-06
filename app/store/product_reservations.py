@@ -279,6 +279,7 @@ def _reservation_conflict_message(user, product_id, for_kind='stock'):
 
 
 def user_can_pay_checkout_with_holds(user, total_cop, total_usd):
+    from app.store.balance_recharge_payment import get_cop_currency_label
     """
     Valida pago del carrito descontando saldo ya anclado en reservas activas.
     Respeta límite de deuda (None = ilimitado).
@@ -299,10 +300,10 @@ def user_can_pay_checkout_with_holds(user, total_cop, total_usd):
         if tc > avail_cop:
             if holds['COP'] > 0 or holds['USD'] > 0:
                 return (
-                    'Saldo COP insuficiente: parte está anclada a reservas pendientes. '
+                    f'Saldo {get_cop_currency_label()} insuficiente: parte está anclada a reservas pendientes. '
                     'Cancela reservas o reduce el carrito.'
                 )
-            return 'Saldo COP insuficiente'
+            return f'Saldo {get_cop_currency_label()} insuficiente'
         if tu > avail_usd:
             if holds['COP'] > 0 or holds['USD'] > 0:
                 return (
@@ -491,7 +492,9 @@ def _user_can_pay_reservation(user, currency, amount, exclude_reservation_id=Non
                     'Cancela reservas en «Reservas pendientes» para liberar saldo.',
                 )
             if cur == 'COP':
-                return False, 'Saldo COP insuficiente para completar la reserva.'
+                from app.store.balance_recharge_payment import get_cop_currency_label
+
+                return False, f'Saldo {get_cop_currency_label()} insuficiente para completar la reserva.'
             return False, 'Saldo USD insuficiente para completar la reserva.'
         return True, None
     total_cop = holds['COP'] + (amount if cur == 'COP' else Decimal(0))

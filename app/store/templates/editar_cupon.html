@@ -34,7 +34,7 @@
     </div>
     <div class="editar-cupon-duo">
       <div class="editar-cupon-row editar-cupon-row--num">
-        <label for="discount_cop" class="editar-cupon-label">Descuento COP:</label>
+        <label for="discount_cop" class="editar-cupon-label">Descuento {{ cop_label }}:</label>
         <input type="number" id="discount_cop" name="discount_cop" value="{{ coupon.discount_cop|money_amount if coupon.discount_cop is not none else '' }}" min="0" step="1" required class="editar-cupon-input" autocomplete="off">
       </div>
       <div class="editar-cupon-row editar-cupon-row--num">
@@ -61,7 +61,7 @@
     {% set _min_usd = coupon.min_amount_usd if coupon.min_amount_usd is not none else coupon.min_amount %}
     <div class="editar-cupon-min-pair">
       <div class="editar-cupon-row editar-cupon-row--num">
-        <label for="min_amount_cop" class="editar-cupon-label">Monto mínimo COP:</label>
+        <label for="min_amount_cop" class="editar-cupon-label">Monto mínimo {{ cop_label }}:</label>
         <input type="number" id="min_amount_cop" name="min_amount_cop" value="{{ _min_cop|money_amount if _min_cop is not none else '' }}" min="0" step="1" class="editar-cupon-input" placeholder="Opcional" autocomplete="off">
       </div>
       <div class="editar-cupon-row editar-cupon-row--num">
@@ -100,5 +100,5 @@
 {% endblock %}
 {% block scripts %}
   {{ super() }}
-  <script src="{{ url_for('store_bp.static', filename='js/cupones.js') }}?v=20261018-cupon-productos-nuevos"></script>
+  <script src="{{ url_for('store_bp.static', filename='js/cupones.js') }}?v=20261204-cop-label"></script>
 {% endblock %} 

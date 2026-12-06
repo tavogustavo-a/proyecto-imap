@@ -51,28 +51,29 @@ document.addEventListener("DOMContentLoaded", function () {
     btn.textContent = buttonText || btn.textContent;
   }
 
-  ["saveMsgForm1", "saveMsgForm2"].forEach(function (formId) {
-    const form = document.getElementById(formId);
+  function saveParagraphForm(form, saveBtn) {
     if (!form) return;
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      const saveBtn = shell.querySelector(
-        'button.paragraph-save-btn[form="' + formId + '"]'
-      );
-      setButtonBusy(saveBtn, true);
-      postFormAjax(form.action, new FormData(form))
-        .then(function (data) {
-          showFlash(data.message || "Guardado.", "success");
-        })
-        .catch(function (err) {
-          showFlash(
-            (err.data && err.data.error) || err.message || "No se pudo guardar.",
-            "error"
-          );
-        })
-        .finally(function () {
-          setButtonBusy(saveBtn, false);
-        });
+    setButtonBusy(saveBtn, true);
+    postFormAjax(form.action, new FormData(form))
+      .then(function (data) {
+        showFlash(data.message || "Guardado.", "success");
+      })
+      .catch(function (err) {
+        showFlash(
+          (err.data && err.data.error) || err.message || "No se pudo guardar.",
+          "error"
+        );
+      })
+      .finally(function () {
+        setButtonBusy(saveBtn, false);
+      });
+  }
+
+  shell.querySelectorAll(".paragraph-save-btn").forEach(function (saveBtn) {
+    saveBtn.addEventListener("click", function (event) {
+      event.preventDefault();
+      const form = document.getElementById(saveBtn.getAttribute("data-save-form"));
+      saveParagraphForm(form, saveBtn);
     });
   });
 
@@ -98,4 +99,42 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
   });
+
+  const paragraphInfo = {
+    "1": {
+      title: "Párrafo 1 no registrados",
+      text: "Este aviso se muestra en la página de consulta solo a quien no ha iniciado sesión. Si el botón está en Prendido, se ve el contenido. Si está en Apagado, no aparece."
+    },
+    "2": {
+      title: "Párrafo 2 usuarios logueados",
+      text: "Este aviso se muestra en la página de consulta solo a quien ya inició sesión. Si el botón está en Prendido, el usuario logueado lo ve. Si está en Apagado, no aparece."
+    }
+  };
+  const paragraphInfoModal = document.getElementById("paragraphInfoModal");
+  const paragraphInfoTitle = document.getElementById("paragraphInfoTitle");
+  const paragraphInfoText = document.getElementById("paragraphInfoText");
+
+  function closeParagraphInfo() {
+    if (paragraphInfoModal) paragraphInfoModal.classList.add("d-none");
+  }
+
+  shell.querySelectorAll("[data-paragraph-info]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const info = paragraphInfo[button.getAttribute("data-paragraph-info")];
+      if (!info || !paragraphInfoModal) return;
+      if (paragraphInfoTitle) paragraphInfoTitle.textContent = info.title;
+      if (paragraphInfoText) paragraphInfoText.textContent = info.text;
+      paragraphInfoModal.classList.remove("d-none");
+    });
+  });
+
+  const paragraphInfoClose = document.getElementById("paragraphInfoClose");
+  const paragraphInfoCancel = document.getElementById("paragraphInfoCancel");
+  if (paragraphInfoClose) paragraphInfoClose.addEventListener("click", closeParagraphInfo);
+  if (paragraphInfoCancel) paragraphInfoCancel.addEventListener("click", closeParagraphInfo);
+  if (paragraphInfoModal) {
+    paragraphInfoModal.addEventListener("click", function (event) {
+      if (event.target === paragraphInfoModal) closeParagraphInfo();
+    });
+  }
 });

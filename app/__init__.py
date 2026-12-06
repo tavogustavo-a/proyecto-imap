@@ -896,6 +896,15 @@ def create_app(config_class_passed=None):
 
         return {"site_settings": settings_dict, "ui_chrome": ui_chrome}
 
+    @app.context_processor
+    def inject_cop_currency_label():
+        try:
+            from app.store.balance_recharge_payment import get_cop_currency_label
+
+            return {"cop_label": get_cop_currency_label()}
+        except Exception:
+            return {"cop_label": "COP"}
+
 
     @app.context_processor
     def inject_models():

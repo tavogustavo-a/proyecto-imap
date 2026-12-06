@@ -178,7 +178,7 @@ document.addEventListener('DOMContentLoaded', function() {
       
       const formData = new FormData(couponForm);
       if (!formData.get('discount_cop') || !formData.get('discount_usd')) {
-        alert('Debes completar los campos de descuento COP y USD.');
+        alert('Debes completar los campos de descuento ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' y USD.');
         e.preventDefault();
         return false;
       }
@@ -370,7 +370,7 @@ function renderCouponsTable(coupons) {
         
         const tdCop = document.createElement('td');
         const copN = Number(c.discount_cop) || 0;
-        tdCop.textContent = '$' + (Math.abs(copN - Math.round(copN)) < 1e-9 ? String(Math.round(copN)) : String(Number(copN.toFixed(2)))) + ' COP';
+        tdCop.textContent = '$' + (Math.abs(copN - Math.round(copN)) < 1e-9 ? String(Math.round(copN)) : String(Number(copN.toFixed(2)))) + ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
         tr.appendChild(tdCop);
         
         const tdUsd = document.createElement('td');

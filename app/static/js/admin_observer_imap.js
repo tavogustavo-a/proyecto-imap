@@ -107,7 +107,12 @@ document.addEventListener("DOMContentLoaded", function() {
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.className = "btn-orange ml-03 edit-observer-imap row-icon-btn";
-      editBtn.setAttribute("data-url", `/admin/observer_edit_imap/${s.id}`);
+      editBtn.dataset.id = s.id;
+      editBtn.dataset.host = s.host || "";
+      editBtn.dataset.port = s.port || 993;
+      editBtn.dataset.username = s.username || "";
+      editBtn.dataset.folders = s.folders || "INBOX";
+      editBtn.dataset.description = s.description || "";
       editBtn.title = "Editar";
       editBtn.setAttribute("aria-label", "Editar");
       const editIcon = document.createElement("i");
@@ -318,20 +323,12 @@ document.addEventListener("DOMContentLoaded", function() {
         t.disabled = false;
       });
     }
-    if (t.classList.contains("edit-observer-imap")) {
+    const editObserverBtn = e.target.closest(".edit-observer-imap");
+    if (editObserverBtn) {
       e.preventDefault();
       e.stopPropagation();
-      
-      // Prevenir múltiples clicks rápidos
-      if (t.disabled) return;
-      t.disabled = true;
-      
-      window.location.href = t.dataset.url;
-      
-      // Re-habilitar después de un breve delay
-      setTimeout(() => {
-        t.disabled = false;
-      }, 100);
+      openObserverEditModal(editObserverBtn);
+      return;
     }
   });
 
@@ -593,6 +590,81 @@ document.addEventListener("DOMContentLoaded", function() {
         alert("No se pudieron guardar las carpetas.");
         saveBtn.disabled = false;
       });
+    });
+  }
+
+  function showObserverEditError(message) {
+    const node = document.getElementById("editObserverImapError");
+    if (!node) return;
+    if (!message) {
+      node.textContent = "";
+      node.hidden = true;
+      return;
+    }
+    node.textContent = message;
+    node.hidden = false;
+  }
+
+  function closeObserverEditModal() {
+    const modal = document.getElementById("editObserverImapModal");
+    if (modal) modal.classList.add("d-none");
+  }
+
+  function openObserverEditModal(button) {
+    const modal = document.getElementById("editObserverImapModal");
+    if (!modal || !button) return;
+    document.getElementById("editObserverImapId").value = button.dataset.id || "";
+    document.getElementById("editObserverImapDescription").value = button.dataset.description || "";
+    document.getElementById("editObserverImapHost").value = button.dataset.host || "";
+    document.getElementById("editObserverImapPort").value = button.dataset.port || 993;
+    document.getElementById("editObserverImapUser").value = button.dataset.username || "";
+    document.getElementById("editObserverImapPassword").value = "";
+    document.getElementById("editObserverImapFolders").value = button.dataset.folders || "INBOX";
+    showObserverEditError("");
+    modal.classList.remove("d-none");
+  }
+
+  const editObserverImapForm = document.getElementById("editObserverImapForm");
+  if (editObserverImapForm) {
+    editObserverImapForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      showObserverEditError("");
+      fetch("/admin/observer_update_imap_ajax", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify({
+          id: parseInt(document.getElementById("editObserverImapId").value, 10),
+          description: document.getElementById("editObserverImapDescription").value,
+          host: document.getElementById("editObserverImapHost").value,
+          port: document.getElementById("editObserverImapPort").value,
+          username: document.getElementById("editObserverImapUser").value,
+          password: document.getElementById("editObserverImapPassword").value,
+          folders: document.getElementById("editObserverImapFolders").value
+        })
+      })
+      .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+      .then(function (result) {
+        if (!result.ok || result.data.status !== "ok") {
+          throw new Error((result.data && result.data.message) || "No se pudo guardar");
+        }
+        if (listDiv) renderList(result.data.servers || []);
+        closeObserverEditModal();
+      })
+      .catch(function (err) {
+        showObserverEditError(err.message || "No se pudo guardar");
+      });
+    });
+  }
+  document.querySelectorAll('[data-close-modal="editObserverImapModal"]').forEach(function (button) {
+    button.addEventListener("click", closeObserverEditModal);
+  });
+  const editObserverImapModal = document.getElementById("editObserverImapModal");
+  if (editObserverImapModal) {
+    editObserverImapModal.addEventListener("click", function (event) {
+      if (event.target === editObserverImapModal) closeObserverEditModal();
     });
   }
 }); 

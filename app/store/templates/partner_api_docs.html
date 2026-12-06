@@ -789,7 +789,6 @@
       <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
-    <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
   </div>
@@ -889,7 +888,7 @@
         <code>access</code> (válido {{ limits.access_minutes }} min, va en cada petición) y
         <code>refresh</code> (válido {{ limits.refresh_days }} días, renueva el access sin reenviar la contraseña).
         Si cambias tu contraseña, todos los tokens anteriores quedan invalidados.</p>
-      <p>Solo funciona si tu usuario tiene tipo de precio <code>COP</code> o <code>USD</code> (el mismo cuadrado de la tienda).
+      <p>Solo funciona si tu usuario tiene tipo de precio <code>{{ cop_label }}</code> o <code>USD</code> (el mismo cuadrado de la tienda).
         Ese valor fija la moneda de precios y de saldo en toda la API.</p>
 
       <p><span class="verb post">POST</span><span class="ep">/auth/token/</span></p>
@@ -934,7 +933,7 @@
       </table>
       <p class="mut">Además el administrador restringe por IP: cada IP va vinculada a un usuario. Si la lista está vacía, la API no acepta conexiones. También puede apagar la API por completo.
         Con lista activa, una IP fuera de ella recibe <code>403 ip_not_allowed</code>.
-        Sin tipo de precio COP/USD el login responde <code>403 forbidden</code>.</p>
+        Sin tipo de precio {{ cop_label }}/USD el login responde <code>403 forbidden</code>.</p>
     </div>
   </section>
 
@@ -968,7 +967,7 @@
       "stock": 14, "term_days": 30, "month_to_month": false,
       "renewal": {"customer_account": {{ 'true' if example_product.renewal.customer_account else 'false' }}, "inventory_search": true}} ]}}</pre>
       <p>El precio ya incluye tus descuentos y sale <strong>solo en tu moneda</strong>
-        ({{ example_currency }}). No se mezclan COP y USD.</p>
+        ({{ example_currency }}). No se mezclan {{ cop_label }} y USD.</p>
 
       {% if can_see_prices %}
       <p>Catálogo actual para tu usuario
@@ -994,7 +993,7 @@
         {% endfor %}
       </table>
       {% elif is_admin %}
-      <p class="mut">Como administrador no tienes cuadrado COP/USD de cliente: aquí ves el catálogo sin precios.
+      <p class="mut">Como administrador no tienes cuadrado {{ cop_label }}/USD de cliente: aquí ves el catálogo sin precios.
         Un partner autenticado solo recibe <code>price</code> en su moneda.</p>
       <table>
         <tr>
@@ -1015,10 +1014,10 @@
         {% endfor %}
       </table>
       {% elif session.get('logged_in') %}
-      <p class="mut">No se muestra el catálogo ni los precios porque tu usuario no tiene tipo de precio COP o USD.
+      <p class="mut">No se muestra el catálogo ni los precios porque tu usuario no tiene tipo de precio {{ cop_label }} o USD.
         Configúralo (el mismo cuadrado de la tienda) para usar la API y ver tu saldo.</p>
       {% else %}
-      <p class="mut">Inicia sesión con un usuario que tenga tipo de precio COP o USD para ver tu catálogo y tus precios.
+      <p class="mut">Inicia sesión con un usuario que tenga tipo de precio {{ cop_label }} o USD para ver tu catálogo y tus precios.
         Sin ese cuadrado la API no entrega productos ni saldo.</p>
       {% endif %}
     </div>
@@ -1142,7 +1141,7 @@
         <tr><th>HTTP</th><th>code</th><th>Cuándo</th></tr>
         <tr><td>400</td><td><code>bad_request</code> / <code>cart_limit</code> / <code>purchase_failed</code></td><td>Datos inválidos, carrito grande o compra rechazada</td></tr>
         <tr><td>401</td><td><code>auth_required</code> / <code>invalid_credentials</code> / <code>token_expired</code> / <code>token_invalid</code></td><td>Problemas de autenticación</td></tr>
-        <tr><td>403</td><td><code>forbidden</code> / <code>ip_not_allowed</code></td><td>Sin permiso, sin COP/USD o IP fuera de la lista blanca</td></tr>
+        <tr><td>403</td><td><code>forbidden</code> / <code>ip_not_allowed</code></td><td>Sin permiso, sin {{ cop_label }}/USD o IP fuera de la lista blanca</td></tr>
         <tr><td>404</td><td><code>not_found</code></td><td>Producto, botón o cuenta inexistente</td></tr>
         <tr><td>429</td><td><code>rate_limited</code> / <code>checkout_busy</code></td><td>Límites de uso</td></tr>
         <tr><td>503</td><td><code>api_disabled</code></td><td>API apagada por el administrador</td></tr>

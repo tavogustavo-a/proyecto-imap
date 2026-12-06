@@ -140,6 +140,8 @@ from functools import wraps
 def store_access_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
+        from app.store.balance_recharge_payment import get_cop_currency_label
+
         user_id = session.get("user_id")
         user_obj = User.query.get(user_id) if user_id else None
         admin_username = current_app.config.get("ADMIN_USER", "admin")
@@ -184,7 +186,11 @@ def store_access_required(f):
             
             # Si no tiene tipo_precio configurado, denegar acceso
             if not tipo_precio or tipo_precio not in ['USD', 'COP']:
-                flash("Debes tener un tipo de precio configurado (USD o COP) para acceder a la tienda. Solicita a un administrador que te configure un tipo de precio.", "danger")
+                flash(
+                    "Debes tener un tipo de precio configurado (USD o %s) para acceder a la tienda. Solicita a un administrador que te configure un tipo de precio."
+                    % get_cop_currency_label(),
+                    "danger",
+                )
                 return redirect(url_for("main_bp.home"))
         return f(*args, **kwargs)
     return decorated_function
@@ -1266,6 +1272,7 @@ def _user_debt_limit_effective(user_obj, currency):
 
 
 def _store_prepaid_debt_limit_error(user_obj, total_cop, total_usd):
+    from app.store.balance_recharge_payment import get_cop_currency_label
     """
     Comprueba límite de deuda en saldo prepago tienda (saldo_cop / saldo_usd).
     Solo aplica al checkout del cliente; el admin en licencias/tienda no usa esto.
@@ -1294,7 +1301,7 @@ def _store_prepaid_debt_limit_error(user_obj, total_cop, total_usd):
             prepaid_debt_after = max(0.0, -(saldo_cop - tc))
             if (prepaid_debt_after + licencias_debt) > lim_cop + 1e-9:
                 return (
-                    f'Supera el límite de deuda COP ({lim_cop:g}). '
+                    f'Supera el límite de deuda {get_cop_currency_label()} ({lim_cop:g}). '
                     'Ajusta el pedido o el saldo.'
                 )
     if tu > 0:
@@ -1475,7 +1482,7 @@ def _record_portal_renewal_blocked_activity(
 USER_LIC_CADUCIDAD_VIEW_MAX_DAYS = 5
 
 # Cache bust único: Admin Licencias + portal /licencias (evita CSS/JS mezclados en producción).
-LICENCIAS_STATIC_VERSION = '20261020-lic-search-tighter'
+LICENCIAS_STATIC_VERSION = '20261204-cop-label3'
 
 
 def _billing_user_for_store_debt_limit(user_obj):
@@ -2235,7 +2242,9 @@ def build_store_menu_saldo_display(user):
         except (TypeError, ValueError):
             rev = 0
     if tp == "COP":
-        line = "Saldo $%s COP" % _fmt_num(cop)
+        from app.store.balance_recharge_payment import get_cop_currency_label
+
+        line = "Saldo $%s %s" % (_fmt_num(cop), get_cop_currency_label())
     elif tp == "USD":
         line = "Saldo $%s USD" % _fmt_num(usd)
     else:
@@ -5259,7 +5268,7 @@ def api_drive_media():
 @admin_required
 def html_tools():
     """Herramienta para crear párrafos y HTML con facilidad: editor visual + vista/copia del código"""
-    return render_template('html_tools.html')
+    return redirect(url_for('admin_bp.parrafos_page'))
 
 @store_bp.route('/admin/work_sheets')
 @admin_required
@@ -10651,7 +10660,10 @@ def api_user_balance_recharge_gateway_order():
         payment_method_gateway_brand,
         proof_hash_for_gateway_order,
     )
-    from app.store.balance_recharge_payment import methods_for_user_with_accum
+    from app.store.balance_recharge_payment import (
+        get_cop_currency_label,
+        methods_for_user_with_accum,
+    )
     from app.store.models import BalanceRecharge
 
     user_id = session.get('user_id')
@@ -10711,7 +10723,7 @@ def api_user_balance_recharge_gateway_order():
     if tp == 'COP':
         amount_val = Decimal(int(amount_val))
         if amount_val < 1000:
-            return jsonify({'success': False, 'message': 'El monto mínimo es 1.000 COP.'}), 400
+            return jsonify({'success': False, 'message': f'El monto mínimo es 1.000 {get_cop_currency_label()}.'}), 400
     else:
         if amount_val < Decimal('0.50'):
             return jsonify({'success': False, 'message': 'El monto mínimo es 0.50 USD.'}), 400
@@ -12300,13 +12312,45 @@ def api_admin_payment_methods_settings():
     if request.method == 'GET':
         cfg = get_payment_methods_config()
         enriched, brand_choices = _enrich_payment_methods_for_admin_api(cfg)
+        from app.store.balance_recharge_payment import get_cop_currency_label
+
         return jsonify({
             'success': True,
             'methods': enriched,
             'payment_brand_choices': brand_choices,
+            'cop_label': get_cop_currency_label(),
         })
 
     data = request.get_json(silent=True) or {}
+    delete_id = str(data.get('delete_id') or '').strip()
+    if delete_id:
+        from app.store.balance_recharge_payment import delete_payment_method_by_id
+
+        methods = delete_payment_method_by_id(
+            delete_id,
+            app=current_app._get_current_object(),
+        )
+        if methods is None:
+            return jsonify({'success': False, 'message': 'Ese medio ya no está.'}), 404
+        enriched, brand_choices = _enrich_payment_methods_for_admin_api(methods)
+        return jsonify({
+            'success': True,
+            'message': 'Medio eliminado.',
+            'methods': enriched,
+            'payment_brand_choices': brand_choices,
+        })
+    if 'cop_label' in data and 'methods' not in data:
+        from app.store.balance_recharge_payment import set_cop_currency_label
+
+        try:
+            label = set_cop_currency_label(data.get('cop_label'))
+        except ValueError as exc:
+            return jsonify({'success': False, 'message': str(exc)}), 400
+        return jsonify({
+            'success': True,
+            'message': 'Moneda actualizada.',
+            'cop_label': label,
+        })
     payload = data.get('methods') or data
     from app.store.balance_recharge_payment import validate_payment_methods_payload
 

@@ -74,14 +74,19 @@ document.addEventListener("DOMContentLoaded", function() {
     });
   }
 
+  function attrEscape(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;");
+  }
+
   function renderFilterItems(filters) {
     if (!filters || filters.length === 0) {
         return '<p>No se encontraron filtros.</p>';
     }
     let html = "";
     filters.forEach(f => {
-      const editUrl = `/admin/edit_filter/${f.id}`;
-
       html += `
         <div class="filter-item">
           <strong>Remitente:</strong> ${f.sender || "(vacío)"}<br>
@@ -93,7 +98,13 @@ document.addEventListener("DOMContentLoaded", function() {
             <button
               type="button"
               class="btn-orange mr-05 edit-filter-btn row-icon-btn"
-              data-url="${editUrl}"
+              data-id="${f.id}"
+              data-sender="${attrEscape(f.sender || "")}"
+              data-keyword="${attrEscape(f.keyword || "")}"
+              data-cut-after-html="${attrEscape(f.cut_after_html || "")}"
+              data-cut-before-html="${attrEscape(f.cut_before_html || "")}"
+              data-description="${attrEscape(f.description || "")}"
+              data-enabled="${f.enabled ? "true" : "false"}"
               title="Editar"
               aria-label="Editar"
             >
@@ -118,14 +129,11 @@ document.addEventListener("DOMContentLoaded", function() {
   document.addEventListener("click", (e) => {
     const target = e.target;
 
-    // --- Botones Editar --- 
-    if (target.classList.contains("edit-filter-btn")) {
+    const editBtn = target.closest(".edit-filter-btn");
+    if (editBtn) {
         e.preventDefault();
-        const url = target.getAttribute("data-url");
-        if (url) {
-            window.location.href = url;
-        }
-        return; // Detener procesamiento si es un botón de editar
+        openFilterEditModal(editBtn);
+        return;
     }
 
     // --- Botones Toggle (Filtro) --- 
@@ -256,4 +264,80 @@ document.addEventListener("DOMContentLoaded", function() {
   }
   setupVolverButton(btnVolverPanelTop);
   setupVolverButton(btnVolverPanelBottom);
+
+  function showFilterEditError(message) {
+    const node = document.getElementById("editFilterError");
+    if (!node) return;
+    if (!message) {
+      node.textContent = "";
+      node.hidden = true;
+      return;
+    }
+    node.textContent = message;
+    node.hidden = false;
+  }
+
+  function closeFilterEditModal() {
+    const modal = document.getElementById("editFilterModal");
+    if (modal) modal.classList.add("d-none");
+  }
+
+  function openFilterEditModal(button) {
+    const modal = document.getElementById("editFilterModal");
+    if (!modal) return;
+    document.getElementById("editFilterId").value = button.dataset.id || "";
+    document.getElementById("editFilterSender").value = button.dataset.sender || "";
+    document.getElementById("editFilterKeyword").value = button.dataset.keyword || "";
+    document.getElementById("editFilterCutHtml").value = button.dataset.cutAfterHtml || "";
+    document.getElementById("editFilterCutHtmlBefore").value = button.dataset.cutBeforeHtml || "";
+    document.getElementById("editFilterDescription").value = button.dataset.description || "";
+    document.getElementById("editFilterEnabled").checked = button.dataset.enabled === "true";
+    showFilterEditError("");
+    modal.classList.remove("d-none");
+  }
+
+  const editFilterForm = document.getElementById("editFilterForm");
+  if (editFilterForm) {
+    editFilterForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      showFilterEditError("");
+      fetch("/admin/update_filter_ajax", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify({
+          id: parseInt(document.getElementById("editFilterId").value, 10),
+          sender: document.getElementById("editFilterSender").value,
+          keyword: document.getElementById("editFilterKeyword").value,
+          cut_after_html: document.getElementById("editFilterCutHtml").value,
+          cut_before_html: document.getElementById("editFilterCutHtmlBefore").value,
+          description: document.getElementById("editFilterDescription").value,
+          enabled: document.getElementById("editFilterEnabled").checked
+        })
+      })
+      .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+      .then(function (result) {
+        if (!result.ok || result.data.status !== "ok") {
+          throw new Error((result.data && result.data.message) || "No se pudo guardar");
+        }
+        closeFilterEditModal();
+        return reloadFilterList();
+      })
+      .catch(function (err) {
+        showFilterEditError(err.message || "No se pudo guardar");
+      });
+    });
+  }
+
+  document.querySelectorAll('[data-close-edit="editFilterModal"]').forEach(function (button) {
+    button.addEventListener("click", function () { closeFilterEditModal(); });
+  });
+  const editFilterModal = document.getElementById("editFilterModal");
+  if (editFilterModal) {
+    editFilterModal.addEventListener("click", function (event) {
+      if (event.target === editFilterModal) closeFilterEditModal();
+    });
+  }
 });

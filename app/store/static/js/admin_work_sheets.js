@@ -13,7 +13,7 @@
  ***************************************************/
 
 // CONFIGURACIÓN
-const DEFAULT_ROWS_FOR_NEW_TABLE = 100;
+const DEFAULT_ROWS_FOR_NEW_TABLE = 300;
 
 // Variables principales de plantillas y datos
 let selectedFields = [];
@@ -7160,6 +7160,13 @@ const tituloPlantillaRapidaInput = document.getElementById('tituloPlantillaRapid
 
     // Finalmente, obtener plantillas del backend
     loadWorksheetTemplates((plantillas) => {
+            if (plantillas.length === 0 && !loadTemplatesError) {
+                ensureDefaultPruebaSheet(function () {
+                    renderPlantillasMenu();
+                    cargarDatosDeTodasLasPlantillas();
+                });
+                return;
+            }
             renderPlantillasMenu();
             
             // Cargar plantillas para búsqueda global
@@ -7556,7 +7563,27 @@ function generateTemplate() {
     });
 }
 
-// Función para crear plantilla rápida (similar a generateTemplate pero con parámetros)
+let defaultPruebaEnsureStarted = false;
+
+function ensureDefaultPruebaSheet(done) {
+    if (defaultPruebaEnsureStarted || (Array.isArray(plantillas) && plantillas.length > 0)) {
+        if (done) done();
+        return;
+    }
+    defaultPruebaEnsureStarted = true;
+    const fields = ['correo', 'contraseña', 'correo', 'contraseña', 'numero'];
+    createWorksheetTemplate('prueba', fields, function (data) {
+        if (data && data.id) {
+            selectedTemplateId = data.id;
+            try { localStorage.setItem('selectedWorksheetTemplateId', String(data.id)); } catch (e) {}
+        }
+        if (done) done();
+    }, function () {
+        defaultPruebaEnsureStarted = false;
+        if (done) done();
+    });
+}
+
 function createWorksheetTemplate(titulo, fields, successCallback, errorCallback) {
     if (!titulo || !titulo.trim()) {
         if (errorCallback) errorCallback('Título vacío');

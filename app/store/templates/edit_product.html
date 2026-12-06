@@ -13,7 +13,7 @@
     <label for="editProductName" class="sr-only">Nombre</label>
     <input type="text" name="name" value="{{ product.name }}" required class="edit-product-input" id="editProductName" {% if product.is_preset %}readonly{% endif %} autocomplete="off">
     <div class="edit-product-prices">
-      <label for="editProductPriceCop" class="edit-product-price-label">Precio COP</label>
+      <label for="editProductPriceCop" class="edit-product-price-label">Precio {{ cop_label }}</label>
       <input type="number" step="1" name="price_cop" value="{{ product.price_cop|money_amount }}" required class="edit-product-input" id="editProductPriceCop" autocomplete="off">
       <label for="editProductPriceUsd" class="edit-product-price-label">Precio USD</label>
       <input type="number" step="0.01" min="0" name="price_usd" value="{{ product.price_usd|money_amount }}" required class="edit-product-input" id="editProductPriceUsd" autocomplete="off">
@@ -47,4 +47,4 @@
   </form>
 </div>
 {% endblock %}
-{% block scripts %}{{ super() }}<script src="{{ url_for('store_bp.static', filename='js/admin_store.js') }}?v=20261027-stream-icons" defer></script>{% endblock %} 
+{% block scripts %}{{ super() }}<script src="{{ url_for('store_bp.static', filename='js/admin_store.js') }}?v=20261204-cop-label" defer></script>{% endblock %} 

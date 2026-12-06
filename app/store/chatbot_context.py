@@ -122,12 +122,14 @@ def _money(value: Any, currency: str) -> str:
 
 
 def _safe_user_balances(identity: Dict[str, Any]) -> List[str]:
+    from app.store.balance_recharge_payment import get_cop_currency_label
+
     billing = User.query.get(identity["billing_user_id"])
     if not billing:
         return []
     return [
         f"Saldo prepago USD: {_money(getattr(billing, 'saldo_usd', 0), 'USD')}.",
-        f"Saldo prepago COP: {_money(getattr(billing, 'saldo_cop', 0), 'COP')}.",
+        f"Saldo prepago {get_cop_currency_label()}: {_money(getattr(billing, 'saldo_cop', 0), get_cop_currency_label())}.",
         f"Saldo pendiente de licencias: {_money(getattr(billing, 'saldo', 0), 'según moneda de la cuenta')}.",
     ]
 

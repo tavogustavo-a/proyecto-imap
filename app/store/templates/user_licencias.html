@@ -78,7 +78,12 @@
     </div>
   </div>
 
-  <div id="userLicCaducidadNotifyBar" class="user-lic-caducidad-notify-bar w-100 d-none" hidden aria-hidden="true" role="region" aria-label="Preferencias de notificación">
+  <div id="userLicCaducidadNotifyBar" class="user-lic-notify-modal user-lic-caducidad-notify-bar w-100 d-none" hidden aria-hidden="true" role="presentation">
+    <div class="user-lic-notify-modal__panel" role="dialog" aria-modal="true" aria-labelledby="userLicNotifyModalTitle">
+    <div class="user-lic-notify-modal__head">
+      <h3 id="userLicNotifyModalTitle" class="user-lic-notify-modal__title"><i class="fas fa-bell" aria-hidden="true"></i> Notificación</h3>
+      <button type="button" id="userLicNotifyModalClose" class="user-lic-notify-modal__close" aria-label="Cerrar">×</button>
+    </div>
     <div id="userLicNotifyPrefsJson" hidden class="embedded-page-json">{{ (notify_prefs or {})|tojson }}</div>
     <div class="user-lic-caducidad-notify-bar__inner">
       <p class="user-lic-caducidad-notify-bar__section-title mb-1">Canales de avisos</p>
@@ -123,6 +128,7 @@
       </div>
       <p id="userLicCaducidadNotifyHint" class="user-lic-caducidad-notify-bar__hint mb-0" role="status" hidden></p>
       <p id="userLicNotifyPrefsSaveStatus" class="user-lic-caducidad-notify-bar__hint mb-0" role="status" hidden></p>
+    </div>
     </div>
   </div>
 

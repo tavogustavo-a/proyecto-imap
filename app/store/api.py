@@ -173,7 +173,7 @@ def format_colombia_time_range(log):
 
 api_bp = Blueprint('store_api', __name__)
 
-DEFAULT_WORKSHEET_ROWS = 100
+DEFAULT_WORKSHEET_ROWS = 300
 
 @api_bp.route('/worksheet_templates', methods=['POST'])
 def create_worksheet_template():

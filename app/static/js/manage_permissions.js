@@ -2,6 +2,49 @@
 
 document.addEventListener("DOMContentLoaded", function() {
   const permissionsTableBody = document.getElementById("permissionsTableBody");
+
+  function splitTitleLines(title, lines) {
+    var words = String(title || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length <= 1) return words;
+    var total = words.join(' ').length;
+    var target = Math.max(1, Math.ceil(total / lines));
+    var rows = [];
+    var current = [];
+    var size = 0;
+    words.forEach(function (word, index) {
+      var next = size + (current.length ? 1 : 0) + word.length;
+      var remaining = words.length - index;
+      if (current.length && rows.length < lines - 1 && next > target && remaining >= 1) {
+        rows.push(current.join(' '));
+        current = [word];
+        size = word.length;
+      } else {
+        current.push(word);
+        size = next;
+      }
+    });
+    if (current.length) rows.push(current.join(' '));
+    return rows.slice(0, lines);
+  }
+
+  function syncPermSearches() {
+    document.querySelectorAll('.perm-page .permissions-table').forEach(function (table) {
+      var box = table.closest('.permissions-table-container');
+      var search = box && box.previousElementSibling;
+      if (!search || !search.classList.contains('search-stats-container')) return;
+      var width = Math.ceil(table.getBoundingClientRect().width);
+      if (width < 1) return;
+      var parent = search.parentElement;
+      var limit = parent ? parent.clientWidth : width;
+      if (limit > 0 && width > limit) width = limit;
+      search.style.width = width + 'px';
+      search.style.maxWidth = '100%';
+      search.style.marginLeft = 'auto';
+      search.style.marginRight = 'auto';
+      search.style.flex = '0 0 auto';
+    });
+  }
+  window.addEventListener('resize', syncPermSearches);
   const searchUsersInput = document.getElementById("searchUsersInput");
   const savePermissionsBtn = document.getElementById("savePermissionsBtn");
   const saveStatus = document.getElementById("saveStatus");
@@ -9,6 +52,72 @@ document.addEventListener("DOMContentLoaded", function() {
   
   let allUsers = [];
   let filteredUsers = [];
+  let permUsersPage = 1;
+  const showPermUsersCount = document.getElementById('showPermUsersCount');
+  const permUsersPagination = document.getElementById('permUsersPagination');
+
+  function permPageSlice(list, page, perPage) {
+    var rows = list || [];
+    if (!perPage || perPage === 'all') {
+      return { rows: rows, pagination: null, page: 1 };
+    }
+    var size = parseInt(perPage, 10);
+    if (!size || size < 1) size = 20;
+    var pages = Math.max(1, Math.ceil(rows.length / size) || 1);
+    var current = parseInt(page, 10) || 1;
+    if (current < 1) current = 1;
+    if (current > pages) current = pages;
+    var start = (current - 1) * size;
+    return {
+      rows: rows.slice(start, start + size),
+      page: current,
+      pagination: rows.length
+        ? {
+            page: current,
+            pages: pages,
+            has_prev: current > 1,
+            has_next: current < pages,
+            prev_num: current - 1,
+            next_num: current + 1
+          }
+        : null
+    };
+  }
+
+  function paintPermPagination(container, pagination, go) {
+    if (!container) return;
+    while (container.firstChild) container.removeChild(container.firstChild);
+    if (!pagination) return;
+    var prevButton = document.createElement('button');
+    prevButton.type = 'button';
+    prevButton.className = 'btn-panel btn-blue';
+    prevButton.textContent = '< Anterior';
+    prevButton.disabled = !pagination.has_prev;
+    prevButton.addEventListener('click', function () {
+      if (pagination.has_prev) go(pagination.prev_num);
+    });
+    container.appendChild(prevButton);
+    var pageInfo = document.createElement('span');
+    pageInfo.className = 'mx-2';
+    pageInfo.textContent = 'Página ' + pagination.page + ' de ' + pagination.pages;
+    container.appendChild(pageInfo);
+    var nextButton = document.createElement('button');
+    nextButton.type = 'button';
+    nextButton.className = 'btn-panel btn-blue';
+    nextButton.textContent = 'Siguiente >';
+    nextButton.disabled = !pagination.has_next;
+    nextButton.addEventListener('click', function () {
+      if (pagination.has_next) go(pagination.next_num);
+    });
+    container.appendChild(nextButton);
+  }
+
+  if (showPermUsersCount) {
+    showPermUsersCount.addEventListener('change', function () {
+      permUsersPage = 1;
+      renderTable();
+    });
+  }
   
   // Definición de permisos con sus nombres descriptivos
   const permissions = [
@@ -153,23 +262,34 @@ document.addEventListener("DOMContentLoaded", function() {
         row.appendChild(cell);
       });
 
+      row.appendChild(buildVideosProdCell(user, { type: 'all', title: 'Herramientas admin' }));
       return row;
   }
 
   function renderTable() {
     if (!permissionsTableBody) return;
     const list = filteredUsers || [];
+    const per = showPermUsersCount ? showPermUsersCount.value : 'all';
+    const sliced = permPageSlice(list, permUsersPage, per);
+    permUsersPage = sliced.page;
     if (!list.length) {
       permissionsTableBody.replaceChildren(
-        emptyPermRow(permissions.length + 1, 'No se encontraron usuarios.', 'text-center text-secondary')
+        emptyPermRow(permissions.length + 2, 'No se encontraron usuarios.', 'text-center text-secondary')
       );
+      paintPermPagination(permUsersPagination, null);
+      syncPermSearches();
       return;
     }
     const fragment = document.createDocumentFragment();
-    list.forEach(function (user) {
+    sliced.rows.forEach(function (user) {
       fragment.appendChild(buildPermissionRow(user));
     });
     permissionsTableBody.replaceChildren(fragment);
+    paintPermPagination(permUsersPagination, sliced.pagination, function (page) {
+      permUsersPage = page;
+      renderTable();
+    });
+    syncPermSearches();
   }
   
   // Marcar cambios pendientes
@@ -258,6 +378,7 @@ document.addEventListener("DOMContentLoaded", function() {
     function clearUsersSearch() {
       searchUsersInput.value = '';
       filteredUsers = allUsers;
+      permUsersPage = 1;
       renderTable();
       updateStats();
       updateClearUsersButton();
@@ -279,6 +400,7 @@ document.addEventListener("DOMContentLoaded", function() {
           );
         }
         
+        permUsersPage = 1;
         renderTable();
         updateStats();
       }, 200);
@@ -387,12 +509,25 @@ document.addEventListener("DOMContentLoaded", function() {
   let filteredResources = [];
   let allUsersForResources = [];
   let filteredUsersForResources = [];
+  let permResourcesPage = 1;
+  const showPermResourcesCount = document.getElementById('showPermResourcesCount');
+  const permResourcesPagination = document.getElementById('permResourcesPagination');
+  if (showPermResourcesCount) {
+    showPermResourcesCount.addEventListener('change', function () {
+      permResourcesPage = 1;
+      renderResourcesTable(filteredUsersForResources);
+    });
+  }
   let resourcesPendingChanges = new Map();
   
   // Cargar recursos y usuarios
-  function loadResources() {
-    if (!resourcesPermissionsTableBody) return;
+  const RESOURCE_GROUP_DEFS = [
+    { type: 'tool', title: 'Información añadida' },
+    { type: 'html', title: 'HTML añadidos' },
+    { type: 'youtube', title: 'Videos de Producción' }
+  ];
 
+  function loadResources() {
     Promise.all([
       fetch('/admin/get_tools_resources_ajax', {
         method: 'GET',
@@ -409,53 +544,20 @@ document.addEventListener("DOMContentLoaded", function() {
         filteredResources = allResources;
         allUsersForResources = usersData.users || [];
         filteredUsersForResources = allUsersForResources;
-        
-        // Actualizar header de recursos dinámicamente (siempre mostrar todos los recursos)
-        const headerRow = document.querySelector('#resourcesPermissionsTable thead tr');
-        if (headerRow) {
-          // Eliminar headers de recursos existentes (excepto el primero: Usuario)
-          const existingHeaders = Array.from(headerRow.querySelectorAll('th'));
-          for (let i = existingHeaders.length - 1; i >= 1; i--) {
-            headerRow.removeChild(existingHeaders[i]);
-          }
-          
-          // Agregar headers para cada recurso (todos, no filtrados)
-          allResources.forEach(resource => {
-            const th = document.createElement('th');
-            th.textContent = resource.title;
-            th.title = `${resource.title} (${resource.category})`;
-            th.className = 'text-center';
-            th.dataset.resourceId = resource.id;
-            th.dataset.resourceType = resource.type;
-            headerRow.appendChild(th);
-          });
-          const resourcesTable = document.getElementById('resourcesPermissionsTable');
-          if (resourcesTable) {
-            resourcesTable.style.setProperty('--perm-resource-cols', String(allResources.length || 1));
-          }
-        }
-        
-        renderResourcesTable(filteredUsersForResources);
+        resourceAccessByKey = new Map();
+        allResources.forEach(function (resource) {
+          resourceAccessByKey.set(
+            resource.id + '-' + resource.type,
+            new Set(resource.user_ids || [])
+          );
+        });
         updateResourcesStats();
       } else {
-        const errorP = document.createElement('p');
-        errorP.className = 'text-danger';
-        errorP.textContent = `Error: ${resourcesData.message || usersData.message || 'No se pudieron cargar los recursos'}`;
-        while(resourcesPermissionsTableBody.firstChild) {
-          resourcesPermissionsTableBody.removeChild(resourcesPermissionsTableBody.firstChild);
-        }
-        resourcesPermissionsTableBody.appendChild(errorP);
+        console.error(resourcesData.message || usersData.message || 'No se pudieron cargar los recursos');
       }
     })
     .catch(err => {
       console.error("Error al cargar recursos:", err);
-      const errorP = document.createElement('p');
-      errorP.className = 'text-danger';
-      errorP.textContent = `Error al cargar recursos: ${err.message}`;
-      while(resourcesPermissionsTableBody.firstChild) {
-        resourcesPermissionsTableBody.removeChild(resourcesPermissionsTableBody.firstChild);
-      }
-      resourcesPermissionsTableBody.appendChild(errorP);
     });
   }
   
@@ -474,6 +576,9 @@ document.addEventListener("DOMContentLoaded", function() {
     const headerRow = document.querySelector('#resourcesPermissionsTable thead tr');
     const headerCount = headerRow ? headerRow.querySelectorAll('th').length : 1;
     const list = (!allResources || !allResources.length) ? [] : (users || []);
+    const per = showPermResourcesCount ? showPermResourcesCount.value : 'all';
+    const sliced = permPageSlice(list, permResourcesPage, per);
+    permResourcesPage = sliced.page;
     if (!list.length) {
       const emptyText = (!allResources || !allResources.length)
         ? 'No se encontraron recursos.'
@@ -481,13 +586,20 @@ document.addEventListener("DOMContentLoaded", function() {
       resourcesPermissionsTableBody.replaceChildren(
         emptyPermRow(headerCount, emptyText, 'text-center text-secondary')
       );
+      paintPermPagination(permResourcesPagination, null);
+      syncPermSearches();
       return;
     }
     const fragment = document.createDocumentFragment();
-    list.forEach(function (user) {
+    sliced.rows.forEach(function (user) {
       fragment.appendChild(buildResourceRow(user));
     });
     resourcesPermissionsTableBody.replaceChildren(fragment);
+    paintPermPagination(permResourcesPagination, sliced.pagination, function (page) {
+      permResourcesPage = page;
+      renderResourcesTable(filteredUsersForResources);
+    });
+    syncPermSearches();
   }
 
   let resourceAccessByKey = new Map();
@@ -498,9 +610,17 @@ document.addEventListener("DOMContentLoaded", function() {
 
       const usernameCell = document.createElement('td');
       usernameCell.textContent = user.username;
+      const moneda = String(user.tipo_precio || user.tipo_precio_rol || '').trim().toUpperCase();
+      if (moneda === 'USD' || moneda === 'COP') {
+        const badge = document.createElement('span');
+        badge.className = 'perm-user-moneda perm-user-moneda--' + moneda.toLowerCase();
+        badge.textContent = moneda === 'COP' && window.copCurrencyLabel ? window.copCurrencyLabel() : moneda;
+        usernameCell.appendChild(badge);
+      }
       row.appendChild(usernameCell);
 
       allResources.forEach(resource => {
+        if (resource.type === 'tool' || resource.type === 'html' || resource.type === 'youtube') return;
         const cell = document.createElement('td');
         cell.className = 'text-center';
 
@@ -531,7 +651,222 @@ document.addEventListener("DOMContentLoaded", function() {
         row.appendChild(cell);
       });
 
+      var groupedPresent = false;
+      RESOURCE_GROUP_DEFS.forEach(function (group) {
+        if (allResources.some(function (resource) { return resource.type === group.type; })) {
+          groupedPresent = true;
+          row.appendChild(buildVideosProdCell(user, group));
+        }
+      });
+      if (groupedPresent) {
+        row.appendChild(buildVideosProdCell(user, { type: 'all', title: 'Todos juntos' }));
+      }
+
       return row;
+  }
+
+  let videosProdUserId = null;
+  let videosProdType = null;
+
+  function productionVideos() {
+    if (videosProdType === 'all') {
+      var ordered = [];
+      RESOURCE_GROUP_DEFS.forEach(function (group) {
+        allResources.forEach(function (resource) {
+          if (resource.type === group.type) ordered.push(resource);
+        });
+      });
+      return ordered;
+    }
+    return allResources.filter(function (resource) { return resource.type === videosProdType; });
+  }
+
+  function appendVideosProdRow(body, resource, userId, stripe) {
+    const row = document.createElement('tr');
+    row.className = 'videos-prod-item' + (stripe ? ' videos-prod-item--alt' : '');
+    const nameCell = document.createElement('td');
+    nameCell.textContent = resource.title;
+    const checkCell = document.createElement('td');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.dataset.resourceId = String(resource.id);
+    box.dataset.resourceType = resource.type;
+    box.checked = userHasProductionVideo(resource, userId);
+    checkCell.appendChild(box);
+    row.appendChild(nameCell);
+    row.appendChild(checkCell);
+    body.appendChild(row);
+  }
+
+  function userHasProductionVideo(resource, userId) {
+    const key = resource.id + '-' + resource.type;
+    if (resourcesPendingChanges.has(key)) {
+      const pendingData = resourcesPendingChanges.get(key);
+      return !!(pendingData.user_ids && pendingData.user_ids.indexOf(userId) !== -1);
+    }
+    const allowed = resourceAccessByKey.get(key);
+    return !!(allowed && allowed.has(userId));
+  }
+
+  function buildVideosProdCell(user, group) {
+    const cell = document.createElement('td');
+    cell.className = 'text-center';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-panel btn-blue videos-prod-open-btn';
+    button.title = group.title + ' de ' + user.username;
+    button.setAttribute('aria-label', 'Elegir ' + group.title + ' de ' + user.username);
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-list';
+    icon.setAttribute('aria-hidden', 'true');
+    button.appendChild(icon);
+    button.addEventListener('click', function () {
+      openVideosProdModal(user, group);
+    });
+    cell.appendChild(button);
+    return cell;
+  }
+
+  function openVideosProdModal(user, group) {
+    const overlay = document.getElementById('videosProduccionModal');
+    const body = document.getElementById('videosProduccionBody');
+    const userLabel = document.getElementById('videosProduccionUser');
+    const status = document.getElementById('videosProduccionStatus');
+    if (!overlay || !body) return;
+    videosProdUserId = user.id;
+    videosProdType = group.type;
+    const title = document.getElementById('videosProduccionTitle');
+    if (title) title.textContent = group.title + '-' + user.username;
+    if (userLabel) userLabel.textContent = '';
+    if (status) status.textContent = '';
+    body.replaceChildren();
+    if (group.type === 'all') {
+      var stripe = 0;
+      RESOURCE_GROUP_DEFS.forEach(function (section) {
+        var items = allResources.filter(function (resource) { return resource.type === section.type; });
+        if (!items.length) return;
+        const head = document.createElement('tr');
+        head.className = 'videos-prod-section';
+        const headCell = document.createElement('td');
+        headCell.colSpan = 2;
+        headCell.textContent = section.title;
+        head.appendChild(headCell);
+        body.appendChild(head);
+        items.forEach(function (resource) {
+          appendVideosProdRow(body, resource, user.id, stripe % 2 === 1);
+          stripe += 1;
+        });
+      });
+    } else {
+      productionVideos().forEach(function (resource, index) {
+        appendVideosProdRow(body, resource, user.id, index % 2 === 1);
+      });
+    }
+    overlay.classList.remove('d-none');
+  }
+
+  function closeVideosProdModal() {
+    const overlay = document.getElementById('videosProduccionModal');
+    if (overlay) overlay.classList.add('d-none');
+    videosProdUserId = null;
+    videosProdType = null;
+  }
+
+  function setVideosProdChecks(checked) {
+    document.querySelectorAll('#videosProduccionBody input[type="checkbox"]').forEach(function (box) {
+      box.checked = checked;
+    });
+  }
+
+  function saveVideosProdModal() {
+    const status = document.getElementById('videosProduccionStatus');
+    const saveBtn = document.getElementById('videosProduccionSave');
+    if (videosProdUserId == null) return;
+    const userId = videosProdUserId;
+    const changedKeys = [];
+    productionVideos().forEach(function (resource) {
+      const box = document.querySelector(
+        '#videosProduccionBody input[data-resource-id="' + resource.id + '"][data-resource-type="' + resource.type + '"]'
+      );
+      const want = !!(box && box.checked);
+      if (want === userHasProductionVideo(resource, userId)) return;
+      handleResourcePermissionChange(resource.id, resource.type, userId, want);
+      changedKeys.push(resource.id + '-' + resource.type);
+    });
+    if (!changedKeys.length) {
+      closeVideosProdModal();
+      return;
+    }
+    const updates = [];
+    changedKeys.forEach(function (key) {
+      const data = resourcesPendingChanges.get(key);
+      if (!data) return;
+      updates.push({
+        resource_id: data.resource_id,
+        resource_type: data.resource_type,
+        user_ids: data.user_ids
+      });
+    });
+    if (!updates.length) {
+      closeVideosProdModal();
+      return;
+    }
+    if (saveBtn) saveBtn.disabled = true;
+    if (status) {
+      status.className = 'videos-prod-modal-status m-0 text-secondary';
+      status.textContent = 'Guardando...';
+    }
+    fetch('/admin/update_tools_resources_permissions_ajax', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
+      body: JSON.stringify({ updates: updates })
+    })
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      if (data.status !== 'ok') {
+        throw new Error(data.message || 'No se pudo guardar');
+      }
+      changedKeys.forEach(function (key) {
+        const pending = resourcesPendingChanges.get(key);
+        const resource = allResources.find(function (item) {
+          return String(item.id) + '-' + item.type === key;
+        });
+        if (resource && pending) {
+          resource.user_ids = pending.user_ids.slice();
+          resourceAccessByKey.set(key, new Set(resource.user_ids));
+        }
+        resourcesPendingChanges.delete(key);
+      });
+      updateResourcesSaveButton();
+      closeVideosProdModal();
+    })
+    .catch(function (err) {
+      if (status) {
+        status.className = 'videos-prod-modal-status m-0 text-danger';
+        status.textContent = err.message || 'No se pudo guardar';
+      }
+    })
+    .finally(function () {
+      if (saveBtn) saveBtn.disabled = false;
+    });
+  }
+
+  const videosProdMarkAll = document.getElementById('videosProduccionMarkAll');
+  const videosProdUnmarkAll = document.getElementById('videosProduccionUnmarkAll');
+  const videosProdSave = document.getElementById('videosProduccionSave');
+  const videosProdClose = document.getElementById('videosProduccionClose');
+  const videosProdOverlay = document.getElementById('videosProduccionModal');
+  if (videosProdClose) videosProdClose.addEventListener('click', closeVideosProdModal);
+  if (videosProdMarkAll) videosProdMarkAll.addEventListener('click', function () { setVideosProdChecks(true); });
+  if (videosProdUnmarkAll) videosProdUnmarkAll.addEventListener('click', function () { setVideosProdChecks(false); });
+  if (videosProdSave) videosProdSave.addEventListener('click', saveVideosProdModal);
+  if (videosProdOverlay) {
+    videosProdOverlay.addEventListener('click', function (event) {
+      if (event.target === videosProdOverlay) closeVideosProdModal();
+    });
   }
   
   // Manejar cambios de permisos de recursos
@@ -623,6 +958,7 @@ document.addEventListener("DOMContentLoaded", function() {
     function clearResourcesSearch() {
       searchResourcesInput.value = '';
       filteredUsersForResources = allUsersForResources;
+      permResourcesPage = 1;
       renderResourcesTable(filteredUsersForResources);
       updateClearResourcesButton();
     }
@@ -643,6 +979,7 @@ document.addEventListener("DOMContentLoaded", function() {
           );
         }
         
+        permResourcesPage = 1;
         // Renderizar tabla con usuarios filtrados (los recursos siempre se muestran todos)
         renderResourcesTable(filteredUsersForResources);
       }, 200);
@@ -800,6 +1137,15 @@ document.addEventListener("DOMContentLoaded", function() {
   let userPricesStatusHideTimer = null;
   let allUsersForPrices = []; // Todos los usuarios cargados
   let filteredUsersForPrices = []; // Usuarios filtrados por búsqueda
+  let permPricesPage = 1;
+  const showPermPricesCount = document.getElementById('showPermPricesCount');
+  const permPricesPagination = document.getElementById('permPricesPagination');
+  if (showPermPricesCount) {
+    showPermPricesCount.addEventListener('change', function () {
+      permPricesPage = 1;
+      renderUserPricesTable(filteredUsersForPrices);
+    });
+  }
 
   function debtLimitForUserData(userData, tipoPrecioLower) {
     if (!userData || !tipoPrecioLower) return null;
@@ -878,7 +1224,7 @@ document.addEventListener("DOMContentLoaded", function() {
       link.removeAttribute('tabindex');
     } else {
       link.removeAttribute('href');
-      link.setAttribute('title', 'Activa USD o COP para asociar productos');
+      link.setAttribute('title', 'Activa USD o ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' para asociar productos');
       link.setAttribute('aria-disabled', 'true');
       link.setAttribute('tabindex', '-1');
     }
@@ -1384,7 +1730,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const tp = (tipoPrecioLower || '').toLowerCase();
     let text = '';
     if (tp === 'usd' && cop !== 0) {
-      text = `COP guardado: ${formatMoneyAmount(cop)}`;
+      text = `${((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP')} guardado: ${formatMoneyAmount(cop)}`;
     } else if (tp === 'cop' && usd !== 0) {
       text = `USD guardado: ${formatMoneyAmount(usd)}`;
     }
@@ -1394,7 +1740,7 @@ document.addEventListener("DOMContentLoaded", function() {
         inactive.className = 'user-saldo-inactivo';
         inactive.setAttribute(
           'title',
-          'Este saldo no se borra al cambiar entre USD y COP; solo cambia cuál moneda está activa en la tienda.'
+          'Este saldo no se borra al cambiar entre USD y ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + '; solo cambia cuál moneda está activa en la tienda.'
         );
         main.insertAdjacentElement('afterend', inactive);
       }
@@ -1667,18 +2013,28 @@ document.addEventListener("DOMContentLoaded", function() {
   function renderUserPricesTable(users) {
     if (!userPricesTableBody) return;
     const list = users || [];
+    const per = showPermPricesCount ? showPermPricesCount.value : 'all';
+    const sliced = permPageSlice(list, permPricesPage, per);
+    permPricesPage = sliced.page;
     if (!list.length) {
       userPricesTableBody.replaceChildren(
         emptyPermRow(3, 'No hay usuarios', 'text-center text-secondary')
       );
+      paintPermPagination(permPricesPagination, null);
+      syncPermSearches();
       return;
     }
     const fragment = document.createDocumentFragment();
-    list.forEach(function (user) {
+    sliced.rows.forEach(function (user) {
       fragment.appendChild(buildUserPriceRow(user));
     });
     userPricesTableBody.replaceChildren(fragment);
     bindUserPriceControls();
+    paintPermPagination(permPricesPagination, sliced.pagination, function (page) {
+      permPricesPage = page;
+      renderUserPricesTable(filteredUsersForPrices);
+    });
+    syncPermSearches();
   }
 
   function buildUserPriceRow(user) {
@@ -1756,7 +2112,7 @@ document.addEventListener("DOMContentLoaded", function() {
       
       const copLabel = document.createElement('label');
       copLabel.setAttribute('for', `tipo_cop_${userId}`);
-      copLabel.textContent = 'COP';
+      copLabel.textContent = (window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP';
       copLabel.className = 'user-price-label';
       copLabel.style.setProperty('cursor', 'pointer');
       
@@ -1929,7 +2285,7 @@ document.addEventListener("DOMContentLoaded", function() {
         productosAsociadosEditLink.setAttribute('title', 'Editar productos asociados');
       } else {
         productosAsociadosEditLink.classList.add('user-proveedor-edit-btn--disabled');
-        productosAsociadosEditLink.setAttribute('title', 'Activa USD o COP para asociar productos');
+        productosAsociadosEditLink.setAttribute('title', 'Activa USD o ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' para asociar productos');
         productosAsociadosEditLink.setAttribute('aria-disabled', 'true');
         productosAsociadosEditLink.setAttribute('tabindex', '-1');
       }
@@ -1975,7 +2331,7 @@ document.addEventListener("DOMContentLoaded", function() {
         if (tipoPrecioSaldo === 'usd') {
           saldoText.textContent = `${formatMoneyAmount(user.saldo_usd || 0)} USD`;
         } else if (tipoPrecioSaldo === 'cop') {
-          saldoText.textContent = `${formatMoneyAmount(user.saldo_cop || 0)} COP`;
+          saldoText.textContent = `${formatMoneyAmount(user.saldo_cop || 0)} ${((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP')}`;
         } else {
           saldoText.textContent = '-';
         }
@@ -2269,6 +2625,7 @@ document.addEventListener("DOMContentLoaded", function() {
     // Función para limpiar búsqueda
     function clearUserPricesSearch() {
       searchUserPricesInput.value = '';
+      permPricesPage = 1;
       filterUsersForPrices();
       updateClearUserPricesButton();
     }
@@ -2278,6 +2635,7 @@ document.addEventListener("DOMContentLoaded", function() {
       updateClearUserPricesButton();
       clearTimeout(searchUserPricesTimeout);
       searchUserPricesTimeout = setTimeout(() => {
+        permPricesPage = 1;
         filterUsersForPrices();
       }, 200);
     });
@@ -2317,7 +2675,7 @@ document.addEventListener("DOMContentLoaded", function() {
   function balanceModalCurrencySuffix(tipoPrecio) {
     const t = (tipoPrecio || '').toLowerCase();
     if (t === 'usd') return ' USD';
-    if (t === 'cop') return ' COP';
+    if (t === 'cop') return ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
     return '';
   }
 
@@ -2341,7 +2699,7 @@ document.addEventListener("DOMContentLoaded", function() {
       if (tp === 'usd') {
         balanceModalCurrentEl.textContent = `Saldo actual: ${formatMoneyAmount(c.saldoUsd)} USD`;
       } else if (tp === 'cop') {
-        balanceModalCurrentEl.textContent = `Saldo actual: ${formatMoneyAmount(c.saldoCop)} COP`;
+        balanceModalCurrentEl.textContent = `Saldo actual: ${formatMoneyAmount(c.saldoCop)} ${((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP')}`;
       } else {
         balanceModalCurrentEl.textContent = '';
       }
@@ -2493,7 +2851,7 @@ document.addEventListener("DOMContentLoaded", function() {
               if (tipoPrecio === 'usd') {
                 main.textContent = `${formatMoneyAmount(data.new_saldo_usd)} USD`;
               } else if (tipoPrecio === 'cop') {
-                main.textContent = `${formatMoneyAmount(data.new_saldo_cop)} COP`;
+                main.textContent = `${formatMoneyAmount(data.new_saldo_cop)} ${((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP')}`;
               } else {
                 main.textContent = '-';
               }
@@ -2721,7 +3079,7 @@ document.addEventListener("DOMContentLoaded", function() {
         if (tipoPrecio === 'usd') {
           main.textContent = formatMoneyAmount(user.saldo_usd) + ' USD';
         } else if (tipoPrecio === 'cop') {
-          main.textContent = formatMoneyAmount(user.saldo_cop) + ' COP';
+          main.textContent = formatMoneyAmount(user.saldo_cop) + ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
         } else {
           main.textContent = '-';
         }
@@ -2894,13 +3252,9 @@ document.addEventListener("DOMContentLoaded", function() {
     io.observe(title);
   }
   function maybeLoadHeavySections() {
-    if (!resourcesStarted && !resourcesWatched && resourcesPermissionsTableBody && sectionBodyOpen('herramientas')) {
-      resourcesWatched = true;
-      watchHeavySection('herramientas', function () {
-        if (resourcesStarted) return;
-        resourcesStarted = true;
-        loadResources();
-      });
+    if (!resourcesStarted) {
+      resourcesStarted = true;
+      loadResources();
     }
     if (!pricesStarted && !pricesWatched && userPricesTableBody && sectionBodyOpen('precios')) {
       pricesWatched = true;

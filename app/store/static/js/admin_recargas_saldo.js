@@ -1761,6 +1761,9 @@
   var pmSelectAllBtn = document.getElementById('adminPmUsersSelectAllBtn');
   var pmDeselectAllBtn = document.getElementById('adminPmUsersDeselectAllBtn');
   var pmModalTarget = null;
+  var pmDeleteModal = document.getElementById('adminPmDeleteModal');
+  var pmDeleteName = document.getElementById('adminPmDeleteModalName');
+  var pmDeletePending = null;
   var pmModalAllUsers = [];
   var pmModalFilterDebounce = null;
 
@@ -2350,9 +2353,14 @@
     return { labeled: labeled, partial: partial };
   }
 
+  function copLabelText() {
+    return (window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP';
+  }
+
   function methodBucketLabel(cur) {
     if (cur === 'ACCUM') return 'Acumulador';
     if (cur === 'USD') return 'USDT';
+    if (cur === 'COP') return copLabelText();
     return cur;
   }
 
@@ -2467,9 +2475,11 @@
     return issues;
   }
 
-  function validateMethodsPayload(payload) {
+  function validateMethodsPayload(payload, focus) {
     var issues = [];
     var seenIds = {};
+    var focusCur = focus && focus.cur ? String(focus.cur) : '';
+    var focusIdx = focus && focus.idx != null ? focus.idx : -1;
     PM_BUCKETS.forEach(function (cur) {
       (payload[cur] || []).forEach(function (row, idx) {
         var mid = String(row.id || '').trim();
@@ -2480,7 +2490,9 @@
                 mid +
                 '» en ' +
                 methodBucketLabel(cur) +
-                '). Usa cuenta, llave Bre-B o datos distintos en cada fila (COP, USDT y acumulador no pueden repetir el mismo ID).'
+                '). Usa cuenta, llave Bre-B o datos distintos en cada fila (' +
+                copLabelText() +
+                ', USDT y acumulador no pueden repetir el mismo ID).'
             );
           }
           seenIds[mid] = true;
@@ -2542,7 +2554,7 @@
                 '): indica el API Secret de Binance Pay.'
             );
           }
-        } else if (enabled && isGatewayMethod(row)) {
+        } else if (enabled && isGatewayMethod(row) && focusCur === cur && focusIdx === idx) {
           var gwBrandKey = String(row.payment_brand || rowBrand || '').trim().toLowerCase();
           var gwLabel =
             gwBrandKey === 'stripe'
@@ -3293,10 +3305,14 @@
         cur +
         '_' +
         idx +
-        '" class="form-control admin-pm-pay-currency" title="Moneda en que se acumula el pago (COP o USDT)">' +
+        '" class="form-control admin-pm-pay-currency" title="Moneda en que se acumula el pago (' +
+        escapeHtml(copLabelText()) +
+        ' o USDT)">' +
         '<option value="COP"' +
         (payCur === 'COP' ? ' selected' : '') +
-        '>COP</option>' +
+        '>' +
+        escapeHtml(copLabelText()) +
+        '</option>' +
         '<option value="USD"' +
         (payCur === 'USD' ? ' selected' : '') +
         '>USDT</option>' +
@@ -3304,7 +3320,9 @@
         '<label class="admin-pm-accum-config-field admin-pm-accum-mult-wrap admin-pm-accum-mult-wrap--usd-cop"' +
         (showMultUsdCop ? '' : ' hidden') +
         '>' +
-        '<span class="sr-only">Mult. USDT→COP</span>' +
+        '<span class="sr-only">Mult. USDT→' +
+        escapeHtml(copLabelText()) +
+        '</span>' +
         '<input type="number" id="' +
         fieldMultUsdCop +
         '" name="pm_mult_usd_cop_' +
@@ -3313,12 +3331,16 @@
         idx +
         '" class="form-control admin-pm-mult-usd-cop" placeholder="3650" min="0" step="any" inputmode="decimal" autocomplete="off" value="' +
         escapeHtml(m.mult_usd_to_cop != null ? String(m.mult_usd_to_cop) : '') +
-        '" title="Ej. 100 USDT × 3650 = 365.000 COP">' +
+        '" title="Ej. 100 USDT × 3650 = 365.000 ' +
+        escapeHtml(copLabelText()) +
+        '">' +
         '</label>' +
         '<label class="admin-pm-accum-config-field admin-pm-accum-mult-wrap admin-pm-accum-mult-wrap--cop-usd"' +
         (showMultCopUsd ? '' : ' hidden') +
         '>' +
-        '<span class="sr-only">Mult. COP→USDT</span>' +
+        '<span class="sr-only">Mult. ' +
+        escapeHtml(copLabelText()) +
+        '→USDT</span>' +
         '<input type="number" id="' +
         fieldMultCopUsd +
         '" name="pm_mult_cop_usd_' +
@@ -3327,7 +3349,9 @@
         idx +
         '" class="form-control admin-pm-mult-cop-usd" placeholder="0.00026" min="0" step="any" inputmode="decimal" autocomplete="off" value="' +
         escapeHtml(m.mult_cop_to_usd != null ? String(m.mult_cop_to_usd) : '') +
-        '" title="Ej. 365.000 COP × 0.00026 ≈ 94.9 USDT">' +
+        '" title="Ej. 365.000 ' +
+        escapeHtml(copLabelText()) +
+        ' × 0.00026 ≈ 94.9 USDT">' +
         '</label>' +
         '</div>'
       : '';
@@ -3691,7 +3715,7 @@
       maximumFractionDigits: 2,
     });
     if (accumPaymentIsUsd(cur)) return num;
-    return '$' + num + ' COP';
+    return '$' + num + ' ' + copLabelText();
   }
 
   function renderAccumPreview(it) {
@@ -3865,6 +3889,9 @@
     if (data.payment_brand_choices) {
       paymentBrandChoicesFromApi = data.payment_brand_choices;
     }
+    if (data.cop_label && window.setCopCurrencyLabel) {
+      window.setCopCurrencyLabel(data.cop_label);
+    }
     var raw = data.methods || { COP: [], USD: [], ACCUM: [] };
     methodsData = { COP: [], USD: [], ACCUM: [] };
     PM_BUCKETS.forEach(function (cur) {
@@ -3961,7 +3988,7 @@
 
   function priceTypeLabel(code) {
     if (code === 'USD') return 'USDT';
-    if (code === 'COP') return 'COP';
+    if (code === 'COP') return copLabelText();
     return '—';
   }
 
@@ -4405,7 +4432,9 @@
         ' con tienda activa. Cierra el modal y pulsa Guardar en la fila.';
     } else if (pmModalUsersInfoBox) {
       pmModalUsersInfoBox.textContent =
-        'Solo aparecen clientes con tienda pública y tipo de precio COP o USDT acorde al medio. Debes marcar quiénes pueden usar el medio; si no marcas a nadie, ningún cliente lo verá. «Seleccionar todos» abre el medio a todos los listados. Guarda la fila al cerrar.';
+        'Solo aparecen clientes con tienda pública y tipo de precio ' +
+          copLabelText() +
+          ' o USDT acorde al medio. Debes marcar quiénes pueden usar el medio; si no marcas a nadie, ningún cliente lo verá. «Seleccionar todos» abre el medio a todos los listados. Guarda la fila al cerrar.';
     }
     if (pmModalTableBody) {
       pmModalTableBody.innerHTML =
@@ -4514,7 +4543,14 @@
       var listByBucket = pmListForCurrency(cur);
       if (listByBucket) {
         var rowByIdx = listByBucket.querySelector('.admin-pm-row[data-idx="' + (rowNo - 1) + '"]');
-        if (rowByIdx) rowByIdx.classList.add('admin-pm-row--invalid');
+        if (rowByIdx) {
+          rowByIdx.classList.add('admin-pm-row--invalid');
+          try {
+            rowByIdx.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } catch (err) {
+            rowByIdx.scrollIntoView(false);
+          }
+        }
       }
     }
     var labelMatch = text.match(/«([^»]+)»/);
@@ -4580,8 +4616,19 @@
         saveBtn
       );
     }
+    var focusRow = null;
+    if (saveBtn) {
+      var focusHost = saveBtn.closest('.admin-pm-row');
+      if (focusHost) {
+        var focusIdx = parseInt(focusHost.getAttribute('data-idx'), 10);
+        focusRow = {
+          cur: focusHost.getAttribute('data-currency') || '',
+          idx: isNaN(focusIdx) ? -1 : focusIdx,
+        };
+      }
+    }
     var payload = collectMethodsFromEditor();
-    var payloadIssues = validateMethodsPayload(payload);
+    var payloadIssues = validateMethodsPayload(payload, focusRow);
     if (payloadIssues.length) {
       return failPaymentMethodsSave(payloadIssues[0], saveBtn);
     }
@@ -4612,7 +4659,7 @@
         }
         syncMethodsFromDom();
         payload = collectMethodsFromEditor();
-        payloadIssues = validateMethodsPayload(payload);
+        payloadIssues = validateMethodsPayload(payload, focusRow);
         if (payloadIssues.length) {
           return failPaymentMethodsSave(payloadIssues[0], saveBtn);
         }
@@ -4656,7 +4703,180 @@
       });
   }
 
+  var copLabelEditBtn = document.getElementById('adminPmCopLabelEdit');
+  var copLabelInput = document.getElementById('adminPmCopLabelInput');
+  var copLabelTextEl = document.getElementById('adminPmCopLabel');
+  var copLabelSaving = false;
+
+  if (copLabelTextEl && !String(copLabelTextEl.textContent || '').trim()) {
+    copLabelTextEl.textContent = copLabelText();
+  }
+
+  function openCopLabelEditor() {
+    if (!copLabelInput || !copLabelTextEl) return;
+    copLabelInput.value = copLabelText();
+    copLabelInput.hidden = false;
+    copLabelTextEl.hidden = true;
+    if (copLabelEditBtn) copLabelEditBtn.hidden = true;
+    copLabelInput.focus();
+    copLabelInput.select();
+  }
+
+  function closeCopLabelEditor() {
+    if (!copLabelInput || !copLabelTextEl) return;
+    copLabelInput.hidden = true;
+    copLabelTextEl.hidden = false;
+    if (copLabelEditBtn) copLabelEditBtn.hidden = false;
+  }
+
+  function saveCopLabelEditor() {
+    if (copLabelSaving || !copLabelInput || copLabelInput.hidden) return;
+    var next = String(copLabelInput.value || '').trim().toUpperCase();
+    if (!/^[A-Z]{2,8}$/.test(next) || next === 'USD' || next === 'USDT') {
+      showMsg(methodsMsg, 'Escribe un código de 2 a 8 letras, distinto de USD.', true);
+      copLabelInput.focus();
+      return;
+    }
+    if (next === copLabelText()) {
+      closeCopLabelEditor();
+      return;
+    }
+    copLabelSaving = true;
+    adminFetchJson(methodsUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cop_label: next }),
+    })
+      .then(function (data) {
+        if (!data || !data.success) {
+          showMsg(methodsMsg, (data && data.message) || 'No se pudo cambiar la moneda.', true);
+          return;
+        }
+        if (window.setCopCurrencyLabel) window.setCopCurrencyLabel(data.cop_label || next);
+        closeCopLabelEditor();
+        renderMethodsEditor();
+        showMsg(methodsMsg, 'Moneda actualizada a ' + (data.cop_label || next) + '.', false);
+      })
+      .catch(function () {
+        showMsg(methodsMsg, 'No se pudo cambiar la moneda.', true);
+      })
+      .finally(function () {
+        copLabelSaving = false;
+      });
+  }
+
+  if (copLabelEditBtn) {
+    copLabelEditBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      openCopLabelEditor();
+    });
+  }
+  if (copLabelInput) {
+    copLabelInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveCopLabelEditor();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeCopLabelEditor();
+      }
+    });
+    copLabelInput.addEventListener('blur', function () {
+      window.setTimeout(saveCopLabelEditor, 150);
+    });
+  }
+
   var accumPanel = document.getElementById('adminRecargasPanelAccum');
+
+  function closePmDeleteModal() {
+    pmDeletePending = null;
+    if (!pmDeleteModal) return;
+    pmDeleteModal.hidden = true;
+    pmDeleteModal.classList.add('d-none');
+  }
+
+  function openPmDeleteModal(cur, idx) {
+    var m = (methodsData[cur] || [])[idx];
+    if (!m || !pmDeleteModal) return;
+    var label = (m.label || '').trim() || 'Medio de pago';
+    pmDeletePending = {
+      cur: cur,
+      idx: idx,
+      id: String(m.id || '').trim(),
+      isDraft: !!m._isDraft,
+      label: label,
+    };
+    if (pmDeleteName) pmDeleteName.textContent = label;
+    pmDeleteModal.hidden = false;
+    pmDeleteModal.classList.remove('d-none');
+    var cancelBtn = document.getElementById('adminPmDeleteCancel');
+    if (cancelBtn) cancelBtn.focus();
+  }
+
+  function removePmRowLocal(cur, idx) {
+    if (pmModalTarget && pmModalTarget.cur === cur && pmModalTarget.idx === idx) {
+      pmModalTarget = null;
+      if (pmModal) {
+        pmModal.hidden = true;
+        pmModal.classList.add('d-none');
+      }
+    }
+    syncMethodsFromDom();
+    if (!methodsData[cur] || !methodsData[cur][idx]) return false;
+    methodsData[cur].splice(idx, 1);
+    renderMethodsEditor();
+    return true;
+  }
+
+  function confirmPmDelete() {
+    if (!pmDeletePending) return;
+    var pending = pmDeletePending;
+    var cur = pending.cur;
+    var idx = pending.idx;
+    var methodId = pending.id;
+    var isDraft = pending.isDraft;
+    closePmDeleteModal();
+    if (!removePmRowLocal(cur, idx)) return;
+    if (!methodId || isDraft) {
+      showMsg(methodsMsg, 'Medio eliminado.', false);
+      return;
+    }
+    adminFetchJson(methodsUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ delete_id: methodId }),
+    })
+      .then(function (data) {
+        if (!data || !data.success) {
+          showMsg(methodsMsg, (data && data.message) || 'No se pudo eliminar.', true);
+          loadPaymentMethodsEditor();
+          return;
+        }
+        showMsg(methodsMsg, 'Medio eliminado.', false);
+      })
+      .catch(function () {
+        showMsg(methodsMsg, 'No se pudo eliminar. Recarga la página.', true);
+        loadPaymentMethodsEditor();
+      });
+  }
+
+  if (pmDeleteModal) {
+    pmDeleteModal.addEventListener('click', function (e) {
+      if (e.target.closest('[data-pm-delete-close]')) closePmDeleteModal();
+    });
+    var pmDeleteConfirmBtn = document.getElementById('adminPmDeleteConfirm');
+    if (pmDeleteConfirmBtn) {
+      pmDeleteConfirmBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        confirmPmDelete();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !pmDeleteModal || pmDeleteModal.hidden) return;
+      closePmDeleteModal();
+    });
+  }
 
   methodsPanel?.addEventListener('click', function (e) {
     if (e.target.classList.contains('admin-pm-add')) {
@@ -4689,25 +4909,7 @@
       var cur = row.getAttribute('data-currency');
       var idx = parseInt(row.getAttribute('data-idx'), 10);
       if (!methodsData[cur] || !methodsData[cur][idx]) return;
-      if (
-        pmModalTarget &&
-        pmModalTarget.cur === cur &&
-        pmModalTarget.idx === idx
-      ) {
-        pmModalTarget = null;
-        if (pmModal) {
-          pmModal.hidden = true;
-          pmModal.classList.add('d-none');
-        }
-      }
-      syncMethodsFromDom();
-      methodsData[cur].splice(idx, 1);
-      renderMethodsEditor();
-      savePaymentMethods().then(function (data) {
-        if (data && data.success) {
-          showMsg(methodsMsg, 'Medio eliminado.', false);
-        }
-      });
+      openPmDeleteModal(cur, idx);
       return;
     }
     if (e.target.closest('.admin-pm-save')) {

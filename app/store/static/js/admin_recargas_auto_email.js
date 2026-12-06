@@ -141,6 +141,20 @@
     return (pm.display_label || pm.label || '').trim();
   }
 
+  function paymentMethodOptionText(pm) {
+    if (!pm) return '';
+    var full = (pm.full_label || pm.display_label || '').trim();
+    var account = (pm.account || '').trim();
+    var text = full || paymentMethodDisplayLabel(pm) || (pm.label || '').trim();
+    if (account && text.toLowerCase().indexOf(account.toLowerCase()) === -1) {
+      text = text ? text + ' · ' + account : account;
+    }
+    if (!text) return '';
+    return pm.currency && text.indexOf('(' + pm.currency + ')') === -1
+      ? text + ' (' + pm.currency + ')'
+      : text;
+  }
+
   function paymentMethodOptionWithCurrency(pm) {
     if (!pm) return '';
     var displayLabel = paymentMethodDisplayLabel(pm);
@@ -196,7 +210,7 @@
     var matchedInList = false;
     opts.forEach(function (pm) {
       var label = (pm.label || '').trim();
-      var displayLabel = paymentMethodOptionWithCurrency(pm) || paymentMethodDisplayLabel(pm) || label;
+      var displayLabel = paymentMethodOptionText(pm) || paymentMethodOptionWithCurrency(pm) || paymentMethodDisplayLabel(pm) || label;
       if (!label || !displayLabel) return;
       var id = String(pm.id || '');
       var sel =
@@ -229,6 +243,7 @@
       var optById = selectEl.querySelector('option[value="' + CSS.escape(selectedId) + '"]');
       if (optById) {
         selectEl.value = optById.value;
+        syncRegexPmPicker(selectEl);
         return;
       }
     }
@@ -237,11 +252,63 @@
       for (var j = 0; j < optsAll.length; j++) {
         if ((optsAll[j].getAttribute('data-pm-label') || '').trim() === selectedLabel) {
           selectEl.value = optsAll[j].value;
+          syncRegexPmPicker(selectEl);
           return;
         }
       }
     }
+    syncRegexPmPicker(selectEl);
   }
+
+  function syncRegexPmPicker(selectEl) {
+    if (!selectEl || !selectEl.parentElement) return;
+    var wrap = selectEl.parentElement.querySelector('.regex-pm-picker[data-for="' + selectEl.id + '"]');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'regex-pm-picker';
+      wrap.dataset.for = selectEl.id;
+      selectEl.insertAdjacentElement('afterend', wrap);
+      selectEl.classList.add('regex-pm-native');
+    }
+    var selected = selectEl.options[selectEl.selectedIndex];
+    wrap.replaceChildren();
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'regex-pm-picker__btn form-control';
+    btn.textContent = selected && selected.textContent ? selected.textContent : '— Selecciona —';
+    var list = document.createElement('div');
+    list.className = 'regex-pm-picker__list';
+    list.hidden = true;
+    Array.prototype.forEach.call(selectEl.options, function (opt) {
+      if (!opt.value) return;
+      var item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'regex-pm-picker__opt';
+      item.textContent = opt.textContent;
+      item.addEventListener('click', function () {
+        selectEl.value = opt.value;
+        btn.textContent = opt.textContent;
+        list.hidden = true;
+      });
+      list.appendChild(item);
+    });
+    btn.addEventListener('click', function () {
+      var open = list.hidden;
+      document.querySelectorAll('.regex-pm-picker__list').forEach(function (other) {
+        other.hidden = true;
+      });
+      list.hidden = !open;
+    });
+    wrap.appendChild(btn);
+    wrap.appendChild(list);
+  }
+
+  document.addEventListener('click', function (event) {
+    if (event.target.closest && event.target.closest('.regex-pm-picker')) return;
+    document.querySelectorAll('.regex-pm-picker__list').forEach(function (list) {
+      list.hidden = true;
+    });
+  });
 
   function showInlineMsg(el, text, isError) {
     if (!el) return;

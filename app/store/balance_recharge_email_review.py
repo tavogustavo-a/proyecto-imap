@@ -51,6 +51,7 @@ def list_payment_method_options() -> list[dict[str, Any]]:
     from app.store.balance_recharge_payment import (
         get_payment_methods_config,
         payment_method_option_display_label,
+        payment_method_option_full_label,
     )
 
     config = get_payment_methods_config()
@@ -69,10 +70,13 @@ def list_payment_method_options() -> list[dict[str, Any]]:
                 continue
             seen_ids.add(mid)
             display_label = payment_method_option_display_label(m)
+            full_label = payment_method_option_full_label(m)
             out.append({
                 'id': mid,
                 'label': label,
-                'display_label': display_label or label,
+                'display_label': full_label or display_label or label,
+                'full_label': full_label or display_label or label,
+                'account': str(m.get('account_number') or '').strip(),
                 'currency': _payment_method_option_currency_label(cur),
                 'currency_bucket': cur,
             })

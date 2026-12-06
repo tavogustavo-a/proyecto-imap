@@ -34,13 +34,7 @@ import os # Necesario para listar archivos
 @admin_bp.route("/services", methods=["GET"])
 @admin_required
 def services_page():
-    service_search = request.args.get("service_search", "").strip().lower()
-    srv_q = ServiceModel.query
-    if service_search:
-        srv_q = srv_q.filter(ServiceModel.name.ilike(f"%{service_search}%"))
-
-    services_list = srv_q.order_by(ServiceModel.id.desc()).all()
-    return render_template("services.html", services=services_list)
+    return redirect(url_for("admin_bp.regex_page"))
 
 @admin_bp.route("/search_services_ajax", methods=["GET"])
 @admin_required

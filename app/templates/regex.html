@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from 'includes/state_switch.html' import state_switch %}
 
-{% block title %}Regex{% endblock %}
+{% block title %}Regex y filtro{% endblock %}
 
 {% block head %}
   {{ super() }}
   <meta name="csrf_token" content="{{ csrf_token() }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=20261204-edit-blanco">
 {% endblock %}
 
 {% block content %}
@@ -20,7 +20,6 @@
       <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
-    <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
   </div>
@@ -40,7 +39,7 @@
       <button id="menuToggleBtn" type="button" class="btn-panel btn-blue menu-toggle-btn" title="Menú de navegación" aria-label="Abrir menú de navegación">&#9776; Menú</button>
       <button id="menu2ToggleBtn" type="button" class="btn-panel btn-blue menu-toggle-btn" title="Menú secundario" aria-label="Abrir segundo menú">&#9776; Menú2</button>
     </div>
-    <h3 class="m-0 mb-1 text-center w-100"><i class="fas fa-random"></i> Expresiones Regulares (Regex)</h3>
+    <h3 class="m-0 mb-1 text-center w-100"><i class="fas fa-random"></i> Regex</h3>
 
     <!-- Búsqueda AJAX -->
     <form id="regexSearchForm" class="mb-1 d-flex gap-05">
@@ -70,8 +69,13 @@
 
               {% if not r.protected %}
                 <button
+                  type="button"
                   class="btn-orange mr-05 edit-regex-btn row-icon-btn"
-                  data-edit-url="{{ url_for('admin_bp.edit_regex', regex_id=r.id) }}"
+                  data-id="{{ r.id }}"
+                  data-sender="{{ r.sender or '' }}"
+                  data-pattern="{{ r.pattern or '' }}"
+                  data-description="{{ r.description or '' }}"
+                  data-enabled="{{ 'true' if r.enabled else 'false' }}"
                   title="Editar"
                   aria-label="Editar"
                 >
@@ -139,6 +143,302 @@
 
   </div>
 
+  <div class="admin-card mt-2">
+    <h3 class="m-0 mb-1 text-center w-100"><i class="fas fa-filter"></i> Filtro</h3>
+
+    <form id="filterSearchForm" class="mb-1 d-flex gap-05">
+      <label for="filterSearchInput" class="sr-only">Buscar filtro</label>
+      <input
+        type="search"
+        id="filterSearchInput"
+        placeholder="Buscar Filtro (remitente, palabra)..."
+        class="flex-grow-1"
+        autocomplete="off"
+      >
+    </form>
+
+    <div id="filter-list">
+      {% if filters %}
+        {% for f in filters %}
+          <div class="filter-item">
+            <strong>Remitente:</strong> {{ f.sender or "(vacío)" }}<br>
+            <strong>Palabra:</strong> {{ f.keyword or "(vacío)" }}<br>
+            <strong>Descripción:</strong> {{ f.description if f.description else "(vacío)" }}<br>
+            <strong>Cortar DESDE ARRIBA:</strong> {{ f.cut_after_html or "(N/A)" }}<br>
+            <strong>Cortar DESDE ABAJO:</strong> {{ f.cut_before_html or "(N/A)" }}
+            <div class="mt-05">
+              <button
+                type="button"
+                class="btn-orange mr-05 edit-filter-btn row-icon-btn"
+                data-id="{{ f.id }}"
+                data-sender="{{ f.sender or '' }}"
+                data-keyword="{{ f.keyword or '' }}"
+                data-cut-after-html="{{ f.cut_after_html or '' }}"
+                data-cut-before-html="{{ f.cut_before_html or '' }}"
+                data-description="{{ f.description or '' }}"
+                data-enabled="{{ 'true' if f.enabled else 'false' }}"
+                title="Editar"
+                aria-label="Editar"
+              >
+                <i class="fas fa-pen" aria-hidden="true"></i>
+              </button>
+
+              {% call state_switch(f.enabled, 'toggle-filter mr-05') %}data-id="{{ f.id }}" data-enabled="{{ 'true' if f.enabled else 'false' }}"{% endcall %}
+
+              <button
+                class="btn-panel btn-red btn-sm delete-filter"
+                data-id="{{ f.id }}"
+                title="Eliminar"
+              >
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p>No hay filtros creados.</p>
+      {% endif %}
+    </div>
+
+    <div class="mt-1 admin-create-block">
+      <h4 class="text-center m-0 mb-1">Crear Nuevo Filtro</h4>
+      <form action="{{ url_for('admin_bp.create_filter') }}" method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+        <label for="newFilterSender" class="sr-only">Remitente</label>
+        <input
+          type="text"
+          id="newFilterSender"
+          name="sender"
+          placeholder="Remitente (opcional). Varios: correo1, correo2"
+          class="d-block mb-05"
+          autocomplete="off"
+        >
+        <label for="newFilterKeyword" class="sr-only">Palabra clave</label>
+        <input
+          type="text"
+          id="newFilterKeyword"
+          name="keyword"
+          placeholder="Palabra Clave (opcional)"
+          class="d-block mb-05"
+          autocomplete="off"
+        >
+        <label for="newFilterCutHtml" class="sr-only">Cortar DESDE ARRIBA</label>
+        <input
+          type="text"
+          id="newFilterCutHtml"
+          name="cut_after_html"
+          placeholder="Cortar DESDE ARRIBA (opcional)"
+          class="d-block mb-05"
+          autocomplete="off"
+        >
+        <label for="newFilterCutHtmlBefore" class="sr-only">Cortar DESDE ABAJO</label>
+        <input
+          type="text"
+          id="newFilterCutHtmlBefore"
+          name="cut_before_html"
+          placeholder="Cortar DESDE ABAJO (opcional)"
+          class="d-block mb-05"
+          autocomplete="off"
+        >
+        <label for="newFilterDescription" class="sr-only">Descripción</label>
+        <input
+          type="text"
+          id="newFilterDescription"
+          name="description"
+          placeholder="Descripción (obligatorio)"
+          required
+          class="d-block mb-05"
+          autocomplete="off"
+        >
+
+        <div class="text-center">
+          <button type="submit" class="btn-blue">Crear filtro</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="admin-card mt-2">
+    <h3 class="m-0 mb-1 text-center w-100"><i class="fas fa-server"></i> Lista de Servicios</h3>
+
+    <form id="serviceSearchForm" class="mb-1 d-flex gap-05">
+      <label for="serviceSearchInput" class="sr-only">Buscar servicio</label>
+      <input
+        type="search"
+        id="serviceSearchInput"
+        placeholder="Buscar servicio..."
+        class="flex-grow-1"
+        autocomplete="off"
+      >
+    </form>
+
+    <div id="service-list"></div>
+
+    <h3 class="m-0 mb-1 mt-1 text-center w-100">Configuración de Colores</h3>
+    <div class="service-config-section">
+      <div class="alias-colors-section">
+        <h4 class="text-center m-0 mb-1">Colores de descripciones</h4>
+        <div class="d-flex gap-05 service-color-controls-row">
+          <div class="d-flex gap-03 align-items-center">
+            <input type="color" id="newAliasColor1" value="#1e293b" class="popup-color-input" title="Color inicial del degradado para alias">
+          </div>
+          <div class="d-flex gap-03 align-items-center">
+            <input type="color" id="newAliasColor2" value="#1e293b" class="popup-color-input" title="Color final del degradado para alias">
+          </div>
+          <div class="gradient-preview-container">
+            <span class="service-color-label">Vista:</span>
+            <div id="aliasGradientPreview" class="gradient-preview"></div>
+            <button type="button" id="resetAliasColorsBtn" class="btn-panel btn-sm btn-orange" title="Restablecer colores predeterminados">
+              <i class="fas fa-undo"></i>
+            </button>
+          </div>
+          <div class="d-flex gap-03 service-color-save-actions">
+            <button type="button" id="saveAliasColorsBtn" class="btn-panel btn-sm btn-green">Guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="click-colors-section">
+        <h4 class="text-center m-0 mb-1">Cuando se da clic</h4>
+        <div class="d-flex gap-05 service-color-controls-row">
+          <div class="d-flex gap-03 align-items-center">
+            <input type="color" id="newClickColor1" value="#172554" class="popup-color-input" title="Color inicial del degradado al hacer clic">
+          </div>
+          <div class="d-flex gap-03 align-items-center">
+            <input type="color" id="newClickColor2" value="#1e40af" class="popup-color-input" title="Color final del degradado al hacer clic">
+          </div>
+          <div class="d-flex gap-03 align-items-center">
+            <input type="color" id="newClickColorDark" value="#0f172a" class="popup-color-input" title="Color oscuro que combina al hacer clic">
+          </div>
+          <div class="gradient-preview-container">
+            <span class="service-color-label">Vista:</span>
+            <div id="clickGradientPreview" class="gradient-preview"></div>
+            <button type="button" id="resetClickColorsBtn" class="btn-panel btn-sm btn-orange" title="Restablecer colores predeterminados">
+              <i class="fas fa-undo"></i>
+            </button>
+          </div>
+          <div class="d-flex gap-03 service-color-save-actions">
+            <button type="button" id="saveClickColorsBtn" class="btn-panel btn-sm btn-green">Guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="normal-colors-section">
+        <h4 class="text-center m-0 mb-1">Sin darle clic</h4>
+        <div class="d-flex gap-05 service-color-controls-row">
+          <div class="d-flex gap-03 align-items-center">
+            <input type="color" id="newNormalColor1" value="#1e3a8a" class="popup-color-input" title="Color inicial del degradado normal">
+          </div>
+          <div class="d-flex gap-03 align-items-center">
+            <input type="color" id="newNormalColor2" value="#2563eb" class="popup-color-input" title="Color final del degradado normal">
+          </div>
+          <div class="gradient-preview-container">
+            <span class="service-color-label">Vista:</span>
+            <div id="normalGradientPreview" class="gradient-preview"></div>
+            <button type="button" id="resetNormalColorsBtn" class="btn-panel btn-sm btn-orange" title="Restablecer colores predeterminados">
+              <i class="fas fa-undo"></i>
+            </button>
+          </div>
+          <div class="d-flex gap-03 service-color-save-actions">
+            <button type="button" id="saveNormalColorsBtn" class="btn-panel btn-sm btn-green">Guardar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="create-service-section">
+        <h4 class="text-center m-0 mb-1">Crear Nuevo Servicio</h4>
+        <div class="d-flex gap-05 flex-wrap mb-1 mt-05 justify-content-center align-items-center create-service-form-row">
+          <label for="newServiceName" class="sr-only">Nombre</label>
+          <input type="text" id="newServiceName" placeholder="Nombre del servicio" class="create-service-name-input" autocomplete="off">
+          <button type="button" id="createServiceBtn" class="btn-green">Crear</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="popupRegex" class="popup-base popup-small modal-hidden service-link-popup">
+    <h4 class="service-link-popup-title text-center mt-0">Vincular Regex</h4>
+    <div id="regexSelectList" class="service-link-popup-list" role="listbox" aria-multiselectable="true" aria-label="Lista de regex"></div>
+    <div class="service-link-popup-actions d-flex gap-05 justify-content-center flex-wrap">
+      <button type="button" id="regexLinkSaveBtn" class="popup-button-confirm">Vincular</button>
+      <button type="button" id="regexLinkCancelBtn" class="popup-button-cancel">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="popupFilter" class="popup-base popup-small modal-hidden service-link-popup">
+    <h4 class="service-link-popup-title text-center mt-0">Vincular Filtro</h4>
+    <div id="filterSelectList" class="service-link-popup-list" role="listbox" aria-multiselectable="true" aria-label="Lista de filtros"></div>
+    <div class="service-link-popup-actions d-flex gap-05 justify-content-center flex-wrap">
+      <button type="button" id="filterLinkSaveBtn" class="popup-button-confirm">Vincular</button>
+      <button type="button" id="filterLinkCancelBtn" class="popup-button-cancel">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="iconGridOverlay" class="popup-overlay modal-hidden">
+    <div id="iconGridContainer" class="popup-base popup-medium modal-hidden">
+      <h4 class="mt-0">Selecciona un ícono para el servicio</h4>
+      <h5 class="icon-grid-section">Selecciona un ícono para el botón servicio lado izquierdo</h5>
+      <div id="iconGrid" class="popup-grid"></div>
+      <h5 class="icon-grid-section">Lado izquierdo del botón</h5>
+      <div id="iconGridLeft" class="popup-grid popup-grid-side"></div>
+    </div>
+  </div>
+
+</div>
+
+<div id="editRegexModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
+  <div class="admin-card regex-filtro-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editRegexModalTitle">
+    <button type="button" class="regex-filtro-edit-close" data-close-edit="editRegexModal" aria-label="Cerrar">&times;</button>
+    <h3 id="editRegexModalTitle" class="m-0 mb-1 text-center">Editar Regex</h3>
+    <form id="editRegexForm">
+      <input type="hidden" id="editRegexId" name="id" value="">
+      <label for="editRegexSender">Remitente (opcional)</label>
+      <input type="text" id="editRegexSender" name="sender" placeholder="Varios: correo1, correo2" autocomplete="off">
+      <label for="editRegexPattern">Expresión regular</label>
+      <input type="text" id="editRegexPattern" name="pattern" required autocomplete="off">
+      <label for="editRegexDescription">Descripción</label>
+      <input type="text" id="editRegexDescription" name="description" required autocomplete="off">
+      <label class="regex-filtro-edit-check" for="editRegexEnabled">
+        <input type="checkbox" id="editRegexEnabled" name="enabled">
+        Habilitado
+      </label>
+      <p id="editRegexError" class="regex-filtro-edit-error" hidden></p>
+      <div class="regex-filtro-edit-actions">
+        <button type="button" class="btn-blue" data-close-edit="editRegexModal">Cancelar</button>
+        <button type="submit" class="btn-green">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="editFilterModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
+  <div class="admin-card regex-filtro-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editFilterModalTitle">
+    <button type="button" class="regex-filtro-edit-close" data-close-edit="editFilterModal" aria-label="Cerrar">&times;</button>
+    <h3 id="editFilterModalTitle" class="m-0 mb-1 text-center">Editar Filtro</h3>
+    <form id="editFilterForm">
+      <input type="hidden" id="editFilterId" name="id" value="">
+      <label for="editFilterSender">Remitente (opcional)</label>
+      <input type="text" id="editFilterSender" name="sender" placeholder="Varios: correo1, correo2" autocomplete="off">
+      <label for="editFilterKeyword">Palabra clave (opcional)</label>
+      <input type="text" id="editFilterKeyword" name="keyword" autocomplete="off">
+      <label for="editFilterCutHtml">Cortar desde arriba (opcional)</label>
+      <input type="text" id="editFilterCutHtml" name="cut_after_html" autocomplete="off">
+      <label for="editFilterCutHtmlBefore">Cortar desde abajo (opcional)</label>
+      <input type="text" id="editFilterCutHtmlBefore" name="cut_before_html" autocomplete="off">
+      <label for="editFilterDescription">Descripción</label>
+      <input type="text" id="editFilterDescription" name="description" required autocomplete="off">
+      <label class="regex-filtro-edit-check" for="editFilterEnabled">
+        <input type="checkbox" id="editFilterEnabled" name="enabled">
+        Habilitado
+      </label>
+      <p id="editFilterError" class="regex-filtro-edit-error" hidden></p>
+      <div class="regex-filtro-edit-actions">
+        <button type="button" class="btn-blue" data-close-edit="editFilterModal">Cancelar</button>
+        <button type="submit" class="btn-green">Guardar</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 {% endblock %}
@@ -148,5 +448,7 @@
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_regex.js') }}?v=20261030-keep-search" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_regex.js') }}?v=20261204-edit-modal" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_filters.js') }}?v=20261204-edit-modal" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_services_list.js') }}?v=20261206-en-regex" defer></script>
 {% endblock %}

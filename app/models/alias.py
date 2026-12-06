@@ -33,7 +33,8 @@ class ServiceAlias(db.Model):
             # 'service_id': self.service_id, # No necesario si se importa bajo un servicio
             'alias_name': self.alias_name,
             'border_color': self.border_color,
-            'gradient_color': self.gradient_color
+            'gradient_color': self.gradient_color,
+            'enabled': self.enabled
         }
         if include_icons:
             # Exportamos solo los nombres, suficiente para recrearlos

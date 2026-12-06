@@ -43,7 +43,7 @@
   <script src="{{ url_for('static', filename='js/socket.io.js') }}"></script>
   
   <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}">
-<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}?v=20261107-chat-text">
+<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}?v=20261203-support-borde-entero">
   
   <!-- ✅ NUEVO: Estilos para reconexión y sincronización -->
   <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_reconnection.css') }}">
@@ -78,7 +78,6 @@
         <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
       </div>
       {% include 'includes/admin_menu_primary_links.html' %}
-      <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
       <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
       <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
     </div>
@@ -113,7 +112,7 @@
     </div>
     
     <!-- Elementos fuera del contorno blanco -->
-    <div class="d-flex flex-wrap align-items-center mb-1">
+    <div class="d-flex flex-wrap align-items-center mb-1 support-users-toolbar">
       <div class="search-container">
         <label for="searchUserInput" class="sr-only">Buscar usuarios</label>
         <input type="search" id="searchUserInput" placeholder="Buscar usuarios..." autocomplete="off">
@@ -131,7 +130,7 @@
     </div>
     
     <!-- Contorno blanco fijo solo para la tabla -->
-    <div class="store-light">
+    <div class="store-light support-users-table-shell">
       <div class="table-wrapper-store">
         <table class="table mb-1" id="users-table">
           <thead>

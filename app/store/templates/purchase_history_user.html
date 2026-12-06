@@ -20,7 +20,6 @@
         <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
       </div>
       {% include 'includes/admin_menu_primary_links.html' %}
-      <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
       <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
       <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
     </div>
@@ -291,7 +290,7 @@
           <thead>
             <tr>
               <th scope="col"><span class="purchase-history-stats-th-tip" data-tip="Servicio o producto vendido" title="Servicio o producto vendido" tabindex="0" role="img" aria-label="Servicio o producto vendido"><i class="fas fa-ticket-alt" aria-hidden="true"></i></span> Servicio</th>
-              <th scope="col" class="purchase-history-stats-th-icon text-center ph-stats-col-general" aria-label="Moneda"><span class="purchase-history-stats-th-tip" data-tip="Moneda (COP o USD)" title="Moneda (COP o USD)" tabindex="0" role="img" aria-label="Moneda (COP o USD)"><i class="fas fa-coins" aria-hidden="true"></i></span><span class="sr-only"> Moneda</span></th>
+              <th scope="col" class="purchase-history-stats-th-icon text-center ph-stats-col-general" aria-label="Moneda"><span class="purchase-history-stats-th-tip" data-tip="Moneda ({{ cop_label }} o USD)" title="Moneda ({{ cop_label }} o USD)" tabindex="0" role="img" aria-label="Moneda ({{ cop_label }} o USD)"><i class="fas fa-coins" aria-hidden="true"></i></span><span class="sr-only"> Moneda</span></th>
               <th scope="col" class="purchase-history-stats-th-icon text-center ph-stats-col-general" id="phStatsSalesColVentas" aria-label="Ventas"><span class="purchase-history-stats-th-tip" data-tip="Ventas nuevas en el período" title="Ventas nuevas en el período" tabindex="0" role="img" aria-label="Ventas nuevas en el período"><i class="fas fa-shopping-cart" aria-hidden="true"></i></span><span class="sr-only"> Ventas</span></th>
               <th scope="col" class="purchase-history-stats-th-icon text-center ph-stats-col-general" id="phStatsSalesColRenovaciones" aria-label="Renovaciones"><span class="purchase-history-stats-th-tip" data-tip="Renovaciones en el período" title="Renovaciones en el período" tabindex="0" role="img" aria-label="Renovaciones en el período"><i class="fas fa-sync-alt" aria-hidden="true"></i></span><span class="sr-only"> Renovaciones</span></th>
               <th scope="col" class="ph-stats-col-general" id="phStatsSalesColTotal"><span class="purchase-history-stats-th-tip" data-tip="Monto total facturado" title="Monto total facturado" tabindex="0" role="img" aria-label="Monto total facturado"><i class="fas fa-money-bill-wave" aria-hidden="true"></i></span> Total</th>
@@ -526,7 +525,7 @@
   <script src="{{ url_for('store_bp.static', filename='js/historial_compras_cleanup.js') }}?v=20260604-scope-count" defer></script>
   {% endif %}
   {% if mostrar_usuario_comprador or (session.get('logged_in') and (not session.get('username') or session.get('username').lower() not in blocked_users)) %}
-  <script src="{{ url_for('store_bp.static', filename='js/historial_compras_stats.js') }}?v=20260622-ph-proveedor-info" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/historial_compras_stats.js') }}?v=20261204-cop-label" defer></script>
   {% endif %}
   {% if mostrar_historial_licencias %}
   <script src="{{ url_for('store_bp.static', filename='js/user_license_actividad_historial.js') }}?v=20260522-admin-licencias" defer></script>

@@ -1098,7 +1098,6 @@
 }
 
 #sms-management-container .mobile-menu-btn {
-  width: calc(100% - 2rem) !important;
   min-width: 0 !important;
 }
 

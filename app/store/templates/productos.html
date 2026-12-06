@@ -18,7 +18,6 @@
       <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
-    <button id="btnClearTriggerLogMenu" type="button" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-trash"></i> Limpiar Logs</button>
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
   </div>
@@ -65,7 +64,7 @@
           <tr>
             <th class="image-col">Imagen</th>
             <th class="name-col">Nombre</th>
-            <th class="price-col">COP</th>
+            <th class="price-col">{{ cop_label }}</th>
             <th class="price-col">USD</th>
             <th class="actions-col">Acciones</th>
           </tr>
@@ -81,7 +80,7 @@
               {% endif %}
             </td>
             <td class="name-col">{{ p.name }}</td>
-            <td class="price-col"><span class="product-price-line">${{ p.price_cop|money_amount }} COP</span></td>
+            <td class="price-col"><span class="product-price-line">${{ p.price_cop|money_amount }} {{ cop_label }}</span></td>
             <td class="price-col"><span class="product-price-line productos-usd-color">${{ p.price_usd|money_amount }} USD</span></td>
             <td class="actions-col">
               <div class="action-stack">
@@ -123,8 +122,8 @@
         <label for="productName" class="sr-only">Nombre del producto</label>
         <input type="text" id="productName" name="name" placeholder="Nombre del producto" autocomplete="off" required>
         <div class="add-product-prices">
-          <label for="productPriceCop" class="sr-only">Precio COP</label>
-          <input type="number" id="productPriceCop" step="1" name="price_cop" placeholder="Precio COP" autocomplete="off" required>
+          <label for="productPriceCop" class="sr-only">Precio {{ cop_label }}</label>
+          <input type="number" id="productPriceCop" step="1" name="price_cop" placeholder="Precio {{ cop_label }}" autocomplete="off" required>
           <label for="productPriceUsd" class="sr-only">Precio USD</label>
           <input type="number" id="productPriceUsd" step="0.01" min="0" name="price_usd" placeholder="Precio USD" autocomplete="off" required>
         </div>
@@ -178,7 +177,7 @@
     <div class="table-wrapper-store coupons-table-wrap">
       <table class="table mb-2" id="coupons-table">
         <thead>
-          <tr><th>Nombre</th><th>D. COP</th><th>D. USD</th><th>Duración</th><th>Usos/usu</th><th>Acciones</th></tr>
+          <tr><th>Nombre</th><th>D. {{ cop_label }}</th><th>D. USD</th><th>Duración</th><th>Usos/usu</th><th>Acciones</th></tr>
         </thead>
         <tbody id="coupons-table-body">
           <tr><td colspan="6" class="text-center">No hay cupones aún.</td></tr>
@@ -200,8 +199,8 @@
         <input type="text" id="couponName" name="coupon_name" placeholder="Nombre del cupón" required class="coupon-input w-100" autocomplete="off">
       </div>
       <div class="d-flex align-items-center mb-1 w-100 gap-1rem">
-        <label for="discountCop" class="sr-only">Descuento COP</label>
-        <input type="number" id="discountCop" name="discount_cop" placeholder="Descuento COP" min="0" step="1" required class="coupon-input flex-1" autocomplete="off">
+        <label for="discountCop" class="sr-only">Descuento {{ cop_label }}</label>
+        <input type="number" id="discountCop" name="discount_cop" placeholder="Descuento {{ cop_label }}" min="0" step="1" required class="coupon-input flex-1" autocomplete="off">
         <label for="discountUsd" class="sr-only">Descuento USD</label>
         <input type="number" id="discountUsd" name="discount_usd" placeholder="Descuento USD" min="0" step="0.01" required class="coupon-input flex-1" autocomplete="off">
       </div>
@@ -216,8 +215,8 @@
         <input type="hidden" name="products_hidden" id="productsHiddenInput">
       </div>
       <div class="d-flex align-items-center mb-1 w-100">
-        <label for="minAmountCop" class="sr-only">Monto mínimo COP</label>
-        <input type="number" id="minAmountCop" name="min_amount_cop" placeholder="Monto mínimo COP (opcional)" min="0" step="1" class="coupon-input w-100" autocomplete="off">
+        <label for="minAmountCop" class="sr-only">Monto mínimo {{ cop_label }}</label>
+        <input type="number" id="minAmountCop" name="min_amount_cop" placeholder="Monto mínimo {{ cop_label }} (opcional)" min="0" step="1" class="coupon-input w-100" autocomplete="off">
       </div>
       <div class="d-flex align-items-center mb-1 w-100">
         <label for="minAmountUsd" class="sr-only">Monto mínimo USD</label>
@@ -354,8 +353,8 @@
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/admin_store.js') }}?v=20261027-stream-icons" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/admin_store.js') }}?v=20261204-cop-label" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/productos.js') }}" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/cupones.js') }}?v=20261018-cupones-pager" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/cupones.js') }}?v=20261204-cop-label" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/anuncios_admin.js') }}?v=20261016-switch" defer></script>
 {% endblock %} 
