@@ -1,4 +1,4 @@
-<!-- app/templates/search_imap2_dynamic.html -->
+﻿<!-- app/templates/search_imap2_dynamic.html -->
 {% extends "base.html" %}
 {% block head %}
   {{ super() }}
@@ -129,7 +129,7 @@
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
   </div>
   {% else %}
   <!-- MENÚ LATERAL MÓVIL PARA USUARIOS NORMALES Y SUB-USUARIOS -->
@@ -172,6 +172,6 @@
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/admin_imap.js') }}?v=20261016-imap-errores" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
 <script src="{{ url_for('static', filename='js/search_imap2_dynamic.js') }}?v=20260421-imap2-bg" defer></script>
 {% endblock %}

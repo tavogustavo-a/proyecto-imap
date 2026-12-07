@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% from 'includes/state_switch.html' import state_switch %}
 
 {% block title %}Regex y filtro{% endblock %}
@@ -21,7 +21,7 @@
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
   </div>
 
   <div id="mobileMenu2" class="mobile-menu-store hidden">
@@ -275,6 +275,15 @@
 
     <div id="service-list"></div>
 
+    <div class="create-service-section mt-1">
+      <h4 class="text-center m-0 mb-1">Crear Nuevo Servicio</h4>
+      <div class="d-flex gap-05 flex-wrap mb-1 mt-05 justify-content-center align-items-center create-service-form-row">
+        <label for="newServiceName" class="sr-only">Nombre</label>
+        <input type="text" id="newServiceName" placeholder="Nombre del servicio" class="create-service-name-input" autocomplete="off">
+        <button type="button" id="createServiceBtn" class="btn-green">Crear</button>
+      </div>
+    </div>
+
     <h3 class="m-0 mb-1 mt-1 text-center w-100">Configuración de Colores</h3>
     <div class="service-config-section">
       <div class="alias-colors-section">
@@ -346,14 +355,6 @@
         </div>
       </div>
 
-      <div class="create-service-section">
-        <h4 class="text-center m-0 mb-1">Crear Nuevo Servicio</h4>
-        <div class="d-flex gap-05 flex-wrap mb-1 mt-05 justify-content-center align-items-center create-service-form-row">
-          <label for="newServiceName" class="sr-only">Nombre</label>
-          <input type="text" id="newServiceName" placeholder="Nombre del servicio" class="create-service-name-input" autocomplete="off">
-          <button type="button" id="createServiceBtn" class="btn-green">Crear</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -447,7 +448,7 @@
   {{ super() }}
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
   <script src="{{ url_for('static', filename='js/admin_regex.js') }}?v=20261204-edit-modal" defer></script>
   <script src="{{ url_for('static', filename='js/admin_filters.js') }}?v=20261204-edit-modal" defer></script>
   <script src="{{ url_for('static', filename='js/admin_services_list.js') }}?v=20261206-en-regex" defer></script>

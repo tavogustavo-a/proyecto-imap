@@ -597,10 +597,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
   serviceButtons.forEach(btn => {
     btn.addEventListener("click", () => {
+      const previousId = hiddenServiceId ? hiddenServiceId.value : "";
       selectService(btn);
-      
-      // Aplicar efecto de clic con colores personalizados
       applyClickEffect(btn);
+      const sid = btn.getAttribute("data-service-id") || "";
+      if (previousId !== sid) restartSearchForSelectedService();
     });
   });
 
@@ -647,7 +648,23 @@ document.addEventListener("DOMContentLoaded", function () {
   const csrfMeta = document.querySelector('meta[name="csrf_token"]');
   const csrfToken = csrfMeta ? csrfMeta.getAttribute("content") : "";
 
-  let isSubmitting = false; // Bandera para controlar envíos duplicados
+  let isSubmitting = false;
+  let searchController = null;
+  let searchToken = 0;
+
+  function restartSearchForSelectedService() {
+    if (!ajaxSearchForm) return;
+    const emailEl = document.getElementById("searchEmail");
+    if (!emailEl || !emailEl.value.trim()) return;
+    const spinning = spinner && spinner.classList.contains("d-block");
+    const showing = resultsDiv && resultsDiv.classList.contains("d-block");
+    if (!isSubmitting && !spinning && !showing) return;
+    if (typeof ajaxSearchForm.requestSubmit === "function") {
+      ajaxSearchForm.requestSubmit();
+    } else {
+      ajaxSearchForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    }
+  }
 
   if (ajaxSearchForm) {
     // Verificar si es una página dinámica de IMAP2 (tiene data-imap-server-id)
@@ -660,9 +677,6 @@ document.addEventListener("DOMContentLoaded", function () {
     ajaxSearchForm.addEventListener("submit", function (e) {
       e.preventDefault(); // Prevenir el envío normal
       e.stopImmediatePropagation(); // Prevenir otros listeners
-      if (isSubmitting) {
-        return;
-      }
 
       const email = document.getElementById("searchEmail").value.trim();
       const serviceIdRaw = document.getElementById("selectedServiceId").value.trim();
@@ -683,7 +697,11 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
 
-      isSubmitting = true; // Marcar como enviando
+      if (searchController) searchController.abort();
+      searchController = new AbortController();
+      const token = ++searchToken;
+      const signal = searchController.signal;
+      isSubmitting = true;
       if (spinner) {
         spinner.classList.remove('d-none');
         spinner.classList.add('d-block');
@@ -722,9 +740,11 @@ document.addEventListener("DOMContentLoaded", function () {
           "X-CSRFToken": csrfToken
         },
         credentials: "same-origin",
-        body: JSON.stringify(requestBody)
+        body: JSON.stringify(requestBody),
+        signal: signal
       })
       .then(response => {
+        if (token !== searchToken) return null;
         // Incorporamos la comprobación de 403 => "No tienes permiso"
         if (!response.ok) {
           // Leer el cuerpo de la respuesta como texto primero (solo se puede leer una vez)
@@ -757,6 +777,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return response.json();
       })
       .then(data => {
+        if (!data || token !== searchToken) return;
         if (data.error) {
           if (spinner) {
             spinner.classList.add('d-none');
@@ -786,7 +807,8 @@ document.addEventListener("DOMContentLoaded", function () {
             if (isImap2DynamicPage) {
               // Página dinámica de IMAP2: usar función específica de IMAP2
               const imapServerId = ajaxSearchForm.getAttribute("data-imap-server-id");
-              checkAndDisplayImap2TwoFACode(emailSearched, parseInt(imapServerId)).then((hasContent) => {
+              checkAndDisplayImap2TwoFACode(emailSearched, parseInt(imapServerId), token).then((hasContent) => {
+                if (token !== searchToken) return;
                 // Ocultar el spinner después de que termine la verificación 2FA
                 if (spinner) {
                   spinner.classList.add('d-none');
@@ -811,7 +833,8 @@ document.addEventListener("DOMContentLoaded", function () {
               // checkAndDisplay2FACode mostrará el código 2FA si existe, o el error si no hay permisos
               // SOLO buscar 2FA si el servicio es SMS
               if (isSelectedServiceSMS()) {
-                checkAndDisplay2FACode(emailSearched).then((hasContent) => {
+                checkAndDisplay2FACode(emailSearched, token).then((hasContent) => {
+                  if (token !== searchToken) return;
                   // Ocultar el spinner después de que termine la verificación 2FA
                   if (spinner) {
                     spinner.classList.add('d-none');
@@ -889,7 +912,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
           // Sin mensajes: esperar el 2FA con el spinner. No pintar el aviso vacío en el medio.
           if (!smsMessages.length && shouldCheck2FA) {
-            checkAndDisplay2FACode(emailToCheck).then((hasContent) => {
+            checkAndDisplay2FACode(emailToCheck, token).then((hasContent) => {
+              if (token !== searchToken) return;
               if (hasContent) {
                 hideSearchSpinner();
                 if (resultsDiv) {
@@ -907,7 +931,7 @@ document.addEventListener("DOMContentLoaded", function () {
           if (smsMessages.length) {
             renderSMSMessages(smsMessages, mail.sms_config_phone, mail.email_searched);
             if (shouldCheck2FA) {
-              checkAndDisplay2FACode(emailToCheck);
+              checkAndDisplay2FACode(emailToCheck, token);
             }
             return;
           }
@@ -928,14 +952,16 @@ document.addEventListener("DOMContentLoaded", function () {
             // Página dinámica de IMAP2: usar función específica de IMAP2
             const imapServerId = ajaxSearchForm.getAttribute("data-imap-server-id");
             setTimeout(() => {
-              checkAndDisplayImap2TwoFACode(emailSearched, parseInt(imapServerId));
+              if (token !== searchToken) return;
+              checkAndDisplayImap2TwoFACode(emailSearched, parseInt(imapServerId), token);
             }, 200);
           } else {
             // Página normal: SOLO buscar 2FA si el servicio seleccionado es SMS
             // Los servicios normales NO deben buscar código 2FA aquí
             if (isSelectedServiceSMS()) {
               setTimeout(() => {
-                checkAndDisplay2FACode(emailSearched);
+                if (token !== searchToken) return;
+                checkAndDisplay2FACode(emailSearched, token);
               }, 200);
             }
           }
@@ -1019,6 +1045,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       })
       .catch(err => {
+        if (!err || err.name === "AbortError" || token !== searchToken) return;
         if (spinner) {
           spinner.classList.add('d-none');
           spinner.classList.remove('d-block');
@@ -1035,7 +1062,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       })
       .finally(() => {
-        isSubmitting = false; // Permitir nuevos envíos
+        if (token === searchToken) isSubmitting = false;
       });
     });
   }
@@ -1708,13 +1735,14 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // ✅ NUEVO: Función para verificar y mostrar código 2FA de IMAP2 (específico para páginas dinámicas)
-  async function checkAndDisplayImap2TwoFACode(email, imapServerId) {
+  async function checkAndDisplayImap2TwoFACode(email, imapServerId, liveToken) {
     if (!email || !imapServerId || !isValidEmailFor2FA(email)) {
       return Promise.resolve(false);
     }
     
     try {
       const response = await fetch(`/api/imap2/${imapServerId}/2fa/code/${encodeURIComponent(email)}`);
+      if (liveToken != null && liveToken !== searchToken) return false;
       
       // Si es 204 (No Content), significa que no hay configuración 2FA (no es un error)
       if (response.status === 204) {
@@ -1762,7 +1790,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // ✅ Función para verificar y mostrar código 2FA (SOLO para servicios SMS)
-  async function checkAndDisplay2FACode(email) {
+  async function checkAndDisplay2FACode(email, liveToken) {
     if (!email) {
       return Promise.resolve();
     }
@@ -1777,6 +1805,7 @@ document.addEventListener("DOMContentLoaded", function () {
     
     try {
       const response = await fetch(`/api/2fa/code/${encodeURIComponent(email)}`);
+      if (liveToken != null && liveToken !== searchToken) return false;
       
       // Si es 204 (No Content), significa que no hay configuración 2FA (no es un error)
       if (response.status === 204) {

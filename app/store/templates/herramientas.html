@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% from 'includes/state_switch.html' import state_switch %}
 
 {% block title %}Herramientas{% endblock %}
@@ -20,7 +20,7 @@
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
   </div>
 
   <div id="mobileMenu2" class="mobile-menu-store hidden">
@@ -286,33 +286,6 @@
   </div>
 </div>
 
-<div class="store-light maxw-800 mx-auto br-8">
-  <div class="d-flex flex-column align-items-center w-100 herramientas-import-export-block import-export-card">
-    <h4 class="mb-1">Importar / Exportar Configuración</h4>
-
-    <div class="import-export-row-line import-export-export-row">
-      <div class="import-export-field">
-        <input type="text" name="export_security_code" id="exportSecurityCode" class="form-control" placeholder="Código secreto para Exportar" autocomplete="off" aria-label="Código secreto para Exportar">
-      </div>
-      <button type="button" class="btn-panel btn-blue import-export-action-btn" id="btnExportToolsConfig">Descargar</button>
-    </div>
-
-    <form action="{{ url_for('store_bp.import_tools_config') }}" method="POST" enctype="multipart/form-data" class="import-export-row-line import-export-import-row" id="importToolsConfigForm">
-      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-      <div class="import-export-field import-export-file-field">
-        <label for="toolsConfigFile" id="toolsConfigFileTrigger" class="import-export-file-trigger herramientas-import-export-file-trigger" title="Subir archivo JSON" aria-label="Subir archivo JSON">
-          <i class="fas fa-upload import-export-file-trigger-icon" aria-hidden="true"></i>
-          <span class="import-export-file-trigger-text" id="toolsConfigFileTriggerText">Subir archivo</span>
-        </label>
-        <input type="file" name="config_file" id="toolsConfigFile" class="import-export-file-input" accept=".json" required autocomplete="off">
-      </div>
-      <div class="import-export-field">
-        <input type="text" name="security_code" id="toolsSecurityCode" class="form-control" required placeholder="Código secreto para Importar" autocomplete="off" aria-label="Código secreto para Importar">
-      </div>
-      <button type="submit" class="btn-panel btn-green import-export-action-btn">Subir</button>
-    </form>
-  </div>
-</div>
 
 </div>
 
@@ -321,7 +294,7 @@
   {{ super() }}
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/herramientas.js') }}?v=20261021-ajax-create" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/youtube_listings.js') }}?v=20261021-ajax-create" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/html_preset_form.js') }}?v=20261028-html-presets" defer></script>

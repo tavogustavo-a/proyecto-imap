@@ -1,10 +1,10 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Párrafos{% endblock %}
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=20261206-backup-botones">
   <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/html_tools.css') }}?v=20261206-en-parrafos">
   <script src="{{ url_for('store_bp.static', filename='js/vendor/iconify-icon.min.js') }}" defer></script>
   <meta name="html-tools-static-images" content="{{ url_for('static', filename='images/') }}">
@@ -22,7 +22,7 @@
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
   </div>
 
   <div id="mobileMenu2" class="mobile-menu-store hidden">
@@ -214,6 +214,153 @@
     </div>
   </div>
 
+  <div class="admin-card mt-2 parrafos-descargas" id="descargas">
+    <div class="d-flex align-items-center justify-content-center gap-05 mb-3">
+      <h2 class="m-0 text-center"><i class="fas fa-database" aria-hidden="true"></i> backups/descargas</h2>
+      <button type="button" id="btnBackupInfo" class="btn-panel btn-blue admin-global-api-info-btn" title="Información" aria-label="Información de backups y descargas">
+        <i class="fas fa-info-circle" aria-hidden="true"></i>
+      </button>
+    </div>
+    {% if not is_sqlite %}
+      <p class="text-center m-0">Esta pantalla copia y restaura solo una base SQLite. En PostgreSQL el respaldo se hace en el servidor donde corre la base.</p>
+    {% else %}
+      <div class="parrafos-descargas-actions">
+        <div class="parrafos-descargas-pair">
+          <form method="post" action="{{ url_for('store_bp.admin_backup_manual') }}" class="parrafos-descargas-line">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-green"><i class="fas fa-plus" aria-hidden="true"></i> Crear copia</button>
+          </form>
+          <form method="post" action="{{ url_for('store_bp.admin_backup_delete_all') }}" class="parrafos-descargas-line backup-form-confirm" data-backup-confirm-message="{% if backups|length > 1 %}¿Eliminar TODAS las copias excepto la más reciente ({{ backups[0].name_display }})? Esta acción no se puede deshacer.{% else %}¿Eliminar las copias excepto la más reciente? Esta acción no se puede deshacer.{% endif %}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-red" title="Eliminar todas excepto la última"><i class="fas fa-trash-alt" aria-hidden="true"></i> todas</button>
+          </form>
+        </div>
+        <form method="post" action="{{ url_for('store_bp.admin_backup_upload') }}" class="parrafos-descargas-line backup-form-confirm" enctype="multipart/form-data" data-backup-confirm-message="¿Reemplazar la base activa por el archivo que vas a subir? Se guardará antes una copia .antes_restaurar junto a la base en uso.">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+          <label class="parrafos-descargas-file">
+            <span class="sr-only">Archivo .db</span>
+            <input type="file" name="backup_file" accept=".db,application/octet-stream" required>
+          </label>
+          <button type="submit" class="btn-blue"><i class="fas fa-upload" aria-hidden="true"></i> Subir y usar esta base</button>
+        </form>
+      </div>
+      {% if backups|length == 0 %}
+        <p class="text-muted text-center">Aún no hay copias generadas.</p>
+      {% else %}
+        <div class="table-responsive">
+          <table class="parrafos-descargas-table">
+            <thead>
+              <tr>
+                <th>Archivo</th>
+                <th>Tipo</th>
+                <th>Tamaño</th>
+                <th>Fecha</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in backups %}
+              <tr>
+                <td data-label="Archivo"><code class="small">{{ b.name_display }}</code></td>
+                <td data-label="Tipo">{{ 'auto' if b.kind == 'auto' else 'manual' }}</td>
+                <td data-label="Tamaño">{{ b.size_h }}</td>
+                <td data-label="Fecha" class="small">{{ b.mtime_h }}</td>
+                <td data-label="Acciones" class="text-end">
+                  <div class="backup-row-actions">
+                    <a class="btn btn-sm btn-outline-secondary backup-download-btn" href="{{ url_for('store_bp.admin_backup_download', filename=b.name) }}" title="Descargar" aria-label="Descargar copia"><i class="fas fa-download" aria-hidden="true"></i></a>
+                    <form method="post" action="{{ url_for('store_bp.admin_backup_restore') }}" class="d-inline backup-form-confirm" data-backup-confirm-message="¿Reemplazar la base activa por esta copia? Se guardará antes un archivo .antes_restaurar junto a la base en uso.">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="filename" value="{{ b.name }}">
+                      <button type="submit" class="backup-restore-btn" title="Restaurar BD desde esta copia" aria-label="Restaurar copia"><i class="fas fa-undo-alt" aria-hidden="true"></i></button>
+                    </form>
+                    <form method="post" action="{{ url_for('store_bp.admin_backup_delete') }}" class="d-inline backup-form-confirm" data-backup-confirm-message="¿Eliminar permanentemente este archivo de copia? No afecta la base de datos en uso.">
+                      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="filename" value="{{ b.name }}">
+                      <button type="submit" class="btn-red btn-imap-small" title="Eliminar solo este archivo de backup" aria-label="Eliminar copia"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
+
+  <div class="admin-card mt-2 import-export-card" id="importar-config">
+    <h3 class="import-export-title">Importar / Exportar Configuración de administración</h3>
+    <div class="import-export-row-line import-export-export-row">
+      <div class="import-export-field">
+        <input type="text" id="exportAdminCode" placeholder="Código secreto para Exportar" autocomplete="off" aria-label="Código secreto para exportar administración">
+      </div>
+      <button type="button" class="btn-blue import-export-action-btn" id="btnExportAdminConfig" data-export-url="{{ url_for('admin_bp.export_config') }}" data-export-input="exportAdminCode" data-download-name="configuracion_administracion.json">Descargar</button>
+    </div>
+    <form action="{{ url_for('admin_bp.import_config') }}" method="POST" enctype="multipart/form-data" class="import-export-row-line import-export-import-row">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="import-export-field import-export-file-field">
+        <label for="adminConfigFile" class="import-export-file-trigger" title="Subir archivo JSON" aria-label="Subir archivo JSON">
+          <i class="fas fa-upload import-export-file-trigger-icon" aria-hidden="true"></i>
+          <span class="import-export-file-trigger-text">Subir archivo</span>
+        </label>
+        <input type="file" name="config_file" id="adminConfigFile" class="import-export-file-input" accept=".json" required autocomplete="off">
+      </div>
+      <div class="import-export-field">
+        <input type="text" name="security_code" required placeholder="Código secreto para Importar" autocomplete="off" aria-label="Código secreto para importar administración">
+      </div>
+      <button type="submit" class="btn-green import-export-action-btn">Subir</button>
+    </form>
+  </div>
+
+  <div class="admin-card mt-2 import-export-card">
+    <h3 class="import-export-title">Importar / Exportar Configuración de herramientas admin</h3>
+    <div class="import-export-row-line import-export-export-row">
+      <div class="import-export-field">
+        <input type="text" id="exportToolsCode" placeholder="Código secreto para Exportar" autocomplete="off" aria-label="Código secreto para exportar herramientas">
+      </div>
+      <button type="button" class="btn-blue import-export-action-btn" id="btnExportToolsConfig" data-export-url="{{ url_for('store_bp.export_tools_config') }}" data-export-input="exportToolsCode" data-download-name="configuracion_herramientas.json">Descargar</button>
+    </div>
+    <form action="{{ url_for('store_bp.import_tools_config') }}" method="POST" enctype="multipart/form-data" class="import-export-row-line import-export-import-row">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="import-export-field import-export-file-field">
+        <label for="toolsConfigFile" class="import-export-file-trigger" title="Subir archivo JSON" aria-label="Subir archivo JSON">
+          <i class="fas fa-upload import-export-file-trigger-icon" aria-hidden="true"></i>
+          <span class="import-export-file-trigger-text">Subir archivo</span>
+        </label>
+        <input type="file" name="config_file" id="toolsConfigFile" class="import-export-file-input" accept=".json" required autocomplete="off">
+      </div>
+      <div class="import-export-field">
+        <input type="text" name="security_code" required placeholder="Código secreto para Importar" autocomplete="off" aria-label="Código secreto para importar herramientas">
+      </div>
+      <button type="submit" class="btn-green import-export-action-btn">Subir</button>
+    </form>
+  </div>
+
+  <div class="admin-card mt-2 import-export-card">
+    <h3 class="import-export-title">Importar / Exportar Configuración de ambas</h3>
+    <div class="import-export-row-line import-export-export-row">
+      <div class="import-export-field">
+        <input type="text" id="exportBothCode" placeholder="Código secreto para Exportar" autocomplete="off" aria-label="Código secreto para exportar ambas">
+      </div>
+      <button type="button" class="btn-blue import-export-action-btn" id="btnExportBothConfig" data-export-url="{{ url_for('admin_bp.export_config_both') }}" data-export-input="exportBothCode" data-download-name="configuracion_ambas.json">Descargar</button>
+    </div>
+    <form action="{{ url_for('admin_bp.import_config_both') }}" method="POST" enctype="multipart/form-data" class="import-export-row-line import-export-import-row">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="import-export-field import-export-file-field">
+        <label for="bothConfigFile" class="import-export-file-trigger" title="Subir archivo JSON" aria-label="Subir archivo JSON">
+          <i class="fas fa-upload import-export-file-trigger-icon" aria-hidden="true"></i>
+          <span class="import-export-file-trigger-text">Subir archivo</span>
+        </label>
+        <input type="file" name="config_file" id="bothConfigFile" class="import-export-file-input" accept=".json" required autocomplete="off">
+      </div>
+      <div class="import-export-field">
+        <input type="text" name="security_code" required placeholder="Código secreto para Importar" autocomplete="off" aria-label="Código secreto para importar ambas">
+      </div>
+      <button type="submit" class="btn-green import-export-action-btn">Subir</button>
+    </form>
+  </div>
+
 </div>
 
 <div id="toastCopy" class="toast-copy">¡Copiado!</div>
@@ -291,6 +438,21 @@
   </div>
 </div>
 
+<div id="backupInfoModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
+  <div class="admin-card regex-filtro-edit-modal" role="dialog" aria-modal="true" aria-labelledby="backupInfoTitle">
+    <button type="button" id="backupInfoClose" class="regex-filtro-edit-close" aria-label="Cerrar">&times;</button>
+    <h3 id="backupInfoTitle" class="m-0 mb-1 text-center">backups/descargas</h3>
+    <p class="text-center m-0 mb-05">Se crea una copia automática cada 24 horas, con nombre <code>auto_…</code>.</p>
+    <p class="text-center m-0 mb-05">Solo se conservan las <strong>5</strong> copias automáticas más recientes. Las más viejas se borran.</p>
+    <p class="text-center m-0 mb-05">Las copias manuales no entran en esa rotación y no se borran solas.</p>
+    <p class="text-center m-0 mb-05">El botón <strong>todas</strong> elimina todas las copias y deja solo la más reciente.</p>
+    <p class="text-center m-0">Restaurar, o subir un <code>.db</code>, sustituye la base activa. Antes se guarda un archivo <code>.antes_restaurar_</code> junto a la base en uso.</p>
+    <div class="regex-filtro-edit-actions">
+      <button type="button" id="backupInfoCancel" class="btn-red">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <div id="paragraphInfoModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
   <div class="admin-card regex-filtro-edit-modal" role="dialog" aria-modal="true" aria-labelledby="paragraphInfoTitle">
     <button type="button" id="paragraphInfoClose" class="regex-filtro-edit-close" aria-label="Cerrar">&times;</button>
@@ -308,7 +470,8 @@
   {{ super() }}
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_parrafos.js') }}?v=20261206-parrafo-html" defer></script>
+  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_parrafos.js') }}?v=20261206-importar-ambas" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/admin_html_tools.js') }}?v=20261206-en-parrafos" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/backup_page_confirm.js') }}" defer></script>
 {% endblock %}

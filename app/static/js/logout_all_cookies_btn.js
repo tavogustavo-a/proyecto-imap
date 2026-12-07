@@ -1,4 +1,4 @@
-// Botón "Cerrar sesión y limpiar cookies" (Menú1 admin en páginas compartidas)
+// Botón "Cerrar sesión a todos" (Menú1 admin en páginas compartidas)
 (function () {
   function getLogoutAllAndClearCookiesUrl() {
     const container = document.querySelector('[data-logout-all-cookies-url]');
@@ -52,11 +52,7 @@
     btn.dataset.logoutLabelFormatted = '1';
     btn.replaceChildren();
     if (icon) btn.appendChild(icon);
-    btn.appendChild(document.createTextNode(' Cerrar sesión y '));
-    const small = document.createElement('span');
-    small.className = 'logout-clear-cookies-label';
-    small.textContent = 'limpiar cookies';
-    btn.appendChild(small);
+    btn.appendChild(document.createTextNode(' Cerrar sesión a todos'));
   }
 
   document.addEventListener('DOMContentLoaded', function () {

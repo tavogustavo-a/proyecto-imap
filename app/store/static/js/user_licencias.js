@@ -2199,7 +2199,8 @@
         var fd = parseInt(prefs.caducidad_notify_from_days, 10);
         userLicCaducidadNotifyPrefsMem.fromDays =
             Number.isFinite(fd) && fd >= 1 && fd <= 5 ? fd : 5;
-        userLicCaducidadNotifyPrefsMem.email = prefs.email_notify_enabled !== false;
+        userLicCaducidadNotifyPrefsMem.email = prefs.email_notify_enabled === true;
+        userLicCaducidadNotifyPrefsMem.emailAddressValid = prefs.email_address_valid !== false;
         userLicCaducidadNotifyPrefsMem.push = prefs.push_notify_enabled !== false;
         userLicCaducidadNotifyPrefsMem.inapp = prefs.inapp_notify_enabled !== false;
         userLicCaducidadNotifyPrefsMem.vibrate = !!prefs.notify_vibrate_enabled;
@@ -2304,6 +2305,11 @@
                 .then(function (data) {
                     if (data && data.success && data.prefs) {
                         userLicNotifyPrefsApplyServer(data.prefs);
+                        userLicCaducidadNotifySyncBarUi();
+                        if (data.prefs.email_notify_notice) {
+                            userLicNotifyPrefsSetSaveStatus(data.prefs.email_notify_notice, 'warn');
+                            return;
+                        }
                         userLicNotifyPrefsSetSaveStatus('Guardado', 'ok');
                         window.setTimeout(function () {
                             userLicNotifyPrefsSetSaveStatus('', '');
@@ -2348,6 +2354,7 @@
             enabled: !!userLicCaducidadNotifyPrefsMem.enabled,
             fromDays: fromDays,
             email: userLicCaducidadNotifyPrefsMem.email !== false,
+            emailAddressValid: userLicCaducidadNotifyPrefsMem.emailAddressValid !== false,
             push: userLicCaducidadNotifyPrefsMem.push !== false,
             inapp: userLicCaducidadNotifyPrefsMem.inapp !== false,
             vibrate: !!userLicCaducidadNotifyPrefsMem.vibrate,
@@ -2369,7 +2376,7 @@
             /* ignore */
         }
         userLicNotifyPrefsSaveToServer({
-            email_notify_enabled: userLicCaducidadNotifyPrefsMem.email !== false,
+            email_notify_enabled: userLicCaducidadNotifyPrefsMem.email === true,
             push_notify_enabled: userLicCaducidadNotifyPrefsMem.push !== false,
             inapp_notify_enabled: userLicCaducidadNotifyPrefsMem.inapp !== false,
             notify_vibrate_enabled: !!userLicCaducidadNotifyPrefsMem.vibrate,
@@ -2583,7 +2590,13 @@
             sel.value = String(prefs.fromDays || 5);
             sel.disabled = !prefs.enabled;
         }
-        if (chkEmail) chkEmail.checked = prefs.email !== false;
+        if (chkEmail) {
+            chkEmail.checked = prefs.email !== false && prefs.emailAddressValid !== false;
+            chkEmail.disabled = prefs.emailAddressValid === false;
+            chkEmail.title = prefs.emailAddressValid === false
+                ? 'El envío queda apagado hasta que haya un correo válido.'
+                : 'Correos de la tienda';
+        }
         if (chkPush) chkPush.checked = prefs.push !== false;
         if (chkInapp) chkInapp.checked = prefs.inapp !== false;
         if (chkVibrate) chkVibrate.checked = !!prefs.vibrate;

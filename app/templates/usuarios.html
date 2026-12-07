@@ -6,6 +6,7 @@
 {% block head %}
 <meta name="csrf_token" content="{{ csrf_token() }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_permissions.css') }}?v=20261207-permisos-ancho">
 <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
 {% endblock %}
 
@@ -103,6 +104,16 @@
   .usuarios-page.container-max-width-900 > .admin-card + .admin-card {
     margin-top: 1.35rem !important;
   }
+  .usuarios-page .usuarios-permisos-entry {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .usuarios-page .usuarios-permisos-entry .btn-panel {
+    width: auto !important;
+    min-width: 12rem;
+    text-align: center;
+  }
 </style>
 {% endblock %}
 
@@ -118,7 +129,7 @@
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
   </div>
 
   <!-- MENÚ2 LATERAL MÓVIL -->
@@ -224,8 +235,6 @@
 
     <!-- Crear Nuevo Usuario Principal -->
     <div class="mt-1">
-      <h4 class="text-center">Crear Usuario</h4>
-
       <form id="createUserForm">
         <!-- FILA 0: Nombre y Teléfono -->
         <div class="d-flex flex-wrap gap-05 mb-1 create-user-fields-row">
@@ -299,25 +308,14 @@
         </div>
 
         <!-- FILA 2: Checkbox + Color + Botón Crear -->
-        <div class="d-flex align-items-center flex-wrap gap-05 mb-1 create-user-options-row">
+        <div class="d-flex align-items-center justify-content-center flex-wrap gap-05 mb-1 create-user-options-row">
           <label class="create-user-option-item" for="newUserCanSearchAny">
             <input
               type="checkbox"
               id="newUserCanSearchAny"
               name="newUserCanSearchAny"
             >
-            <span>Consultar Correos Sin Restricciones</span>
-          </label>
-
-          <label class="create-user-option-item" for="newUserColor">
-            <span>Color:</span>
-            <input
-              type="color"
-              id="newUserColor"
-              name="newUserColor"
-              value="#ffffff"
-              class="color-picker-small"
-            >
+            <span>Consultar Sin Restricciones</span>
           </label>
 
           <button type="submit" class="btn-blue" id="createUserBtn">Crear Usuario</button>
@@ -326,6 +324,8 @@
     </div>
 
   </div>
+
+  {% include 'includes/gestion_permisos_usuarios.html' %}
 </div>
 
 <!-- POPUP Editar Usuario -->
@@ -333,57 +333,60 @@
   id="editUserPopup"
   class="popup-base popup-medium"
 >
-  <h4 class="mt-0">Editar Usuario</h4>
-  
   <form id="editUserForm">
     <input type="hidden" id="editUserId">
 
-    <label class="label-block" for="editUserFullName">Nombre:</label>
-    <input
-      type="text"
-      id="editUserFullName"
-      name="editUserFullName"
-      class="d-block mb-05 w-100"
-      autocomplete="name"
-    >
+    <div class="edit-user-field">
+      <label for="editUserFullName">Nombre</label>
+      <input
+        type="text"
+        id="editUserFullName"
+        name="editUserFullName"
+        autocomplete="name"
+      >
+    </div>
 
-    <label class="label-block" for="editUserPhone">Teléfono:</label>
-    <input
-      type="tel"
-      id="editUserPhone"
-      name="phone"
-      placeholder="+57 xxx xxx xxxx"
-      pattern="\+\d{1,3} ?\d{6,14}"
-      class="d-block mb-05 w-100 input-admin-phone"
-      autocomplete="tel"
-    >
+    <div class="edit-user-field">
+      <label for="editUserPhone">Teléfono</label>
+      <input
+        type="tel"
+        id="editUserPhone"
+        name="phone"
+        placeholder="+57 xxx xxx xxxx"
+        pattern="\+\d{1,3} ?\d{6,14}"
+        class="input-admin-phone"
+        autocomplete="tel"
+      >
+    </div>
 
-    <label class="label-block" for="editUserEmail">Correo Electrónico:</label>
-    <input
-      type="email"
-      id="editUserEmail"
-      name="editUserEmail"
-      class="d-block mb-05 w-100"
-      autocomplete="email"
-    >
+    <div class="edit-user-field">
+      <label for="editUserEmail">Correo</label>
+      <input
+        type="email"
+        id="editUserEmail"
+        name="editUserEmail"
+        autocomplete="email"
+      >
+    </div>
 
-    <label class="label-block" for="editUserUsername">Usuario:</label>
-    <input
-      type="text"
-      id="editUserUsername"
-      name="editUserUsername"
-      class="d-block mb-05 w-100"
-      autocomplete="username"
-    >
+    <div class="edit-user-field">
+      <label for="editUserUsername">Usuario</label>
+      <input
+        type="text"
+        id="editUserUsername"
+        name="editUserUsername"
+        autocomplete="username"
+      >
+    </div>
 
-    <label class="label-block" for="editUserPassword">Nueva Contraseña:</label>
-    <div class="mb-05 password-input-wrapper">
+    <div class="edit-user-field">
+      <label for="editUserPassword">Nueva Contraseña</label>
+      <div class="password-input-wrapper">
       <input
         type="password"
         id="editUserPassword"
         name="editUserPassword"
         placeholder="(vacío = no cambiar)"
-        class="input-password-short"
         autocomplete="new-password"
       >
       <span
@@ -392,26 +395,28 @@
       >
         <i class="fas fa-eye" aria-hidden="true"></i>
       </span>
+      </div>
     </div>
 
-    <label for="editUserColor">Color:</label>
-    <input
-      type="color"
-      id="editUserColor"
-      name="editUserColor"
-      value="#ffffff"
-      class="popup-color-input mb-05 color-picker-small"
-    >
-
-    <label for="editUserPosition">Posición:</label>
-    <input
-      type="number"
-      id="editUserPosition"
-      name="position"
-      placeholder="Posición"
-      class="mb-05 position-input-small"
-      autocomplete="off"
-    >
+    <div class="edit-user-color-pos">
+      <label for="editUserColor">Color</label>
+      <input
+        type="color"
+        id="editUserColor"
+        name="editUserColor"
+        value="#ffffff"
+        class="popup-color-input color-picker-small"
+      >
+      <label for="editUserPosition">Posición</label>
+      <input
+        type="number"
+        id="editUserPosition"
+        name="position"
+        placeholder="Posición"
+        class="position-input-small"
+        autocomplete="off"
+      >
+    </div>
 
     <div class="mb-05">
       <input type="checkbox" id="editUserCanSearchAny" name="editUserCanSearchAny">
@@ -422,12 +427,6 @@
     <div class="mb-05">
       <input type="checkbox" id="editUserCanCreateSubusers" name="editUserCanCreateSubusers">
       <label for="editUserCanCreateSubusers">Puede crear sub-usuarios</label>
-    </div>
-
-    <!-- Checkbox para "Puede agregar sus propios correos" -->
-    <div class="mb-05">
-      <input type="checkbox" id="editUserCanAddOwnEmails" name="editUserCanAddOwnEmails">
-      <label for="editUserCanAddOwnEmails">Puede agregar sus propios correos</label>
     </div>
 
     <!-- Checkbox para "Puede borrar correos masivamente" -->
@@ -442,22 +441,40 @@
       <label for="editUserCanManage2FAEmails">Puede gestionar 2FA por correo</label>
     </div>
 
-    <!-- Notificaciones de tienda por correo (reportes, renovaciones, reservas, etc.) -->
-    <div class="mb-05">
-      <input type="checkbox" id="editUserEmailNotifyEnabled" name="editUserEmailNotifyEnabled" checked>
-      <label for="editUserEmailNotifyEnabled">Envío email notificaciones</label>
+    <div class="edit-user-field">
+      <label for="editUserSupportChat">Soporte chat</label>
+      <select id="editUserSupportChat" name="editUserSupportChat">
+        <option value="">------------</option>
+        <option value="soporte">soporte</option>
+        <option value="chat">chat</option>
+        <option value="chat-sub">chat y sub-usuarios</option>
+      </select>
     </div>
 
-    <button type="submit" id="editUserSaveBtn" class="btn-green mr-05">Guardar</button>
-    <button type="button" id="editUserCancelBtn" class="btn-red">Cancelar</button>
+    <div class="edit-user-tools">
+      <button type="button" id="editUserAdminToolsBtn" class="btn-panel btn-blue edit-user-tools-btn">
+        <i class="fas fa-list" aria-hidden="true"></i>
+        Gestionar herramientas admin
+      </button>
+    </div>
+
+    <div class="edit-user-actions">
+      <button type="submit" id="editUserSaveBtn" class="btn-green">Guardar</button>
+      <button type="button" id="editUserCancelBtn" class="btn-red">Cancelar</button>
+    </div>
   </form>
 </div>
 
 <!-- Overlay para cerrar el popup al hacer clic fuera -->
 <div id="editUserOverlay" class="popup-overlay popup-overlay-hidden"></div>
 
-<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261102-delete-no-scroll"></script>
+{% include 'includes/admin_tools_modal.html' %}
+
+<script src="{{ url_for('static', filename='js/admin_tools_modal.js') }}?v=20261207-herramientas-editar"></script>
+<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261207-herramientas-editar"></script>
+<script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261207-soporte-boton" defer></script>
+<script src="{{ url_for('static', filename='js/admin_global_roles.js') }}?v=20261207-roles-globales" defer></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
 {% endblock %}

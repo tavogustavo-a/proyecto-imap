@@ -1,12 +1,64 @@
 # app/main.py
 
-from flask import Blueprint, render_template, abort, redirect, url_for
+from flask import Blueprint, render_template, abort, redirect, url_for, request, jsonify, session
 from app.models.service import ServiceModel
 from app.models.settings import SiteSettings
 from app.models import IMAPServer2
 from app.extensions import db
 
 main_bp = Blueprint("main_bp", __name__)
+
+_PAGE_SIZE_RE = __import__("re").compile(r"^(?:all|-1|\d{1,4})$")
+
+
+def _page_size_map(user):
+    raw = getattr(user, "list_page_sizes", None)
+    if isinstance(raw, str):
+        try:
+            import json
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            raw = None
+    if not isinstance(raw, dict):
+        return {}
+    clean = {}
+    for key, value in raw.items():
+        k = str(key or "").strip()
+        v = str(value or "").strip()
+        if k and len(k) <= 64 and _PAGE_SIZE_RE.match(v):
+            clean[k] = v
+    return clean
+
+
+@main_bp.route("/api/list-page-sizes", methods=["GET", "POST"])
+def list_page_sizes_api():
+    """Guarda la opción Mostrar de cada lista para el usuario en sesión."""
+    if not session.get("logged_in") or not session.get("user_id"):
+        return jsonify({"status": "error", "message": "No autorizado"}), 401
+    from app.models.user import User
+    user = User.query.get(session.get("user_id"))
+    if not user:
+        return jsonify({"status": "error", "message": "No autorizado"}), 401
+    sizes = _page_size_map(user)
+    if request.method == "GET":
+        return jsonify({"status": "ok", "sizes": sizes})
+    data = request.get_json(silent=True) or {}
+    key = str(data.get("key") or "").strip()
+    value = str(data.get("value") or "").strip()
+    if not key or len(key) > 64 or not _PAGE_SIZE_RE.match(value):
+        return jsonify({"status": "error", "message": "Valor no válido"}), 400
+    sizes[key] = value
+    if len(sizes) > 80:
+        return jsonify({"status": "error", "message": "Demasiadas listas"}), 400
+    user.list_page_sizes = sizes
+    try:
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(user, "list_page_sizes")
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": "No se pudo guardar"}), 500
+    return jsonify({"status": "ok", "sizes": sizes})
 
 @main_bp.context_processor
 def inject_worksheet_access():

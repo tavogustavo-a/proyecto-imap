@@ -38,6 +38,7 @@ html body .admin-licencias-page .admin-store-menus > .btn-blue,
 html body .permissions-table thead,
 html body .permissions-table th:first-child,
 html body #user-prices-table thead,
+html body #user-roles-table thead,
 html body .permission-group-header {
   background: var(--ui-static-bg) !important;
   border-color: var(--ui-static-1) !important;

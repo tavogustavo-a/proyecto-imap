@@ -49,31 +49,35 @@ document.addEventListener("DOMContentLoaded", function() {
   function updateSubuserPagination(pagination) {
     clearSubuserPagination();
     if (!subuserPaginationContainer || !pagination) return;
+    const pages = parseInt(pagination.pages, 10) || 1;
+    if (pages <= 1) return;
 
-    const prevButton = document.createElement("button");
-    prevButton.type = "button";
-    prevButton.className = "btn-panel btn-blue";
-    prevButton.textContent = "< Anterior";
-    prevButton.disabled = !pagination.has_prev;
-    prevButton.addEventListener("click", function () {
-      if (pagination.has_prev) fetchSubusers(pagination.prev_num);
-    });
-    subuserPaginationContainer.appendChild(prevButton);
+    if (pagination.has_prev) {
+      const prevButton = document.createElement("button");
+      prevButton.type = "button";
+      prevButton.className = "btn-panel btn-blue";
+      prevButton.textContent = "< Anterior";
+      prevButton.addEventListener("click", function () {
+        fetchSubusers(pagination.prev_num);
+      });
+      subuserPaginationContainer.appendChild(prevButton);
+    }
 
     const pageInfo = document.createElement("span");
     pageInfo.className = "mx-2";
     pageInfo.textContent = `Página ${pagination.page} de ${pagination.pages}`;
     subuserPaginationContainer.appendChild(pageInfo);
 
-    const nextButton = document.createElement("button");
-    nextButton.type = "button";
-    nextButton.className = "btn-panel btn-blue";
-    nextButton.textContent = "Siguiente >";
-    nextButton.disabled = !pagination.has_next;
-    nextButton.addEventListener("click", function () {
-      if (pagination.has_next) fetchSubusers(pagination.next_num);
-    });
-    subuserPaginationContainer.appendChild(nextButton);
+    if (pagination.has_next) {
+      const nextButton = document.createElement("button");
+      nextButton.type = "button";
+      nextButton.className = "btn-panel btn-blue";
+      nextButton.textContent = "Siguiente >";
+      nextButton.addEventListener("click", function () {
+        fetchSubusers(pagination.next_num);
+      });
+      subuserPaginationContainer.appendChild(nextButton);
+    }
   }
 
   function fetchSubusers(page) {
@@ -296,6 +300,64 @@ document.addEventListener("DOMContentLoaded", function() {
     subusersContainer.appendChild(track);
   }
 
+  const subuserToggleModal = document.getElementById("subuserToggleModal");
+  const subuserToggleWord = document.getElementById("subuserToggleWord");
+  const subuserToggleCancel = document.getElementById("subuserToggleCancel");
+  const subuserToggleConfirm = document.getElementById("subuserToggleConfirm");
+  let pendingSubuserToggle = null;
+
+  function closeSubuserToggleConfirm() {
+    pendingSubuserToggle = null;
+    if (subuserToggleModal) subuserToggleModal.classList.add("d-none");
+  }
+
+  function openSubuserToggleConfirm(subId, currEnabled) {
+    if (!subuserToggleModal || !subuserToggleWord) return;
+    pendingSubuserToggle = { subId: subId, currEnabled: currEnabled };
+    const turningOff = currEnabled;
+    subuserToggleWord.textContent = turningOff ? "desactivar" : "activar";
+    subuserToggleWord.className = turningOff ? "subuser-toggle-word is-off" : "subuser-toggle-word is-on";
+    subuserToggleModal.classList.remove("d-none");
+  }
+
+  function sendSubuserToggle() {
+    if (!pendingSubuserToggle) return;
+    const subId = pendingSubuserToggle.subId;
+    const currEnabled = pendingSubuserToggle.currEnabled;
+    closeSubuserToggleConfirm();
+    fetch("/subusers/toggle_subuser_ajax", {
+      method: "POST",
+      headers: {
+        "Content-Type":"application/json",
+        "X-CSRFToken": getCsrfToken()
+      },
+      body: JSON.stringify({
+        sub_id: parseInt(subId),
+        currently_enabled: currEnabled
+      })
+    })
+    .then(r => r.json())
+    .then(data => {
+      if(data.status === "ok") {
+        fetchSubusers(currentSubuserPage);
+      } else {
+        alert("Error al cambiar estado: " + data.message);
+      }
+    })
+    .catch(err => {
+      console.error("Error en toggle subuser:", err);
+      alert("Error de red al cambiar estado.");
+    });
+  }
+
+  if (subuserToggleCancel) subuserToggleCancel.addEventListener("click", closeSubuserToggleConfirm);
+  if (subuserToggleConfirm) subuserToggleConfirm.addEventListener("click", sendSubuserToggle);
+  if (subuserToggleModal) {
+    subuserToggleModal.addEventListener("click", function (e) {
+      if (e.target === subuserToggleModal) closeSubuserToggleConfirm();
+    });
+  }
+
   // 5) Delegación de eventos
   if(subusersContainer) { // Verificar que el contenedor existe
       subusersContainer.addEventListener("click", function(e) {
@@ -306,29 +368,8 @@ document.addEventListener("DOMContentLoaded", function() {
           e.preventDefault();
           const subId = target.getAttribute("data-id");
           const currEnabled = (target.getAttribute("data-enabled") === "true");
-          fetch("/subusers/toggle_subuser_ajax", {
-            method: "POST",
-            headers: {
-              "Content-Type":"application/json",
-              "X-CSRFToken": getCsrfToken()
-            },
-            body: JSON.stringify({
-              sub_id: parseInt(subId),
-              currently_enabled: currEnabled
-            })
-          })
-          .then(r => r.json())
-          .then(data => {
-            if(data.status === "ok") {
-              fetchSubusers(currentSubuserPage);
-            } else {
-              alert("Error al cambiar estado: " + data.message);
-            }
-          })
-          .catch(err => {
-            console.error("Error en toggle subuser:", err);
-            alert("Error de red al cambiar estado.");
-          });
+          openSubuserToggleConfirm(subId, currEnabled);
+          return;
         }
 
         // Delete Subuser
@@ -497,8 +538,17 @@ document.addEventListener("DOMContentLoaded", function() {
           pagination.page + ' / ' + pagination.total_pages;
       }
 
-      if (subuserPrevPageBtn) subuserPrevPageBtn.disabled = !pagination.has_prev;
-      if (subuserNextPageBtn) subuserNextPageBtn.disabled = !pagination.has_next;
+      const emailPages = parseInt(pagination.total_pages, 10) || 1;
+      const emailNav = document.querySelector("#subuserAllowedEmailsPagination .allowed-emails-page-nav");
+      if (emailNav) emailNav.classList.toggle("d-none", emailPages <= 1);
+      if (subuserPrevPageBtn) {
+        subuserPrevPageBtn.classList.toggle("d-none", !pagination.has_prev);
+        subuserPrevPageBtn.disabled = !pagination.has_prev;
+      }
+      if (subuserNextPageBtn) {
+        subuserNextPageBtn.classList.toggle("d-none", !pagination.has_next);
+        subuserNextPageBtn.disabled = !pagination.has_next;
+      }
       
       if (subuserDeleteAllEmailsBtn) {
         const totalItems = pagination.total_items || 0;
@@ -815,6 +865,42 @@ document.addEventListener("DOMContentLoaded", function() {
       syncSubuserAddEmailsClearBtn();
     }
 
+    const clearBulkDeleteEmailsSubuserBtn = document.getElementById("clearBulkDeleteEmailsSubuserBtn");
+    const bulkDeleteEmailsSubuserInputEarly = document.getElementById("bulkDeleteEmailsSubuserInput");
+    function syncBulkDeleteEmailsClearBtn() {
+      if (clearBulkDeleteEmailsSubuserBtn && bulkDeleteEmailsSubuserInputEarly) {
+        clearBulkDeleteEmailsSubuserBtn.classList.toggle("show", !!bulkDeleteEmailsSubuserInputEarly.value.trim());
+      }
+    }
+    const clearSubuserTwofaEmailsBtn = document.getElementById("clearSubuserTwofaEmailsBtn");
+    const subuserTwofaEmailsInput = document.getElementById("subuser-twofa-emails-input");
+    function syncSubuserTwofaEmailsClearBtn() {
+      if (clearSubuserTwofaEmailsBtn && subuserTwofaEmailsInput) {
+        clearSubuserTwofaEmailsBtn.classList.toggle("show", !!subuserTwofaEmailsInput.value.trim());
+      }
+    }
+    if (subuserTwofaEmailsInput && clearSubuserTwofaEmailsBtn) {
+      subuserTwofaEmailsInput.addEventListener("input", syncSubuserTwofaEmailsClearBtn);
+      clearSubuserTwofaEmailsBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        subuserTwofaEmailsInput.value = "";
+        syncSubuserTwofaEmailsClearBtn();
+        subuserTwofaEmailsInput.focus();
+      });
+      syncSubuserTwofaEmailsClearBtn();
+    }
+
+    if (bulkDeleteEmailsSubuserInputEarly && clearBulkDeleteEmailsSubuserBtn) {
+      bulkDeleteEmailsSubuserInputEarly.addEventListener("input", syncBulkDeleteEmailsClearBtn);
+      clearBulkDeleteEmailsSubuserBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        bulkDeleteEmailsSubuserInputEarly.value = "";
+        syncBulkDeleteEmailsClearBtn();
+        bulkDeleteEmailsSubuserInputEarly.focus();
+      });
+      syncBulkDeleteEmailsClearBtn();
+    }
+
     // Añadir correos
     if (subuserAddEmailsBtn && subuserAddEmailsInput && subuserAddEmailsMsg) {
       subuserAddEmailsBtn.addEventListener("click", function() {
@@ -963,7 +1049,8 @@ document.addEventListener("DOMContentLoaded", function() {
             data.message || `Se eliminaron ${data.deleted_count || emailsToDelete.length} instancia(s) de correo(s) de todos los usuarios.`,
             false
           );
-          bulkDeleteEmailsSubuserInput.value = ""; // Limpiar el campo
+          bulkDeleteEmailsSubuserInput.value = "";
+          bulkDeleteEmailsSubuserInput.dispatchEvent(new Event("input"));
         } else {
           showBulkDeleteSubuserMessage(data.message || "Error desconocido al eliminar correos.", true);
         }
@@ -977,7 +1064,7 @@ document.addEventListener("DOMContentLoaded", function() {
         bulkDeleteEmailsSubuserBtn.setAttribute('aria-label', 'Eliminar correos de todos los usuarios');
         bulkDeleteEmailsSubuserBtn.setAttribute('title', 'Eliminar correos de todos los usuarios');
         bulkDeleteEmailsSubuserBtn.innerHTML =
-          '<i class="fas fa-trash bulk-delete-all-emails-btn__icon" aria-hidden="true"></i> Correos de Todos los Usuarios';
+          '<i class="fas fa-trash bulk-delete-all-emails-btn__icon" aria-hidden="true"></i> Borrar correos de todos (soporte)';
       });
     });
   }
@@ -1266,10 +1353,14 @@ document.addEventListener("DOMContentLoaded", function() {
     }
     
     if (subuserPrevTwofaPageBtn) {
-      subuserPrevTwofaPageBtn.disabled = subuserCurrentTwofaPage <= 1;
+      const canPrev = showCount !== 'all' && subuserCurrentTwofaPage > 1;
+      subuserPrevTwofaPageBtn.classList.toggle("d-none", !canPrev);
+      subuserPrevTwofaPageBtn.disabled = !canPrev;
     }
     if (subuserNextTwofaPageBtn) {
-      subuserNextTwofaPageBtn.disabled = subuserCurrentTwofaPage >= totalPages || showCount === 'all';
+      const canNext = showCount !== 'all' && subuserCurrentTwofaPage < totalPages;
+      subuserNextTwofaPageBtn.classList.toggle("d-none", !canNext);
+      subuserNextTwofaPageBtn.disabled = !canNext;
     }
   }
   
@@ -1729,11 +1820,184 @@ document.addEventListener("DOMContentLoaded", function() {
   const bulkAddEmailsToSubusersBtn = document.getElementById("bulkAddEmailsToSubusersBtn");
   const bulkAddEmailsToSubusersMessage = document.getElementById("bulkAddEmailsToSubusersMessage");
 
+  const bulkSubuserSearchResults = document.getElementById("bulkSubuserSearchResults");
+  const bulkSubuserSelected = document.getElementById("bulkSubuserSelected");
+  const clearBulkSubuserSearchBtn = document.getElementById("clearBulkSubuserSearchBtn");
+  const bulkEmailSearch = document.getElementById("bulkEmailSearch");
+  const clearBulkEmailSearchBtn = document.getElementById("clearBulkEmailSearchBtn");
+  const bulkLinkEmailList = document.getElementById("bulkLinkEmailList");
+
+  const bulkEmailSearchResults = document.getElementById("bulkEmailSearchResults");
+  const bulkEmailSelected = document.getElementById("bulkEmailSelected");
   let allSubusersForBulkAdd = [];
   let selectedSubuserIds = new Set();
-  let searchTimeoutBulkAddSubusers = null;
+  let allBulkEmails = [];
+  let selectedBulkEmails = new Set();
 
-  // Cargar sub-usuarios al iniciar
+  function paintMovePager(container, page, pages, go) {
+    if (!container) return;
+    while (container.firstChild) container.removeChild(container.firstChild);
+    if (pages <= 1) return;
+    if (page > 1) {
+      const prev = document.createElement("button");
+      prev.type = "button";
+      prev.className = "btn-panel btn-blue";
+      prev.textContent = "< Anterior";
+      prev.addEventListener("click", function () { go(page - 1); });
+      container.appendChild(prev);
+    }
+    const info = document.createElement("span");
+    info.className = "mx-2";
+    info.textContent = "Página " + page + " de " + pages;
+    container.appendChild(info);
+    if (page < pages) {
+      const next = document.createElement("button");
+      next.type = "button";
+      next.className = "btn-panel btn-blue";
+      next.textContent = "Siguiente >";
+      next.addEventListener("click", function () { go(page + 1); });
+      container.appendChild(next);
+    }
+  }
+
+  function pageSlice(list, page, perValue) {
+    const per = perValue === "all" ? list.length || 1 : (parseInt(perValue, 10) || list.length || 1);
+    const pages = Math.max(1, Math.ceil(list.length / per));
+    const safePage = Math.min(Math.max(page, 1), pages);
+    const start = (safePage - 1) * per;
+    return { rows: list.slice(start, start + per), page: safePage, pages: pages };
+  }
+
+  function syncBulkSearchClear(input, button) {
+    if (button && input) button.classList.toggle("show", !!input.value.trim());
+  }
+
+  function renderBulkSubuserSelected() {
+    if (!bulkSubuserSelected) return;
+    bulkSubuserSelected.textContent = "";
+    Array.from(selectedSubuserIds).forEach(function (id) {
+      const subuser = allSubusersForBulkAdd.find(function (item) { return item.id === id; });
+      if (!subuser) return;
+      const tag = document.createElement("div");
+      tag.className = "bulk-add-emails-selected-user-tag";
+      const label = document.createElement("span");
+      label.textContent = subuser.username + (subuser.full_name ? " (" + subuser.full_name + ")" : "");
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.setAttribute("aria-label", "Quitar sub-usuario");
+      const icon = document.createElement("i");
+      icon.className = "fas fa-times";
+      removeBtn.appendChild(icon);
+      removeBtn.addEventListener("click", function () {
+        selectedSubuserIds.delete(id);
+        renderBulkSubuserSelected();
+        renderBulkSubuserList();
+      });
+      tag.appendChild(label);
+      tag.appendChild(removeBtn);
+      bulkSubuserSelected.appendChild(tag);
+    });
+  }
+
+  function renderBulkSubuserList() {
+    if (!bulkSubuserSearchResults) return;
+    const query = bulkAddEmailsToSubusersSearch ? bulkAddEmailsToSubusersSearch.value.trim().toLowerCase() : "";
+    bulkSubuserSearchResults.textContent = "";
+    if (!query) return;
+    const filtered = allSubusersForBulkAdd.filter(function (subuser) {
+      if (selectedSubuserIds.has(subuser.id)) return false;
+      const name = String(subuser.username || "").toLowerCase();
+      const full = String(subuser.full_name || "").toLowerCase();
+      return name.indexOf(query) !== -1 || full.indexOf(query) !== -1;
+    });
+    if (!filtered.length) {
+      const empty = document.createElement("p");
+      empty.className = "text-secondary text-small mb-0";
+      empty.textContent = "No se encontraron sub-usuarios.";
+      bulkSubuserSearchResults.appendChild(empty);
+      return;
+    }
+    filtered.forEach(function (subuser) {
+      const row = document.createElement("div");
+      row.className = "bulk-add-emails-user-item";
+      const label = document.createElement("span");
+      label.textContent = subuser.username + (subuser.full_name ? " (" + subuser.full_name + ")" : "");
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "btn-blue btn-small";
+      addBtn.textContent = "Seleccionar";
+      addBtn.addEventListener("click", function () {
+        selectedSubuserIds.add(subuser.id);
+        renderBulkSubuserSelected();
+        renderBulkSubuserList();
+      });
+      row.appendChild(label);
+      row.appendChild(addBtn);
+      bulkSubuserSearchResults.appendChild(row);
+    });
+  }
+
+  function renderBulkEmailSelected() {
+    if (!bulkEmailSelected) return;
+    bulkEmailSelected.textContent = "";
+    Array.from(selectedBulkEmails).forEach(function (email) {
+      const tag = document.createElement("div");
+      tag.className = "bulk-add-emails-selected-user-tag";
+      const label = document.createElement("span");
+      label.textContent = email;
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.setAttribute("aria-label", "Quitar correo");
+      const icon = document.createElement("i");
+      icon.className = "fas fa-times";
+      removeBtn.appendChild(icon);
+      removeBtn.addEventListener("click", function () {
+        selectedBulkEmails.delete(email);
+        renderBulkEmailSelected();
+        renderBulkEmailList();
+      });
+      tag.appendChild(label);
+      tag.appendChild(removeBtn);
+      bulkEmailSelected.appendChild(tag);
+    });
+  }
+
+  function renderBulkEmailList() {
+    if (!bulkEmailSearchResults) return;
+    const query = bulkEmailSearch ? bulkEmailSearch.value.trim().toLowerCase() : "";
+    bulkEmailSearchResults.textContent = "";
+    if (!query) return;
+    const filtered = allBulkEmails.filter(function (email) {
+      if (selectedBulkEmails.has(email)) return false;
+      return email.indexOf(query) !== -1;
+    });
+    if (!filtered.length) {
+      const empty = document.createElement("p");
+      empty.className = "text-secondary text-small mb-0";
+      empty.textContent = "No se encontraron correos.";
+      bulkEmailSearchResults.appendChild(empty);
+      return;
+    }
+    filtered.forEach(function (email) {
+      const row = document.createElement("div");
+      row.className = "bulk-add-emails-user-item";
+      const label = document.createElement("span");
+      label.textContent = email;
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "btn-blue btn-small";
+      addBtn.textContent = "Seleccionar";
+      addBtn.addEventListener("click", function () {
+        selectedBulkEmails.add(email);
+        renderBulkEmailSelected();
+        renderBulkEmailList();
+      });
+      row.appendChild(label);
+      row.appendChild(addBtn);
+      bulkEmailSearchResults.appendChild(row);
+    });
+  }
+
   if (bulkAddEmailsToSubusersSearch) {
     fetch("/subusers/search_subusers_for_bulk_add_ajax?query=", {
       method: "GET",
@@ -1743,133 +2007,51 @@ document.addEventListener("DOMContentLoaded", function() {
     .then(data => {
       if (data.status === "ok") {
         allSubusersForBulkAdd = data.subusers || [];
-        renderSubuserSearchResults([]);
+        renderBulkSubuserSelected();
+        renderBulkSubuserList();
       }
     })
     .catch(err => console.error("Error cargando sub-usuarios:", err));
-  }
 
-  // Búsqueda de sub-usuarios
-  if (bulkAddEmailsToSubusersSearch) {
-    bulkAddEmailsToSubusersSearch.addEventListener("search", function() {
-      if (this.value === "") {
-        renderSubuserSearchResults([]);
-      }
-    });
-
-    bulkAddEmailsToSubusersSearch.addEventListener("input", function() {
-      const query = this.value.trim().toLowerCase();
-
-      clearTimeout(searchTimeoutBulkAddSubusers);
-      searchTimeoutBulkAddSubusers = setTimeout(() => {
-        if (query) {
-          fetch(`/subusers/search_subusers_for_bulk_add_ajax?query=${encodeURIComponent(query)}`, {
-            method: "GET",
-            headers: { "X-CSRFToken": getCsrfToken() }
-          })
-          .then(res => res.json())
-          .then(data => {
-            if (data.status === "ok") {
-              renderSubuserSearchResults(data.subusers || []);
-            }
-          })
-          .catch(err => console.error("Error buscando sub-usuarios:", err));
-        } else {
-          renderSubuserSearchResults([]);
-        }
-      }, 200);
+    bulkAddEmailsToSubusersSearch.addEventListener("input", function () {
+      syncBulkSearchClear(bulkAddEmailsToSubusersSearch, clearBulkSubuserSearchBtn);
+      renderBulkSubuserList();
     });
   }
-
-  // Renderizar resultados de búsqueda
-  function renderSubuserSearchResults(subusers) {
-    if (!bulkAddEmailsToSubusersSearchResults) return;
-
-    bulkAddEmailsToSubusersSearchResults.textContent = "";
-
-    if (subusers.length === 0 && bulkAddEmailsToSubusersSearch && bulkAddEmailsToSubusersSearch.value.trim()) {
-      const noResults = document.createElement("p");
-      noResults.className = "text-secondary text-small";
-      noResults.textContent = "No se encontraron sub-usuarios.";
-      bulkAddEmailsToSubusersSearchResults.appendChild(noResults);
-      return;
-    }
-
-    subusers.forEach(subuser => {
-      if (selectedSubuserIds.has(subuser.id)) return; // Ya está seleccionado
-
-      const subuserItem = document.createElement("div");
-      subuserItem.className = "bulk-add-emails-user-item";
-
-      const subuserInfo = document.createElement("span");
-      subuserInfo.textContent = `${subuser.username}${subuser.full_name ? ` (${subuser.full_name})` : ""}`;
-
-      const addBtn = document.createElement("button");
-      addBtn.type = "button";
-      addBtn.className = "btn-blue btn-small";
-      addBtn.textContent = "Seleccionar";
-      addBtn.addEventListener("click", function() {
-        selectedSubuserIds.add(subuser.id);
-        renderSelectedSubusers();
-        // Mantener el texto de búsqueda y actualizar los resultados para ocultar el sub-usuario seleccionado
-        if (bulkAddEmailsToSubusersSearch && bulkAddEmailsToSubusersSearch.value.trim()) {
-          bulkAddEmailsToSubusersSearch.dispatchEvent(new Event("input"));
-        }
-      });
-
-      subuserItem.appendChild(subuserInfo);
-      subuserItem.appendChild(addBtn);
-      bulkAddEmailsToSubusersSearchResults.appendChild(subuserItem);
+  if (clearBulkSubuserSearchBtn && bulkAddEmailsToSubusersSearch) {
+    clearBulkSubuserSearchBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      bulkAddEmailsToSubusersSearch.value = "";
+      syncBulkSearchClear(bulkAddEmailsToSubusersSearch, clearBulkSubuserSearchBtn);
+      renderBulkSubuserList();
+      bulkAddEmailsToSubusersSearch.focus();
     });
   }
-
-  // Renderizar sub-usuarios seleccionados
-  function renderSelectedSubusers() {
-    if (!bulkAddEmailsToSubusersSelected) return;
-
-    bulkAddEmailsToSubusersSelected.textContent = "";
-
-    if (selectedSubuserIds.size === 0) {
-      const emptyMsg = document.createElement("p");
-      emptyMsg.className = "text-secondary text-small";
-      emptyMsg.textContent = "No hay sub-usuarios seleccionados.";
-      bulkAddEmailsToSubusersSelected.appendChild(emptyMsg);
-      return;
-    }
-
-    const selectedSubusersList = Array.from(selectedSubuserIds).map(id => {
-      return allSubusersForBulkAdd.find(s => s.id === id);
-    }).filter(Boolean);
-
-    selectedSubusersList.forEach(subuser => {
-      const subuserTag = document.createElement("div");
-      subuserTag.className = "bulk-add-emails-selected-user-tag";
-
-      const subuserName = document.createElement("span");
-      subuserName.textContent = `${subuser.username}${subuser.full_name ? ` (${subuser.full_name})` : ""}`;
-
-      const removeBtn = document.createElement("button");
-      removeBtn.type = "button";
-      removeBtn.className = "btn-small bg-transparent text-white border-none p-0";
-      const removeIcon = document.createElement("i");
-      removeIcon.className = "fas fa-times";
-      removeBtn.appendChild(removeIcon);
-      removeBtn.addEventListener("click", function() {
-        selectedSubuserIds.delete(subuser.id);
-        renderSelectedSubusers();
-      });
-
-      subuserTag.appendChild(subuserName);
-      subuserTag.appendChild(removeBtn);
-      bulkAddEmailsToSubusersSelected.appendChild(subuserTag);
+  if (bulkEmailSearch) {
+    bulkEmailSearch.addEventListener("input", function () {
+      syncBulkSearchClear(bulkEmailSearch, clearBulkEmailSearchBtn);
+      renderBulkEmailList();
     });
   }
-
-  // Inicializar renderizado de sub-usuarios seleccionados
-  renderSelectedSubusers();
+  if (clearBulkEmailSearchBtn && bulkEmailSearch) {
+    clearBulkEmailSearchBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      bulkEmailSearch.value = "";
+      syncBulkSearchClear(bulkEmailSearch, clearBulkEmailSearchBtn);
+      renderBulkEmailList();
+      bulkEmailSearch.focus();
+    });
+  }
+  if (bulkLinkEmailList) {
+    allBulkEmails = Array.from(bulkLinkEmailList.querySelectorAll(".bulk-link-email-check"))
+      .map(function (box) { return (box.value || "").trim().toLowerCase(); })
+      .filter(function (email) { return email && email.indexOf("@") !== -1; });
+  }
+  renderBulkEmailSelected();
+  renderBulkEmailList();
 
   // Añadir correos masivamente
-  if (bulkAddEmailsToSubusersBtn && bulkAddEmailsToSubusersInput && bulkAddEmailsToSubusersMessage) {
+  if (bulkAddEmailsToSubusersBtn && bulkAddEmailsToSubusersMessage) {
     bulkAddEmailsToSubusersBtn.addEventListener("click", function() {
       if (selectedSubuserIds.size === 0) {
         bulkAddEmailsToSubusersMessage.textContent = "Selecciona al menos un sub-usuario.";
@@ -1877,16 +2059,9 @@ document.addEventListener("DOMContentLoaded", function() {
         return;
       }
 
-      const rawText = bulkAddEmailsToSubusersInput.value.trim();
-      if (!rawText) {
-        bulkAddEmailsToSubusersMessage.textContent = "Campo de correos vacío.";
-        bulkAddEmailsToSubusersMessage.className = "mt-05 text-center text-color-orange";
-        return;
-      }
-
-      const emailsToAdd = rawText.split(/[\s,;\n]+/).map(e => e.trim().toLowerCase()).filter(e => e && e.includes('@'));
+      const emailsToAdd = Array.from(selectedBulkEmails);
       if (!emailsToAdd.length) {
-        bulkAddEmailsToSubusersMessage.textContent = "No se encontraron correos válidos.";
+        bulkAddEmailsToSubusersMessage.textContent = "Selecciona al menos un correo guardado.";
         bulkAddEmailsToSubusersMessage.className = "mt-05 text-center text-color-orange";
         return;
       }
@@ -1912,7 +2087,9 @@ document.addEventListener("DOMContentLoaded", function() {
         if (data.status === "ok") {
           bulkAddEmailsToSubusersMessage.textContent = data.message || `Correos añadidos correctamente. ${data.added_count || 0} añadidos, ${data.skipped_count || 0} omitidos.`;
           bulkAddEmailsToSubusersMessage.className = "mt-05 text-center text-color-green";
-          bulkAddEmailsToSubusersInput.value = "";
+          selectedBulkEmails.clear();
+          renderBulkEmailSelected();
+          renderBulkEmailList();
         } else {
           throw new Error(data.message || "Error desconocido");
         }

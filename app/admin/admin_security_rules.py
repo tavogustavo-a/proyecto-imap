@@ -116,6 +116,40 @@ def security_rules_page():
         return redirect(url_for("admin_bp.view_trigger_logs_page"))
     # --- FIN SECCIÓN GET MODIFICADA ---
 
+@admin_bp.route("/create_security_rule_ajax", methods=["POST"])
+@admin_required
+def create_security_rule_ajax():
+    data = request.get_json(silent=True) or {}
+    sender = str(data.get("sender") or "").strip() or None
+    description = str(data.get("description") or "").strip() or None
+    trigger_pattern = str(data.get("trigger_pattern") or "").strip()
+    observer_pattern = str(data.get("observer_pattern") or "").strip()
+    if not trigger_pattern or not observer_pattern:
+        return jsonify({
+            "status": "error",
+            "message": "Patrón Activador y Patrón Observador son obligatorios.",
+        }), 400
+    try:
+        new_rule = SecurityRule(
+            sender=sender,
+            description=description,
+            trigger_pattern=trigger_pattern,
+            observer_pattern=observer_pattern,
+            enabled=True,
+        )
+        db.session.add(new_rule)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Error creando regla de seguridad")
+        return jsonify({"status": "error", "message": "No se pudo crear la regla."}), 500
+    return jsonify({
+        "status": "ok",
+        "message": "Nueva regla de seguridad creada.",
+        "rules": _get_all_security_rules_data(),
+    })
+
+
 # --- Página para Editar Regla de Seguridad ---
 @admin_bp.route("/edit_security_rule/<int:rule_id>", methods=["GET", "POST"])
 @admin_required
@@ -296,7 +330,7 @@ def clear_trigger_log():
 def view_trigger_logs_page():
     page = request.args.get('page', 1, type=int)
     search_query = request.args.get("search_query", "").strip()
-    per_page = 50
+    per_page_raw = (request.args.get("per_page") or "all").strip().lower()
 
     logs_q = TriggerLog.query.options(
         joinedload(TriggerLog.user).joinedload(User.parent),
@@ -314,10 +348,40 @@ def view_trigger_logs_page():
             )
         )
 
-    log_pagination = logs_q.order_by(TriggerLog.timestamp.desc()).paginate(
-        page=page, per_page=per_page, error_out=False
-    )
-    logs = log_pagination.items
+    ordered = logs_q.order_by(TriggerLog.timestamp.desc())
+    if per_page_raw == "all":
+        logs = ordered.all()
+        pagination_payload = {
+            "page": 1,
+            "pages": 1,
+            "per_page": "all",
+            "total_pages": 1,
+            "total_items": len(logs),
+            "has_prev": False,
+            "has_next": False,
+            "prev_num": None,
+            "next_num": None,
+        }
+    else:
+        try:
+            per_page = int(per_page_raw)
+        except (TypeError, ValueError):
+            per_page = 10
+        if per_page not in (5, 10, 20, 50):
+            per_page = 10
+        log_pagination = ordered.paginate(page=page, per_page=per_page, error_out=False)
+        logs = log_pagination.items
+        pagination_payload = {
+            "page": log_pagination.page,
+            "pages": log_pagination.pages,
+            "per_page": log_pagination.per_page,
+            "total_pages": log_pagination.pages,
+            "total_items": log_pagination.total,
+            "has_prev": log_pagination.has_prev,
+            "has_next": log_pagination.has_next,
+            "prev_num": log_pagination.prev_num,
+            "next_num": log_pagination.next_num,
+        }
 
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         logs_data = []
@@ -331,23 +395,13 @@ def view_trigger_logs_page():
         return jsonify({
             "status": "ok",
             "logs": logs_data,
-            "pagination": {
-                "page": log_pagination.page,
-                "per_page": log_pagination.per_page,
-                "total_pages": log_pagination.pages,
-                "total_items": log_pagination.total,
-                "has_prev": log_pagination.has_prev,
-                "has_next": log_pagination.has_next,
-                "prev_num": log_pagination.prev_num,
-                "next_num": log_pagination.next_num
-            }
+            "pagination": pagination_payload,
         })
     else:
         rules_ctx = _observer_regex_context()
         return render_template(
             "admin/view_trigger_logs.html",
             logs=logs,
-            pagination=log_pagination,
             search_query=search_query,
             **rules_ctx,
         ) 

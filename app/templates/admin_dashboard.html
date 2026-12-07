@@ -1,4 +1,4 @@
-<!-- app/templates/admin_dashboard.html -->
+﻿<!-- app/templates/admin_dashboard.html -->
 {% extends "base.html" %}
 {% from 'includes/state_switch.html' import state_switch %}
 
@@ -22,7 +22,7 @@
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
   </div>
 
   <!-- MENÚ2 LATERAL MÓVIL -->
@@ -223,16 +223,21 @@
               </button>
             </form>
             {% call state_switch(s.enabled, 'toggle-imap-btn ml-03') %}data-id="{{ s.id }}" data-enabled="{{ 'true' if s.enabled else 'false' }}"{% endcall %}
-            <a
+            <button
+              type="button"
               id="btnEditImap-{{ s.id }}"
-              href="{{ url_for('admin_bp.edit_imap', server_id=s.id) }}"
               class="btn-orange ml-03 edit-imap-btn row-icon-btn"
-              data-url="{{ url_for('admin_bp.edit_imap', server_id=s.id) }}"
+              data-id="{{ s.id }}"
+              data-host="{{ s.host }}"
+              data-port="{{ s.port }}"
+              data-username="{{ s.username }}"
+              data-folders="{{ s.folders or 'INBOX' }}"
+              data-description="{{ s.description or '' }}"
               title="Editar"
               aria-label="Editar"
             >
               <i class="fas fa-pen" aria-hidden="true"></i>
-            </a>
+            </button>
             <button
               class="btn-red delete-imap-btn ml-03 btn-imap-action btn-imap-small"
               data-id="{{ s.id }}"
@@ -519,35 +524,41 @@
 
 <script type="application/json" id="imap2BuzonFolderCatalog">{{ buzon_folder_catalog|tojson }}</script>
 
-<div class="admin-card mt-1 import-export-card">
-  <h3 class="import-export-title">Importar / Exportar Configuración</h3>
-
-  <div class="import-export-row-line import-export-export-row">
-    <div class="import-export-field">
-        <input type="text" name="export_security_code" id="exportSecurityCode" placeholder="Código secreto para Exportar" autocomplete="off" aria-label="Código secreto para Exportar">
-    </div>
-    <button type="button" class="btn-blue import-export-action-btn" id="btnExportConfig">Descargar</button>
-  </div>
-
-  {# Formulario de Importación #}
-  <form action="{{ url_for('admin_bp.import_config') }}" method="POST" enctype="multipart/form-data" class="import-export-row-line import-export-import-row" id="importConfigForm">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-    <div class="import-export-field import-export-file-field">
-      <label for="configFile" id="configFileTrigger" class="import-export-file-trigger" title="Subir archivo JSON" aria-label="Subir archivo JSON">
-        <i class="fas fa-upload import-export-file-trigger-icon" aria-hidden="true"></i>
-        <span class="import-export-file-trigger-text" id="configFileTriggerText">Subir archivo</span>
-      </label>
-      <input type="file" name="config_file" id="configFile" class="import-export-file-input" accept=".json" required autocomplete="off">
-    </div>
-    <div class="import-export-field">
-      <input type="text" name="security_code" id="securityCode" required placeholder="Código secreto para Importar" autocomplete="off" aria-label="Código secreto para Importar">
-    </div>
-    <button type="submit" class="btn-green import-export-action-btn">Subir</button>
-  </form>
-
-</div>
 
 </div> {# Fin contenedor principal .container #}
+
+<div id="editImapModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
+  <div class="admin-card regex-filtro-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editImapTitle">
+    <button type="button" class="regex-filtro-edit-close" data-close-modal="editImapModal" aria-label="Cerrar">&times;</button>
+    <h3 id="editImapTitle" class="m-0 mb-1 text-center">Editar Servidor IMAP</h3>
+    <form id="editImapForm">
+      <input type="hidden" id="editImapId" value="">
+      <label for="editImapDescription">Descripción (opcional)</label>
+      <input type="text" id="editImapDescription" autocomplete="off">
+      <div class="observer-edit-host-port">
+        <div>
+          <label for="editImapHost">Host del servidor</label>
+          <input type="text" id="editImapHost" required autocomplete="off">
+        </div>
+        <div>
+          <label for="editImapPort">Puerto</label>
+          <input type="number" id="editImapPort" value="993" autocomplete="off">
+        </div>
+      </div>
+      <label for="editImapUser">Usuario</label>
+      <input type="text" id="editImapUser" required autocomplete="username">
+      <label for="editImapPassword">Contraseña</label>
+      <input type="password" id="editImapPassword" placeholder="Déjala vacía si no la cambias" autocomplete="new-password">
+      <label for="editImapFolders">Carpetas</label>
+      <input type="text" id="editImapFolders" autocomplete="off">
+      <p id="editImapError" class="regex-filtro-edit-error" hidden></p>
+      <div class="regex-filtro-edit-actions">
+        <button type="button" class="btn-blue" data-close-modal="editImapModal">Cancelar</button>
+        <button type="submit" class="btn-green">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <div id="buzonOffModal" class="modal-overlay buzon-off-modal d-none" role="dialog" aria-modal="true" aria-labelledby="buzonOffTitle">
   <div class="admin-card">
@@ -560,10 +571,10 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/admin_imap.js') }}?v=20261101-imap-link" defer></script>
+<script src="{{ url_for('static', filename='js/admin_imap.js') }}?v=20261206-imap-modal" defer></script>
 <script src="{{ url_for('static', filename='js/admin_imap2.js') }}?v=20261101-imap-link" defer></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
 <script src="{{ url_for('static', filename='js/admin_dashboard.js') }}?v=20261203-buzon-off" defer></script>
 {% endblock %}

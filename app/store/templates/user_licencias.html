@@ -97,7 +97,7 @@
           <span class="user-lic-caducidad-notify-bar__lead-text">Push / navegador</span>
         </label>
         <label class="user-lic-caducidad-notify-bar__check" title="Correos de la tienda (sincronizado con admin)">
-          <input type="checkbox" id="userLicNotifyEmailEnabled" name="userLicNotifyEmailEnabled" autocomplete="off"{% if (notify_prefs or {}).get('email_notify_enabled', True) %} checked{% endif %}>
+          <input type="checkbox" id="userLicNotifyEmailEnabled" name="userLicNotifyEmailEnabled" autocomplete="off"{% if (notify_prefs or {}).get('email_notify_enabled') %} checked{% endif %}{% if (notify_prefs or {}).get('email_address_valid') is sameas false %} disabled title="El envío queda apagado hasta que haya un correo válido."{% endif %}>
           <span class="user-lic-caducidad-notify-bar__lead-text">Envío email notificaciones</span>
         </label>
         <label class="user-lic-caducidad-notify-bar__check" title="Vibrar al recibir un aviso (móvil)">
@@ -249,10 +249,10 @@
 {% block scripts %}
 {{ super() }}
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
-<script src="{{ url_for('store_bp.static', filename='js/licencias_shared.js') }}?v={{ licencias_static_version }}" defer></script>
+<script src="{{ url_for('store_bp.static', filename='js/licencias_shared.js') }}?v={{ licencias_static_version }}-correo-valido" defer></script>
   <div id="storeFrontUiPrefsJson" hidden class="embedded-page-json">{{ (store_front_ui_prefs or {})|tojson }}</div>
   <div id="storeFrontPrefsScope" hidden data-user-id="{{ current_user.id if current_user else '' }}" data-persist-server="1"></div>
-  <script src="{{ url_for('store_bp.static', filename='js/user_licencias.js') }}?v={{ licencias_static_version }}" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/user_licencias.js') }}?v={{ licencias_static_version }}-correo-valido" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/license_report_photos.js') }}?v={{ licencias_static_version }}" defer></script>
 {% if session.get('logged_in') and current_user and not is_admin %}
 <div id="anuncioEntryDismissScope" hidden data-user-id="{{ current_user.id }}"></div>

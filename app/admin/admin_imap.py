@@ -14,6 +14,7 @@ from app.services.imap_service import (
 )
 from app.admin.decorators import admin_required
 from urllib.parse import unquote, urlparse
+from sqlalchemy.exc import IntegrityError
 
 @admin_bp.route("/manage_imap", methods=["POST"])
 @admin_required
@@ -66,11 +67,63 @@ def test_imap(server_id):
 
     return redirect(url_for("admin_bp.dashboard"))
 
+def _imap_public_dict(server):
+    return {
+        "id": server.id,
+        "host": server.host,
+        "port": server.port,
+        "username": server.username,
+        "folders": server.folders,
+        "enabled": server.enabled,
+        "description": server.description or "",
+    }
+
+
 @admin_bp.route("/edit_imap/<int:server_id>", methods=["GET"])
 @admin_required
 def edit_imap(server_id):
-    srv = IMAPServer.query.get_or_404(server_id)
-    return render_template("edit_imap.html", srv=srv)
+    return redirect(url_for("admin_bp.dashboard"))
+
+
+@admin_bp.route("/update_imap_ajax", methods=["POST"])
+@admin_required
+def update_imap_ajax():
+    data = request.get_json(silent=True) or {}
+    try:
+        server_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Servidor no encontrado"}), 404
+    srv = IMAPServer.query.get(server_id)
+    if not srv:
+        return jsonify({"status": "error", "message": "Servidor no encontrado"}), 404
+    host = str(data.get("host") or "").strip()
+    username = str(data.get("username") or "").strip()
+    if not host:
+        return jsonify({"status": "error", "message": "El host del servidor es obligatorio."}), 400
+    if not username:
+        return jsonify({"status": "error", "message": "El usuario es obligatorio."}), 400
+    try:
+        port = int(data.get("port") or 993)
+    except (TypeError, ValueError):
+        port = 993
+    try:
+        update_imap_server(
+            server_id,
+            host,
+            port,
+            username,
+            str(data.get("password") or ""),
+            str(data.get("folders") or "INBOX"),
+            description=str(data.get("description") or "").strip() or None,
+        )
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": "Ya existe un servidor con el mismo host, puerto y usuario."}), 400
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Error editando IMAP")
+        return jsonify({"status": "error", "message": "No se pudo guardar el servidor."}), 500
+    return jsonify({"status": "ok", "server": _imap_public_dict(IMAPServer.query.get(server_id))})
 
 # =========== RUTAS AJAX ===========
 
@@ -103,7 +156,8 @@ def search_imap_ajax():
             "port": s.port,
             "username": s.username,
             "folders": s.folders,
-            "enabled": s.enabled
+            "enabled": s.enabled,
+            "description": s.description or ""
         })
     return jsonify({"status": "ok", "servers": data})
 
@@ -132,7 +186,8 @@ def delete_imap_ajax():
                 "port": s.port,
                 "username": s.username,
                 "folders": s.folders,
-                "enabled": s.enabled
+                "enabled": s.enabled,
+                "description": s.description or ""
             })
         return jsonify({"status": "ok", "servers": data_out})
     except Exception as e:
@@ -195,7 +250,8 @@ def toggle_imap_ajax():
                 "port": s.port,
                 "username": s.username,
                 "folders": s.folders,
-                "enabled": s.enabled
+                "enabled": s.enabled,
+                "description": s.description or ""
             })
         return jsonify({"status": "ok", "servers": data_out})
     except Exception as e:
@@ -238,7 +294,8 @@ def create_imap_ajax():
                 "port": s.port,
                 "username": s.username,
                 "folders": s.folders,
-                "enabled": s.enabled
+                "enabled": s.enabled,
+                "description": s.description or ""
             })
         return jsonify({"status": "ok", "servers": servers_data})
     except Exception as e:

@@ -117,6 +117,91 @@ def backups_directory(app=None) -> Path:
     return bd
 
 
+_APP_TABLES = ('users', 'services', 'site_settings', 'regexes')
+
+
+def validate_sqlite_snapshot(path: str) -> tuple[bool, str]:
+    """Confirma que el archivo es un SQLite íntegro de esta aplicación."""
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        return False, 'No se pudo leer el archivo.'
+    if size < 100:
+        return False, 'El archivo está vacío o no es una base SQLite.'
+    try:
+        with open(path, 'rb') as fh:
+            header = fh.read(16)
+    except OSError:
+        return False, 'No se pudo leer el archivo.'
+    if not header.startswith(b'SQLite format 3\x00'):
+        return False, 'El archivo no es una base SQLite.'
+    try:
+        uri = Path(path).resolve().as_uri() + '?mode=ro'
+        con = sqlite3.connect(uri, uri=True)
+        try:
+            row = con.execute('PRAGMA integrity_check').fetchone()
+            if not row or row[0] != 'ok':
+                return False, 'La copia no pasa la revisión de integridad.'
+            names = {
+                r[0]
+                for r in con.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return False, 'No se pudo abrir la base SQLite.'
+    missing = [name for name in _APP_TABLES if name not in names]
+    if missing:
+        return False, 'La copia no contiene las tablas de esta aplicación.'
+    return True, 'ok'
+
+
+def replace_sqlite_file(src: str, dest: str) -> None:
+    """Sustituye el archivo SQLite de destino y quita WAL/SHM viejos."""
+    shutil.copyfile(src, dest)
+    _remove_sqlite_wal_shm(dest)
+
+
+def accept_uploaded_sqlite(file_storage, app=None) -> tuple[bool, str]:
+    """
+    Guarda un .db subido como manual_*.db después de validarlo.
+    No modifica la base activa. Retorna (éxito, nombre_o_error).
+    """
+    app = app or current_app
+    raw_name = (getattr(file_storage, 'filename', None) or '').strip()
+    if not raw_name.lower().endswith('.db'):
+        return False, 'Sube un archivo .db de SQLite.'
+    bd = backups_directory(app)
+    ts = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
+    tmp = bd / f'.upload_{ts}.part'
+    final_name = f'manual_{ts}.db'
+    final = bd / final_name
+    try:
+        file_storage.save(str(tmp))
+        ok, msg = validate_sqlite_snapshot(str(tmp))
+        if not ok:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            return False, msg
+        if final.exists():
+            final_name = f'manual_{ts}_{os.getpid()}.db'
+            final = bd / final_name
+        os.replace(str(tmp), str(final))
+        return True, final_name
+    except Exception:
+        log.exception('No se pudo guardar la copia subida')
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
+        return False, 'No se pudo guardar la copia subida.'
+
+
 def _sqlite_backup_file(src_path: str, dest_path: str) -> None:
     """Copia segura con API backup (coherente incluso con WAL)."""
     Path(os.path.dirname(dest_path)).mkdir(parents=True, exist_ok=True)
@@ -331,6 +416,10 @@ def restore_from_backup_file(filename: str, app=None) -> tuple[bool, str]:
     if not dest:
         return False, 'La base de datos no es SQLite o no hay ruta configurada.'
 
+    ok_snap, why = validate_sqlite_snapshot(str(src))
+    if not ok_snap:
+        return False, why
+
     stamp = datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')
     guardian: str | None = None
     if os.path.isfile(dest):
@@ -345,8 +434,7 @@ def restore_from_backup_file(filename: str, app=None) -> tuple[bool, str]:
 
         db.session.remove()
         db.engine.dispose()
-        shutil.copyfile(str(src), dest)
-        _remove_sqlite_wal_shm(dest)
+        replace_sqlite_file(str(src), dest)
         db.session.remove()
         db.engine.dispose()
         msg = (
@@ -432,3 +520,50 @@ def delete_all_backups_except_latest(app=None) -> tuple[bool, str]:
 def scheduled_backup_tick(app=None):
     """Llamada desde APScheduler (diaria)."""
     create_auto_backup_now(app)
+
+
+def _human_size(n):
+    n = float(n or 0)
+    for unit in ('B', 'KB', 'MB', 'GB'):
+        if n < 1024.0:
+            return f'{n:.1f} {unit}'
+        n /= 1024.0
+    return f'{n:.1f} TB'
+
+
+def _mtime_colombia_12h(mtime_unix: float) -> str:
+    from app.utils.timezone import utc_to_colombia
+
+    utc_dt = datetime.fromtimestamp(mtime_unix, tz=timezone.utc)
+    co = utc_to_colombia(utc_dt)
+    h12 = co.hour % 12 or 12
+    am_pm = 'p. m.' if co.hour >= 12 else 'a. m.'
+    return f'{co.year:04d}-{co.month:02d}-{co.day:02d} {h12}:{co.strftime("%M")} {am_pm}'
+
+
+def _filename_display(fname: str) -> str:
+    if not fname:
+        return fname
+    return re.sub(r'_\d{6}(\.db)$', r'\1', fname, flags=re.IGNORECASE)
+
+
+def backup_panel_context(app=None) -> dict:
+    """Datos del panel de descargas para la plantilla de párrafos."""
+    app = app or current_app
+    rows = list_backup_files(app)
+    backups = []
+    for row in rows:
+        backups.append({
+            **row,
+            'name_display': _filename_display(row['name']),
+            'size_h': _human_size(row['size']),
+            'mtime_h': _mtime_colombia_12h(row['mtime']),
+            'kind': 'auto' if row['name'].startswith('auto_') else 'manual',
+        })
+    sqlite_path = get_resolved_sqlite_database_path(app)
+    uri = (app.config.get('SQLALCHEMY_DATABASE_URI') or '')
+    is_sqlite = sqlite_path is not None and uri.lower().startswith('sqlite')
+    return {
+        'backups': backups,
+        'is_sqlite': is_sqlite,
+    }

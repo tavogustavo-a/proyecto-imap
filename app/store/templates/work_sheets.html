@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Hojas de Cálculo{% endblock %}
 
@@ -69,7 +69,7 @@
         <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
       </div>
       {% include 'includes/admin_menu_primary_links.html' %}
-      <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+      <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
     </div>
 
     <!-- Modal Menú3 para administradores (Licencias) -->
@@ -208,5 +208,5 @@
   <script src="{{ url_for('store_bp.static', filename='js/admin_work_sheets.js') }}?v=20261203-prueba-300" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}?v=20261101-menu-hojas" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
 {% endblock %} 

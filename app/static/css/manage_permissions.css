@@ -4,6 +4,18 @@
 .perm-page .admin-card {
   max-width: 100% !important;
 }
+.usuarios-page .usuarios-gestion-permisos {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+}
+.usuarios-page .usuarios-gestion-permisos > .admin-card {
+  width: max-content !important;
+  max-width: calc(100vw - 1.5rem) !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
 
 .permissions-table-container {
   overflow-x: auto;
@@ -22,7 +34,7 @@
 
 .perm-page .permissions-table th,
 .perm-page .permissions-table td {
-  border-right: 1px solid #d5d8e0;
+  border-right: 2px solid rgba(17, 17, 17, 0.32);
 }
 
 .perm-page .permissions-table th {
@@ -99,6 +111,24 @@
   max-width: none;
   vertical-align: middle;
 }
+.perm-support-chat-select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 1.7rem;
+  min-width: 9.2rem;
+  max-width: 11rem;
+  border: none;
+  border-radius: 6px;
+  background: #1e3a8a;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0 0.55rem;
+  box-sizing: border-box;
+  cursor: pointer;
+  text-align: center;
+  text-align-last: center;
+}
 
 .permissions-table th:first-child {
   background: var(--ui-static-1);
@@ -116,7 +146,7 @@
 
 .permissions-table td {
   padding: 0.1rem 0.4rem;
-  border-bottom: 1px solid #e4e7ee;
+  border-bottom: 2px solid rgba(17, 17, 17, 0.28);
   line-height: 1.15;
   vertical-align: middle;
 }
@@ -171,8 +201,9 @@
 .perm-page .usuarios-per-page-select {
   min-width: 5.5rem;
   width: auto;
-  border-radius: 999px;
-  padding: 0.35rem 0.7rem;
+  height: 36px;
+  border-radius: 4px;
+  padding: 0 10px;
   border: 1px solid #ccc;
   background: #fff;
   flex: 0 0 auto;
@@ -350,7 +381,8 @@
 }
 
 /* Estilos para la tabla de precios por usuario - usa los mismos estilos que permissions-table */
-#user-prices-table {
+#user-prices-table,
+#user-roles-table {
   width: max-content;
   min-width: 0;
   border-collapse: collapse;
@@ -374,6 +406,127 @@
 #user-prices-table th:nth-child(3),
 #user-prices-table td:nth-child(3) {
   min-width: 8rem;
+}
+#user-prices-table th:nth-child(4),
+#user-prices-table td:nth-child(4) {
+  min-width: 11rem;
+  white-space: nowrap;
+}
+.user-roles-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.28rem;
+  width: max-content;
+  margin: 0 auto;
+}
+.user-roles-productos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+}
+.user-roles-stack .perm-support-chat-select {
+  min-width: 8.5rem;
+  max-width: 10.5rem;
+}
+.global-roles-modal,
+.global-price-modal {
+  width: min(28rem, calc(100vw - 1.5rem));
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+}
+.global-roles-create,
+.global-price-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+}
+.global-roles-create input,
+.global-price-form input,
+#globalProductsSearch {
+  width: min(16rem, 100%);
+  height: 36px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 0 10px;
+  box-sizing: border-box;
+}
+.global-roles-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+}
+.global-roles-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+}
+.global-products-overlay {
+  z-index: 11100;
+}
+.global-price-overlay {
+  z-index: 11200;
+}
+.global-products-modal {
+  width: min(42rem, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: min(84vh, 40rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  background: #fff;
+}
+.global-products-modal .edit-role-table-wrapper {
+  overflow: auto;
+  max-height: 26rem;
+}
+.global-products-modal .edit-role-products-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 2px solid #111;
+  font-size: 14px;
+}
+.global-products-modal .edit-role-products-table th {
+  background: #1e3a8a;
+  color: #fff;
+  text-align: center;
+  padding: 0.45rem;
+}
+.global-products-modal .edit-role-products-table td {
+  padding: 0.4rem 0.55rem;
+  text-align: center;
+  border-top: 1px solid #d5d8e0;
+}
+.global-products-modal .edit-role-products-table td.edit-role-product-cell {
+  text-align: left;
+}
+.global-products-modal .edit-role-products-table tbody tr:nth-child(odd) td {
+  background: #fff;
+}
+.global-products-modal .edit-role-products-table tbody tr:nth-child(even) td {
+  background: #e4e7ee;
+}
+.global-product-price {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.user-roles-productos-label {
+  font-size: 0.86rem;
+  color: #222;
+  white-space: nowrap;
 }
 
 #user-prices-table thead {
@@ -400,7 +553,7 @@
 
 #user-prices-table td {
   padding: 0.16rem 0.4rem;
-  border-bottom: 1px solid #e4e7ee;
+  border-bottom: 2px solid rgba(17, 17, 17, 0.28);
   line-height: 1.15;
   vertical-align: middle;
 }
@@ -421,6 +574,41 @@
   font-weight: 500;
 }
 
+.perm-config-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.16rem;
+  width: max-content;
+  margin: 0 auto;
+  padding: 0.12rem 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+.perm-config-row {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  white-space: nowrap;
+}
+.perm-config-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+.perm-config-label {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #222;
+  cursor: pointer;
+}
+.perm-config-stack .user-roles-productos {
+  margin-top: 0.2rem;
+}
 .user-price-type-checkbox {
   width: 18px;
   height: 18px;
@@ -448,9 +636,9 @@
   width: max-content;
   max-width: none;
   margin: 0 auto;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #f8fafc;
+  border: none;
+  border-radius: 0;
+  background: transparent;
 }
 
 #user-prices-table .user-prices-tipo-row {
@@ -1085,6 +1273,14 @@ button.info-icon.info-icon-square {
   padding: 0.45rem 0.35rem;
 }
 
+.user-proveedor-modal-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
 .user-proveedor-modal-status {
   font-size: 0.8rem;
   margin-top: 0.35rem;

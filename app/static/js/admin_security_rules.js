@@ -5,9 +5,62 @@ document.addEventListener('DOMContentLoaded', function () {
     const searchInput = document.getElementById('securityRuleSearchInput');
     const clearBtn = document.getElementById('clearSecurityRuleSearchBtn');
     
-    // Formulario de creación (el POST sigue siendo tradicional por ahora)
-
     const rulesById = new Map();
+    const createRuleForm = document.getElementById('createSecurityRuleForm');
+    const createRuleError = document.getElementById('createSecurityRuleError');
+
+    function showCreateRuleError(message) {
+        if (!createRuleError) return;
+        if (!message) {
+            createRuleError.textContent = '';
+            createRuleError.hidden = true;
+            return;
+        }
+        createRuleError.textContent = message;
+        createRuleError.hidden = false;
+    }
+
+    if (createRuleForm) {
+        createRuleForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            showCreateRuleError('');
+            const submitBtn = createRuleForm.querySelector('button[type="submit"]');
+            if (submitBtn) submitBtn.disabled = true;
+            fetch('/admin/create_security_rule_ajax', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    sender: document.getElementById('newRuleSender').value,
+                    description: document.getElementById('newRuleDescription').value,
+                    trigger_pattern: document.getElementById('newRuleTriggerPattern').value,
+                    observer_pattern: document.getElementById('newRuleObserverPattern').value
+                })
+            })
+            .then(function (res) {
+                return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+            })
+            .then(function (result) {
+                if (!result.ok || !result.data || result.data.status !== 'ok') {
+                    showCreateRuleError((result.data && result.data.message) || 'No se pudo crear la regla.');
+                    return;
+                }
+                renderSecurityRules(result.data.rules || []);
+                document.getElementById('newRuleSender').value = '';
+                document.getElementById('newRuleDescription').value = '';
+                document.getElementById('newRuleTriggerPattern').value = '';
+                document.getElementById('newRuleObserverPattern').value = '';
+            })
+            .catch(function () {
+                showCreateRuleError('No se pudo crear la regla.');
+            })
+            .finally(function () {
+                if (submitBtn) submitBtn.disabled = false;
+            });
+        });
+    }
 
     function renderSecurityRules(rules) {
         if (!rulesListContainer) return;

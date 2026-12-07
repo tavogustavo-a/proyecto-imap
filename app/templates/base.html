@@ -12,7 +12,7 @@
   {% endblock %}
 
   <link rel="icon" href="{{ url_for('static', filename='images/favicon.svg') }}?v=20241220" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=20261206-logs-btn">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}?v=20261207-secreto-cuadrado">
   <style id="ui-chrome-vars">
     :root {
       --ui-static-1: {{ ui_chrome.static1 if ui_chrome is defined else '#1e3a8a' }};
@@ -49,7 +49,10 @@
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         {% for category, msg in messages %}
+          {% if request.blueprint == 'subuser_bp' and 'tipo de precio configurado' in msg %}
+          {% else %}
           <div class="flash-message {{ category }}">{{ msg }}</div>
+          {% endif %}
         {% endfor %}
       {% endif %}
     {% endwith %}
@@ -59,7 +62,7 @@
 
   {% include 'includes/site_footer.html' %}
 
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/ui_chrome.css') }}?v=20261112-codigos-gap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ui_chrome.css') }}?v=20261207-roles-tabla">
 
   {% if is_admin %}
   {% include 'includes/footer_social_links_modal.html' %}
@@ -73,14 +76,16 @@
   
   <script src="{{ url_for('static', filename='js/session_back_check.js') }}?v=20261018-session-back"></script>
   <script src="{{ url_for('static', filename='js/register_service_worker.js') }}?v=20260730-csp" defer></script>
-  <script src="{{ url_for('static', filename='js/main.js') }}?v=20261117-light-default" defer></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}?v=20261206-servicio-cancelar" defer></script>
   <script src="{{ url_for('static', filename='js/loading_overlay.js') }}?v=20260730-csp" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/store_fetch_json.js') }}?v=20260610" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/store_sse_realtime.js') }}?v=20260622-sse-unified" defer></script>
-  {% if session.get('logged_in') %}
+  {% if session.get('logged_in') and (is_admin or store_live_notices) and request.blueprint != 'subuser_bp' %}
   <script src="{{ url_for('store_bp.static', filename='js/store_user_notifications.js') }}?v=20260728-cuenta-renovar-push" defer></script>
   {% endif %}
+  {% if request.blueprint != 'subuser_bp' %}
   <script src="{{ url_for('store_bp.static', filename='js/store_menu_saldo_realtime.js') }}?v=20260610-fetch" defer></script>
+  {% endif %}
   {% if is_admin %}
   <script src="{{ url_for('static', filename='js/footer_social_links.js') }}?v=20260807-footer-apps" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/admin_archivados_menu_count.js') }}?v=20260622-archived-sse" defer></script>
@@ -89,6 +94,9 @@
 
   {# Bloque para que las plantillas hijas puedan añadir sus propios scripts #}
   <script src="{{ url_for('static', filename='js/state_switch.js') }}?v=20261017-aviso-rojo"></script>
+  {% if session.get('logged_in') %}
+  <script src="{{ url_for('static', filename='js/list_page_sizes.js') }}?v=20261207-permisos-mostrar"></script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

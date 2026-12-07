@@ -3,7 +3,7 @@
 Preferencias de notificaciones de tienda por usuario (cuenta de facturación).
 
 - email / push / in-app: activos por defecto; el cliente los gestiona en Licencias → Notificación.
-- email_notify_enabled se sincroniza con el checkbox admin «Envío email notificaciones».
+- email_notify_enabled es opt-in (apagado por defecto) y lo activa cada cuenta en Notificaciones.
 - vibrate / sound: desactivados por defecto; opt-in.
 - type prefs (JSON): por tipo de aviso; ausente = activo.
 - WhatsApp: solo admin (whatsapp_notify_enabled), no se gestiona aquí.
@@ -71,7 +71,7 @@ def ensure_store_notify_prefs_columns() -> None:
             cols.add(col)
             current_app.logger.info('Esquema: columna %s añadida a users (%s)', col, dialect)
 
-        _add_bool('email_notify_enabled', True)
+        _add_bool('email_notify_enabled', False)
         _add_bool('push_notify_enabled', True)
         _add_bool('inapp_notify_enabled', True)
         _add_bool('notify_vibrate_enabled', False)
@@ -172,12 +172,46 @@ def user_wants_admin_notify_kind(user: User | None, kind: str) -> bool:
     return user_wants_admin_notify_type(user, type_key)
 
 
+def user_has_valid_notify_email(user: User | None) -> bool:
+    """True si la cuenta de facturación tiene un correo con formato válido."""
+    from app.services.email_service import _is_valid_email_address
+
+    billing = _billing_user(user) or user
+    if not billing:
+        return False
+    return _is_valid_email_address((getattr(billing, 'email', None) or '').strip())
+
+
+def _persist_email_notify_off(user: User | None) -> None:
+    """Apaga el envío si el correo falta o no es válido. No reactiva al corregirlo."""
+    billing = _billing_user(user) or user
+    if not billing or not hasattr(billing, 'email_notify_enabled'):
+        return
+    if user_has_valid_notify_email(billing):
+        return
+    if not bool(getattr(billing, 'email_notify_enabled', False)):
+        return
+    billing.email_notify_enabled = False
+    db.session.add(billing)
+    if db.session.new or any(obj is not billing for obj in db.session.dirty):
+        return
+    try:
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        logger.warning('email_notify apagado por correo inválido: %s', exc)
+
+
 def user_email_notify_enabled_flag(user: User | None) -> bool:
-    return _flag(user, 'email_notify_enabled', True)
+    return _flag(user, 'email_notify_enabled', False)
 
 
 def user_receives_email_notifications(user: User | None) -> bool:
-    return user_email_notify_enabled_flag(_billing_user(user))
+    billing = _billing_user(user)
+    if not user_has_valid_notify_email(billing):
+        _persist_email_notify_off(billing)
+        return False
+    return user_email_notify_enabled_flag(billing)
 
 
 def user_receives_push_notifications(user: User | None) -> bool:
@@ -192,9 +226,13 @@ def get_store_notify_prefs(user: User | None) -> dict[str, Any]:
     ensure_store_notify_prefs_columns()
     billing = _billing_user(user)
     types = get_notify_type_prefs(billing or user)
+    if billing and not user_has_valid_notify_email(billing):
+        _persist_email_notify_off(billing)
+    email_ok = user_has_valid_notify_email(billing)
     if not billing:
         return {
-            'email_notify_enabled': True,
+            'email_notify_enabled': False,
+            'email_address_valid': False,
             'push_notify_enabled': True,
             'inapp_notify_enabled': True,
             'notify_vibrate_enabled': False,
@@ -213,7 +251,8 @@ def get_store_notify_prefs(user: User | None) -> dict[str, Any]:
     if from_days > 5:
         from_days = 5
     return {
-        'email_notify_enabled': user_email_notify_enabled_flag(billing),
+        'email_notify_enabled': bool(user_email_notify_enabled_flag(billing) and email_ok),
+        'email_address_valid': email_ok,
         'push_notify_enabled': _flag(billing, 'push_notify_enabled', True),
         'inapp_notify_enabled': _flag(billing, 'inapp_notify_enabled', True),
         'notify_vibrate_enabled': _flag(billing, 'notify_vibrate_enabled', False),
@@ -233,8 +272,19 @@ def set_store_notify_prefs(user: User | None, data: dict[str, Any]) -> tuple[boo
     if not billing:
         return False, 'Usuario no encontrado.', {}
 
+    email_notice = ''
+    email_ok = user_has_valid_notify_email(billing)
     if 'email_notify_enabled' in data:
-        billing.email_notify_enabled = bool(data.get('email_notify_enabled'))
+        want_email = bool(data.get('email_notify_enabled'))
+        if want_email and not email_ok:
+            billing.email_notify_enabled = False
+            email_notice = (
+                'El envío por correo queda apagado hasta que haya un correo válido.'
+            )
+        else:
+            billing.email_notify_enabled = want_email
+    elif not email_ok:
+        billing.email_notify_enabled = False
     if 'push_notify_enabled' in data:
         billing.push_notify_enabled = bool(data.get('push_notify_enabled'))
     if 'inapp_notify_enabled' in data:
@@ -278,4 +328,7 @@ def set_store_notify_prefs(user: User | None, data: dict[str, Any]) -> tuple[boo
         logger.warning('set_store_notify_prefs: %s', ex)
         return False, 'No se pudo guardar.', {}
 
-    return True, '', get_store_notify_prefs(billing)
+    prefs = get_store_notify_prefs(billing)
+    if email_notice:
+        prefs['email_notify_notice'] = email_notice
+    return True, '', prefs

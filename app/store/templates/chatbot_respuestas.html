@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Chat de respuestas o dudas{% endblock %}
 
@@ -23,7 +23,7 @@
       {% if is_admin %}
         {% include 'includes/admin_menu_primary_links.html' %}
         <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-        <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+        <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
         {% include 'includes/store_user_menu_saldo_block.html' %}
       {% else %}
         {% include 'includes/store_user_menu_sidebar_body.html' %}
@@ -131,7 +131,7 @@
 <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
 {% if is_admin %}
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20260611-logout-cookies-label" defer></script>
+<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos?v=20260611-logout-cookies-label" defer></script>
 {% endif %}
 <script src="{{ url_for('store_bp.static', filename='js/chatbot_respuestas.js') }}?v=20260729-chatbot-listen-btn-only" defer></script>
 {% endblock %}

@@ -12,7 +12,6 @@ document.addEventListener("DOMContentLoaded", function() {
   const createUserBtn = document.getElementById("createUserBtn");
   const newUsername = document.getElementById("newUsername");
   const newUserPassword = document.getElementById("newUserPassword");
-  const newUserColor = document.getElementById("newUserColor");
   const newUserPosition = document.getElementById("newUserPosition");
   const newUserCanSearchAny = document.getElementById("newUserCanSearchAny");
   const toggleNewPass = document.getElementById("toggleNewPass");
@@ -173,7 +172,7 @@ document.addEventListener("DOMContentLoaded", function() {
       e.preventDefault();
       const usernameVal = newUsername.value.trim();
       const passwordVal = newUserPassword.value;
-      const colorVal = newUserColor.value.trim() || "#ffffff";
+      const colorVal = "#ffffff";
       const positionVal = newUserPosition.value.trim() || "1";
       const canSearch = newUserCanSearchAny.checked;
       const fullNameVal = newUserFullName.value.trim();
@@ -222,7 +221,6 @@ document.addEventListener("DOMContentLoaded", function() {
           // limpiar
           newUsername.value = "";
           newUserPassword.value = "";
-          newUserColor.value = "#ffffff";
           newUserPosition.value = "1";
           newUserCanSearchAny.checked = false;
           newUserFullName.value = "";
@@ -273,14 +271,12 @@ document.addEventListener("DOMContentLoaded", function() {
       const positionVal = editUserPosition.value.trim() || "1";
       const canSearch = editUserCanSearchAny.checked;
       const canCreateSub = editUserCanCreateSubusers.checked;
-      const editUserCanAddOwnEmails = document.getElementById("editUserCanAddOwnEmails");
-      const canAddOwnEmails = editUserCanAddOwnEmails ? editUserCanAddOwnEmails.checked : false;
       const editUserCanBulkDeleteEmails = document.getElementById("editUserCanBulkDeleteEmails");
       const canBulkDeleteEmails = editUserCanBulkDeleteEmails ? editUserCanBulkDeleteEmails.checked : false;
       const editUserCanManage2FAEmails = document.getElementById("editUserCanManage2FAEmails");
       const canManage2FAEmails = editUserCanManage2FAEmails ? editUserCanManage2FAEmails.checked : false;
-      const editUserEmailNotifyEnabled = document.getElementById("editUserEmailNotifyEnabled");
-      const emailNotifyEnabled = editUserEmailNotifyEnabled ? editUserEmailNotifyEnabled.checked : true;
+      const supportChatEl = document.getElementById("editUserSupportChat");
+      const supportChat = supportChatEl ? supportChatEl.value : "";
       const fullNameVal = editUserFullName.value.trim();
       const phoneVal = editUserPhone.value.trim();
       const emailVal = editUserEmail.value.trim();
@@ -302,10 +298,11 @@ document.addEventListener("DOMContentLoaded", function() {
         position: positionVal,
         can_search_any: canSearch,
         can_create_subusers: canCreateSub,
-        can_add_own_emails: canAddOwnEmails,
         can_bulk_delete_emails: canBulkDeleteEmails,
         can_manage_2fa_emails: canManage2FAEmails,
-        email_notify_enabled: emailNotifyEnabled,
+        is_support: supportChat === "soporte",
+        can_chat: supportChat === "chat" || supportChat === "chat-sub",
+        can_manage_subusers: supportChat === "chat-sub",
         full_name: fullNameVal,
         phone: phoneVal,
         email: emailVal
@@ -342,6 +339,19 @@ document.addEventListener("DOMContentLoaded", function() {
     });
   }
 
+  const editUserAdminToolsBtn = document.getElementById("editUserAdminToolsBtn");
+  if (editUserAdminToolsBtn) {
+    editUserAdminToolsBtn.addEventListener("click", function () {
+      const userId = parseInt(editUserId.value, 10);
+      const username = editUserUsername.value.trim();
+      if (!userId || !window.AdminToolsModal) return;
+      window.AdminToolsModal.open(
+        { id: userId, username: username },
+        { type: "all", title: "Herramientas admin" }
+      );
+    });
+  }
+
   // Cancelar edición
   if (editUserCancelBtn) {
     editUserCancelBtn.addEventListener("click", function() {
@@ -366,50 +376,6 @@ document.addEventListener("DOMContentLoaded", function() {
   // Delegación de eventos optimizada en el contenedor de usuarios
   userListContainer.addEventListener("click", function(e) {
     const target = e.target;
-
-    // Duplicar usuario (icono junto al nombre)
-    const duplicateBtn = target.classList.contains("duplicate-user-btn")
-      ? target
-      : target.closest(".duplicate-user-btn");
-    if (duplicateBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (duplicateBtn.disabled) return;
-
-      const userId = duplicateBtn.getAttribute("data-id");
-      const username = duplicateBtn.getAttribute("data-username") || "";
-      if (!confirm(`¿Estás seguro de duplicar el usuario "${username}"?`)) {
-        return;
-      }
-
-      duplicateBtn.disabled = true;
-      fetch("/admin/duplicate_user_ajax", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": getCsrfToken()
-        },
-        body: JSON.stringify({ user_id: parseInt(userId) })
-      })
-      .then(res => res.json())
-      .then(data => {
-        if (data.status === "ok") {
-          fetchUsers(currentPage);
-          if (data.message) alert(data.message);
-        } else {
-          alert("Error: " + data.message);
-        }
-      })
-      .catch(err => {
-        console.error("Error duplicateUser:", err);
-        alert("Error al duplicar el usuario. Intenta nuevamente.");
-      })
-      .finally(() => {
-        duplicateBtn.disabled = false;
-      });
-      return;
-    }
 
     // Toggle user On/Off
     const toggleBtn = target.closest(".toggle-user");
@@ -523,9 +489,9 @@ document.addEventListener("DOMContentLoaded", function() {
       const canBulkDeleteEmails = (target.getAttribute("data-canbulkdeleteemails") === "true");
       const canManage2FAEmailsAttr = target.getAttribute("data-canmanage2faemails");
       const canManage2FAEmails = (canManage2FAEmailsAttr === "true");
-      const emailNotifyAttr = target.getAttribute("data-emailnotifyenabled");
-      // Por defecto activo si el atributo no viene (usuarios antiguos)
-      const emailNotifyEnabled = emailNotifyAttr !== "false";
+      const isSupport = target.getAttribute("data-issupport") === "true";
+      const canChat = target.getAttribute("data-canchat") === "true";
+      const canManageSubusers = target.getAttribute("data-canmanagesubusers") === "true";
       const fullName = target.getAttribute("data-fullname") || "";
       const phone = target.getAttribute("data-phone") || "";
       const email = target.getAttribute("data-email") || "";
@@ -543,8 +509,13 @@ document.addEventListener("DOMContentLoaded", function() {
       if (editUserCanBulkDeleteEmailsCheckbox) editUserCanBulkDeleteEmailsCheckbox.checked = canBulkDeleteEmails;
       const editUserCanManage2FAEmailsCheckbox = document.getElementById("editUserCanManage2FAEmails");
       if (editUserCanManage2FAEmailsCheckbox) editUserCanManage2FAEmailsCheckbox.checked = canManage2FAEmails;
-      const editUserEmailNotifyEnabledCheckbox = document.getElementById("editUserEmailNotifyEnabled");
-      if (editUserEmailNotifyEnabledCheckbox) editUserEmailNotifyEnabledCheckbox.checked = emailNotifyEnabled;
+      const editUserSupportChat = document.getElementById("editUserSupportChat");
+      if (editUserSupportChat) {
+        if (isSupport) editUserSupportChat.value = "soporte";
+        else if (canManageSubusers) editUserSupportChat.value = "chat-sub";
+        else if (canChat) editUserSupportChat.value = "chat";
+        else editUserSupportChat.value = "";
+      }
       editUserFullName.value = fullName;
       editUserPhone.value = phone;
       editUserEmail.value = email;
@@ -598,9 +569,9 @@ document.addEventListener("DOMContentLoaded", function() {
       userItem.dataset.userColor = escapeHtml(u.color || '#ffffff');
       
       // Aplicar colores usando CSS custom properties (sin estilos inline)
-      const userBgColor = u.color || "#ffffff";
-      userItem.style.setProperty('--user-bg-color', userBgColor);
-      userItem.style.setProperty('--user-text-color', '#333333');
+      const rawColor = String(u.color || '').trim().toLowerCase();
+      const hasStripe = rawColor && rawColor !== '#fff' && rawColor !== '#ffffff' && rawColor !== 'white';
+      userItem.style.setProperty('--user-bg-color', hasStripe ? (u.color || '').trim() : 'transparent');
       
       const rowInner = document.createElement('div');
       rowInner.className = 'user-item-row';
@@ -610,18 +581,6 @@ document.addEventListener("DOMContentLoaded", function() {
       const strong = document.createElement('strong');
       strong.textContent = escapeHtml(u.username);
       usernameDiv.appendChild(strong);
-
-      // Icono pequeño para duplicar la configuración del usuario
-      const duplicateBtn = document.createElement('button');
-      duplicateBtn.type = 'button';
-      duplicateBtn.className = 'duplicate-user-btn';
-      duplicateBtn.dataset.id = u.id;
-      duplicateBtn.dataset.username = escapeHtml(u.username || '');
-      duplicateBtn.title = 'Duplicar usuario (copia su configuración)';
-      const duplicateIcon = document.createElement('i');
-      duplicateIcon.classList.add('fas', 'fa-clone');
-      duplicateBtn.appendChild(duplicateIcon);
-      usernameDiv.appendChild(duplicateBtn);
 
       rowInner.appendChild(usernameDiv);
       
@@ -653,6 +612,16 @@ document.addEventListener("DOMContentLoaded", function() {
       emailBtn.textContent = 'Email';
       actionsDiv.appendChild(emailBtn);
       
+      const editWrap = document.createElement('span');
+      editWrap.className = 'user-edit-wrap';
+      const positionBadge = document.createElement('span');
+      positionBadge.className = 'user-position-badge';
+      const positionText = u.position != null && String(u.position).trim() !== '' ? String(u.position) : '';
+      positionBadge.textContent = positionText;
+      if (!positionText) positionBadge.hidden = true;
+      positionBadge.title = 'Posición';
+      editWrap.appendChild(positionBadge);
+
       // Botón Editar
       const editBtn = document.createElement('button');
       editBtn.className = 'btn-orange edit-user-btn row-icon-btn';
@@ -665,7 +634,9 @@ document.addEventListener("DOMContentLoaded", function() {
       editBtn.dataset.canaddownemails = (u.can_add_own_emails === true) ? 'true' : 'false';
       editBtn.dataset.canbulkdeleteemails = (u.can_bulk_delete_emails === true) ? 'true' : 'false';
       editBtn.dataset.canmanage2faemails = (u.can_manage_2fa_emails === true) ? 'true' : 'false';
-      editBtn.dataset.emailnotifyenabled = (u.email_notify_enabled === false) ? 'false' : 'true';
+      editBtn.dataset.issupport = (u.is_support === true) ? 'true' : 'false';
+      editBtn.dataset.canchat = (u.can_chat === true) ? 'true' : 'false';
+      editBtn.dataset.canmanagesubusers = (u.can_manage_subusers === true) ? 'true' : 'false';
       editBtn.dataset.fullname = escapeHtml(u.full_name || '');
       editBtn.dataset.phone = escapeHtml(u.phone || '');
       editBtn.dataset.email = escapeHtml(u.email || '');
@@ -675,7 +646,8 @@ document.addEventListener("DOMContentLoaded", function() {
       editIcon.className = 'fas fa-pen';
       editIcon.setAttribute('aria-hidden', 'true');
       editBtn.appendChild(editIcon);
-      actionsDiv.appendChild(editBtn);
+      editWrap.appendChild(editBtn);
+      actionsDiv.appendChild(editWrap);
       
       // Botón Eliminar
       const deleteBtn = document.createElement('button');

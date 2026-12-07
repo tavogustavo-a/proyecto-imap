@@ -1,5 +1,67 @@
 // Guardar y alternar modo de párrafos sin recargar la página
 document.addEventListener("DOMContentLoaded", function () {
+  const backupInfoModal = document.getElementById("backupInfoModal");
+  const backupInfoBtn = document.getElementById("btnBackupInfo");
+  function closeBackupInfo() {
+    if (backupInfoModal) backupInfoModal.classList.add("d-none");
+  }
+  if (backupInfoBtn && backupInfoModal) {
+    backupInfoBtn.addEventListener("click", function () {
+      backupInfoModal.classList.remove("d-none");
+    });
+  }
+  const backupInfoClose = document.getElementById("backupInfoClose");
+  const backupInfoCancel = document.getElementById("backupInfoCancel");
+  if (backupInfoClose) backupInfoClose.addEventListener("click", closeBackupInfo);
+  if (backupInfoCancel) backupInfoCancel.addEventListener("click", closeBackupInfo);
+  if (backupInfoModal) {
+    backupInfoModal.addEventListener("click", function (event) {
+      if (event.target === backupInfoModal) closeBackupInfo();
+    });
+  }
+
+  document.querySelectorAll("[data-export-url]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const input = document.getElementById(button.getAttribute("data-export-input"));
+      const code = input ? input.value.trim() : "";
+      if (!code) {
+        alert("Por favor, ingresa el código secreto para exportar.");
+        if (input) input.focus();
+        return;
+      }
+      const url = button.getAttribute("data-export-url") + "?security_code=" + encodeURIComponent(code);
+      fetch(url)
+        .then(function (response) {
+          if (!response.ok) {
+            return response.json().then(function (data) {
+              throw new Error(data.error || "Código de seguridad incorrecto.");
+            });
+          }
+          return response.blob();
+        })
+        .then(function (blob) {
+          const link = document.createElement("a");
+          const objectUrl = URL.createObjectURL(blob);
+          link.href = objectUrl;
+          link.download = button.getAttribute("data-download-name") || "configuracion.json";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(objectUrl);
+        })
+        .catch(function (error) {
+          alert(error.message || "No se pudo exportar.");
+        });
+    });
+  });
+
+  document.querySelectorAll(".import-export-file-input").forEach(function (input) {
+    input.addEventListener("change", function () {
+      const label = input.parentElement && input.parentElement.querySelector(".import-export-file-trigger-text");
+      if (label) label.textContent = input.files && input.files.length ? "Subido listo" : "Subir archivo";
+    });
+  });
+
   const shell = document.querySelector(".parrafos-page-shell");
   if (!shell) return;
 

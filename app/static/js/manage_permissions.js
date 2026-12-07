@@ -122,14 +122,35 @@ document.addEventListener("DOMContentLoaded", function() {
   // Definición de permisos con sus nombres descriptivos
   const permissions = [
     { key: 'can_search_any', label: 'Consultar Sin Restricciones', group: 'emails' },
-    { key: 'can_add_own_emails', label: 'Agregar Correos', group: 'emails' },
     { key: 'can_bulk_delete_emails', label: 'Borrar Masivamente', group: 'emails' },
     { key: 'can_manage_2fa_emails', label: 'Gestionar 2FA', group: 'emails' },
-    { key: 'can_create_subusers', label: 'Crear Sub-usuarios', group: 'emails' },
-    { key: 'can_chat', label: 'Chat', group: 'general' },
-    { key: 'can_manage_subusers', label: 'Gestionar Sub-usuarios', group: 'general' },
-    { key: 'is_support', label: 'Soporte', group: 'general' }
+    { key: 'can_create_subusers', label: 'Crear Sub-usuarios', group: 'emails' }
   ];
+
+  function supportChatValue(user, pending) {
+    const src = Object.assign({}, user || {}, pending || {});
+    const on = function (key) {
+      const value = src[key];
+      return value === true || value === 1 || value === 'true';
+    };
+    if (on('is_support')) return 'soporte';
+    if (on('can_manage_subusers')) return 'chat-sub';
+    if (on('can_chat')) return 'chat';
+    return '';
+  }
+
+  function supportChatFlags(value) {
+    if (value === 'soporte') {
+      return { is_support: true, can_chat: false, can_manage_subusers: false };
+    }
+    if (value === 'chat') {
+      return { is_support: false, can_chat: true, can_manage_subusers: false };
+    }
+    if (value === 'chat-sub') {
+      return { is_support: false, can_chat: true, can_manage_subusers: true };
+    }
+    return { is_support: false, can_chat: false, can_manage_subusers: false };
+  }
   
   // Función para obtener el token CSRF (meta + cookie _csrf de SeaSurf)
   function getCsrfToken() {
@@ -195,6 +216,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
   // Cargar usuarios al iniciar
   function loadUsers() {
+    if (!permissionsTableBody) return;
     fetchAllUsers(true)
     .then(users => {
       allUsers = users;
@@ -233,11 +255,14 @@ document.addEventListener("DOMContentLoaded", function() {
       usernameCell.textContent = user.username;
       row.appendChild(usernameCell);
       
-      // Crear checkboxes para cada permiso
-      permissions.forEach(perm => {
-        const cell = document.createElement('td');
-        cell.className = 'text-center';
-        
+      const configCell = document.createElement('td');
+      configCell.className = 'text-center';
+      const configStack = document.createElement('div');
+      configStack.className = 'perm-config-stack';
+      const pendingForUser = pendingChanges.get(user.id);
+      permissions.forEach(function (perm) {
+        const line = document.createElement('div');
+        line.className = 'perm-config-row';
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.className = 'permission-checkbox';
@@ -245,22 +270,50 @@ document.addEventListener("DOMContentLoaded", function() {
         checkbox.dataset.permission = perm.key;
         checkbox.id = `perm-${user.id}-${perm.key}`;
         checkbox.name = `perm_${user.id}_${perm.key}`;
-        
-        // Establecer estado del checkbox según el permiso del usuario
-        const pendingForUser = pendingChanges.get(user.id);
         const permValue = pendingForUser && Object.prototype.hasOwnProperty.call(pendingForUser, perm.key)
           ? pendingForUser[perm.key]
           : user[perm.key];
         checkbox.checked = permValue === true || permValue === 1 || permValue === 'true';
-        
-        // Agregar listener para cambios
-        checkbox.addEventListener('change', function() {
+        checkbox.addEventListener('change', function () {
           handlePermissionChange(user.id, perm.key, this.checked, checkbox);
         });
-        
-        cell.appendChild(checkbox);
-        row.appendChild(cell);
+        const label = document.createElement('label');
+        label.setAttribute('for', checkbox.id);
+        label.className = 'perm-config-label';
+        label.textContent = perm.label;
+        line.appendChild(checkbox);
+        line.appendChild(label);
+        configStack.appendChild(line);
       });
+      configCell.appendChild(configStack);
+      row.appendChild(configCell);
+
+      const supportCell = document.createElement('td');
+      supportCell.className = 'text-center';
+      const supportSelect = document.createElement('select');
+      supportSelect.className = 'perm-support-chat-select';
+      supportSelect.id = 'perm-' + user.id + '-support-chat';
+      supportSelect.setAttribute('data-user-id', user.id);
+      [
+        ['', '------------'],
+        ['soporte', 'soporte'],
+        ['chat', 'chat'],
+        ['chat-sub', 'chat y sub-usuarios']
+      ].forEach(function (pair) {
+        const opt = document.createElement('option');
+        opt.value = pair[0];
+        opt.textContent = pair[1];
+        supportSelect.appendChild(opt);
+      });
+      supportSelect.value = supportChatValue(user, pendingChanges.get(user.id));
+      supportSelect.addEventListener('change', function () {
+        const flags = supportChatFlags(this.value);
+        Object.keys(flags).forEach(function (key) {
+          markAsChanged(user.id, key, flags[key]);
+        });
+      });
+      supportCell.appendChild(supportSelect);
+      row.appendChild(supportCell);
 
       row.appendChild(buildVideosProdCell(user, { type: 'all', title: 'Herramientas admin' }));
       return row;
@@ -274,7 +327,7 @@ document.addEventListener("DOMContentLoaded", function() {
     permUsersPage = sliced.page;
     if (!list.length) {
       permissionsTableBody.replaceChildren(
-        emptyPermRow(permissions.length + 2, 'No se encontraron usuarios.', 'text-center text-secondary')
+        emptyPermRow(4, 'No se encontraron usuarios.', 'text-center text-secondary')
       );
       paintPermPagination(permUsersPagination, null);
       syncPermSearches();
@@ -328,12 +381,154 @@ document.addEventListener("DOMContentLoaded", function() {
   }
   
   function markAsChanged(userId, permission, value) {
-    const key = `${userId}-${permission}`;
     if (!pendingChanges.has(userId)) {
       pendingChanges.set(userId, {});
     }
     pendingChanges.get(userId)[permission] = value;
     updateSaveButton();
+  }
+
+  function rememberUserPerm(userId, permissions) {
+    [allUsers, allUsersForPrices].forEach(function (list) {
+      (list || []).forEach(function (user) {
+        if (String(user.id) !== String(userId)) return;
+        Object.keys(permissions).forEach(function (key) {
+          user[key] = permissions[key];
+        });
+      });
+    });
+  }
+
+  function saveUserPermissionsNow(userId, permissions) {
+    return fetch('/admin/update_permissions_bulk_ajax', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
+      body: JSON.stringify({
+        updates: [{ user_id: parseInt(userId, 10), permissions: permissions }]
+      })
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || data.status !== 'ok') {
+          throw new Error((data && data.message) || 'No se pudo guardar');
+        }
+        rememberUserPerm(userId, permissions);
+        if (typeof showUserPricesStatus === 'function') {
+          showUserPricesStatus('Guardado', 'text-success');
+        }
+        return true;
+      })
+      .catch(function (err) {
+        if (typeof showUserPricesStatus === 'function') {
+          showUserPricesStatus(err.message || 'No se pudo guardar', 'text-danger');
+        }
+        return false;
+      });
+  }
+
+  function appendMergedPermCells(row, user) {
+    const configCell = document.createElement('td');
+    configCell.className = 'text-center';
+    const configStack = document.createElement('div');
+    configStack.className = 'perm-config-stack';
+    permissions.forEach(function (perm) {
+      const line = document.createElement('div');
+      line.className = 'perm-config-row';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'permission-checkbox';
+      checkbox.dataset.userId = user.id;
+      checkbox.dataset.permission = perm.key;
+      checkbox.id = 'perm-' + user.id + '-' + perm.key;
+      checkbox.name = 'perm_' + user.id + '_' + perm.key;
+      const raw = user[perm.key];
+      checkbox.checked = raw === true || raw === 1 || raw === 'true';
+      checkbox.addEventListener('change', function () {
+        const value = this.checked;
+        const box = this;
+        const payload = {};
+        payload[perm.key] = value;
+        saveUserPermissionsNow(user.id, payload).then(function (ok) {
+          if (!ok) box.checked = !value;
+        });
+      });
+      const label = document.createElement('label');
+      label.setAttribute('for', checkbox.id);
+      label.className = 'perm-config-label';
+      label.textContent = perm.label;
+      line.appendChild(checkbox);
+      line.appendChild(label);
+      configStack.appendChild(line);
+    });
+    appendRoleSupportRow(configStack, user);
+    configCell.appendChild(configStack);
+    row.appendChild(configCell);
+  }
+
+  function appendRoleSupportRow(parent, user) {
+    const line = document.createElement('div');
+    line.className = 'user-roles-productos';
+    const label = document.createElement('span');
+    label.className = 'user-roles-productos-label';
+    label.textContent = 'Soporte chat';
+    const supportSelect = document.createElement('select');
+    supportSelect.className = 'perm-support-chat-select';
+    supportSelect.id = 'perm-' + user.id + '-support-chat';
+    supportSelect.setAttribute('data-user-id', user.id);
+    [
+      ['', '------------'],
+      ['soporte', 'soporte'],
+      ['chat', 'chat'],
+      ['chat-sub', 'chat y sub-usuarios']
+    ].forEach(function (pair) {
+      const opt = document.createElement('option');
+      opt.value = pair[0];
+      opt.textContent = pair[1];
+      supportSelect.appendChild(opt);
+    });
+    supportSelect.value = supportChatValue(user, null);
+    let supportPrev = supportSelect.value;
+    supportSelect.addEventListener('focus', function () { supportPrev = this.value; });
+    supportSelect.addEventListener('change', function () {
+      const chosen = this.value;
+      const flags = supportChatFlags(chosen);
+      const select = this;
+      saveUserPermissionsNow(user.id, flags).then(function (ok) {
+        if (!ok) select.value = supportPrev;
+        else supportPrev = chosen;
+      });
+    });
+    line.appendChild(label);
+    line.appendChild(supportSelect);
+    parent.appendChild(line);
+  }
+
+  function appendRoleToolsRow(parent, user) {
+    const line = document.createElement('div');
+    line.className = 'user-roles-productos';
+    const label = document.createElement('span');
+    label.className = 'user-roles-productos-label';
+    label.textContent = 'Herramientas admin';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-panel btn-blue videos-prod-open-btn';
+    button.title = 'Herramientas admin de ' + user.username;
+    button.setAttribute('aria-label', 'Elegir herramientas admin de ' + user.username);
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-list';
+    icon.setAttribute('aria-hidden', 'true');
+    button.appendChild(icon);
+    button.addEventListener('click', function () {
+      if (window.AdminToolsModal) {
+        window.AdminToolsModal.open(user, { type: 'all', title: 'Herramientas admin' });
+      }
+    });
+    line.appendChild(label);
+    line.appendChild(button);
+    parent.appendChild(line);
   }
   
   function updateSaveButton() {
@@ -551,6 +746,7 @@ document.addEventListener("DOMContentLoaded", function() {
             new Set(resource.user_ids || [])
           );
         });
+        if (window.AdminToolsModal) window.AdminToolsModal.setResources(allResources);
         updateResourcesStats();
       } else {
         console.error(resourcesData.message || usersData.message || 'No se pudieron cargar los recursos');
@@ -665,49 +861,6 @@ document.addEventListener("DOMContentLoaded", function() {
       return row;
   }
 
-  let videosProdUserId = null;
-  let videosProdType = null;
-
-  function productionVideos() {
-    if (videosProdType === 'all') {
-      var ordered = [];
-      RESOURCE_GROUP_DEFS.forEach(function (group) {
-        allResources.forEach(function (resource) {
-          if (resource.type === group.type) ordered.push(resource);
-        });
-      });
-      return ordered;
-    }
-    return allResources.filter(function (resource) { return resource.type === videosProdType; });
-  }
-
-  function appendVideosProdRow(body, resource, userId, stripe) {
-    const row = document.createElement('tr');
-    row.className = 'videos-prod-item' + (stripe ? ' videos-prod-item--alt' : '');
-    const nameCell = document.createElement('td');
-    nameCell.textContent = resource.title;
-    const checkCell = document.createElement('td');
-    const box = document.createElement('input');
-    box.type = 'checkbox';
-    box.dataset.resourceId = String(resource.id);
-    box.dataset.resourceType = resource.type;
-    box.checked = userHasProductionVideo(resource, userId);
-    checkCell.appendChild(box);
-    row.appendChild(nameCell);
-    row.appendChild(checkCell);
-    body.appendChild(row);
-  }
-
-  function userHasProductionVideo(resource, userId) {
-    const key = resource.id + '-' + resource.type;
-    if (resourcesPendingChanges.has(key)) {
-      const pendingData = resourcesPendingChanges.get(key);
-      return !!(pendingData.user_ids && pendingData.user_ids.indexOf(userId) !== -1);
-    }
-    const allowed = resourceAccessByKey.get(key);
-    return !!(allowed && allowed.has(userId));
-  }
-
   function buildVideosProdCell(user, group) {
     const cell = document.createElement('td');
     cell.className = 'text-center';
@@ -721,154 +874,12 @@ document.addEventListener("DOMContentLoaded", function() {
     icon.setAttribute('aria-hidden', 'true');
     button.appendChild(icon);
     button.addEventListener('click', function () {
-      openVideosProdModal(user, group);
+      if (window.AdminToolsModal) window.AdminToolsModal.open(user, group);
     });
     cell.appendChild(button);
     return cell;
   }
 
-  function openVideosProdModal(user, group) {
-    const overlay = document.getElementById('videosProduccionModal');
-    const body = document.getElementById('videosProduccionBody');
-    const userLabel = document.getElementById('videosProduccionUser');
-    const status = document.getElementById('videosProduccionStatus');
-    if (!overlay || !body) return;
-    videosProdUserId = user.id;
-    videosProdType = group.type;
-    const title = document.getElementById('videosProduccionTitle');
-    if (title) title.textContent = group.title + '-' + user.username;
-    if (userLabel) userLabel.textContent = '';
-    if (status) status.textContent = '';
-    body.replaceChildren();
-    if (group.type === 'all') {
-      var stripe = 0;
-      RESOURCE_GROUP_DEFS.forEach(function (section) {
-        var items = allResources.filter(function (resource) { return resource.type === section.type; });
-        if (!items.length) return;
-        const head = document.createElement('tr');
-        head.className = 'videos-prod-section';
-        const headCell = document.createElement('td');
-        headCell.colSpan = 2;
-        headCell.textContent = section.title;
-        head.appendChild(headCell);
-        body.appendChild(head);
-        items.forEach(function (resource) {
-          appendVideosProdRow(body, resource, user.id, stripe % 2 === 1);
-          stripe += 1;
-        });
-      });
-    } else {
-      productionVideos().forEach(function (resource, index) {
-        appendVideosProdRow(body, resource, user.id, index % 2 === 1);
-      });
-    }
-    overlay.classList.remove('d-none');
-  }
-
-  function closeVideosProdModal() {
-    const overlay = document.getElementById('videosProduccionModal');
-    if (overlay) overlay.classList.add('d-none');
-    videosProdUserId = null;
-    videosProdType = null;
-  }
-
-  function setVideosProdChecks(checked) {
-    document.querySelectorAll('#videosProduccionBody input[type="checkbox"]').forEach(function (box) {
-      box.checked = checked;
-    });
-  }
-
-  function saveVideosProdModal() {
-    const status = document.getElementById('videosProduccionStatus');
-    const saveBtn = document.getElementById('videosProduccionSave');
-    if (videosProdUserId == null) return;
-    const userId = videosProdUserId;
-    const changedKeys = [];
-    productionVideos().forEach(function (resource) {
-      const box = document.querySelector(
-        '#videosProduccionBody input[data-resource-id="' + resource.id + '"][data-resource-type="' + resource.type + '"]'
-      );
-      const want = !!(box && box.checked);
-      if (want === userHasProductionVideo(resource, userId)) return;
-      handleResourcePermissionChange(resource.id, resource.type, userId, want);
-      changedKeys.push(resource.id + '-' + resource.type);
-    });
-    if (!changedKeys.length) {
-      closeVideosProdModal();
-      return;
-    }
-    const updates = [];
-    changedKeys.forEach(function (key) {
-      const data = resourcesPendingChanges.get(key);
-      if (!data) return;
-      updates.push({
-        resource_id: data.resource_id,
-        resource_type: data.resource_type,
-        user_ids: data.user_ids
-      });
-    });
-    if (!updates.length) {
-      closeVideosProdModal();
-      return;
-    }
-    if (saveBtn) saveBtn.disabled = true;
-    if (status) {
-      status.className = 'videos-prod-modal-status m-0 text-secondary';
-      status.textContent = 'Guardando...';
-    }
-    fetch('/admin/update_tools_resources_permissions_ajax', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRFToken': getCsrfToken()
-      },
-      body: JSON.stringify({ updates: updates })
-    })
-    .then(function (res) { return res.json(); })
-    .then(function (data) {
-      if (data.status !== 'ok') {
-        throw new Error(data.message || 'No se pudo guardar');
-      }
-      changedKeys.forEach(function (key) {
-        const pending = resourcesPendingChanges.get(key);
-        const resource = allResources.find(function (item) {
-          return String(item.id) + '-' + item.type === key;
-        });
-        if (resource && pending) {
-          resource.user_ids = pending.user_ids.slice();
-          resourceAccessByKey.set(key, new Set(resource.user_ids));
-        }
-        resourcesPendingChanges.delete(key);
-      });
-      updateResourcesSaveButton();
-      closeVideosProdModal();
-    })
-    .catch(function (err) {
-      if (status) {
-        status.className = 'videos-prod-modal-status m-0 text-danger';
-        status.textContent = err.message || 'No se pudo guardar';
-      }
-    })
-    .finally(function () {
-      if (saveBtn) saveBtn.disabled = false;
-    });
-  }
-
-  const videosProdMarkAll = document.getElementById('videosProduccionMarkAll');
-  const videosProdUnmarkAll = document.getElementById('videosProduccionUnmarkAll');
-  const videosProdSave = document.getElementById('videosProduccionSave');
-  const videosProdClose = document.getElementById('videosProduccionClose');
-  const videosProdOverlay = document.getElementById('videosProduccionModal');
-  if (videosProdClose) videosProdClose.addEventListener('click', closeVideosProdModal);
-  if (videosProdMarkAll) videosProdMarkAll.addEventListener('click', function () { setVideosProdChecks(true); });
-  if (videosProdUnmarkAll) videosProdUnmarkAll.addEventListener('click', function () { setVideosProdChecks(false); });
-  if (videosProdSave) videosProdSave.addEventListener('click', saveVideosProdModal);
-  if (videosProdOverlay) {
-    videosProdOverlay.addEventListener('click', function (event) {
-      if (event.target === videosProdOverlay) closeVideosProdModal();
-    });
-  }
-  
   // Manejar cambios de permisos de recursos
   function handleResourcePermissionChange(resourceId, resourceType, userId, hasAccess) {
     const key = `${resourceId}-${resourceType}`;
@@ -1974,7 +1985,7 @@ document.addEventListener("DOMContentLoaded", function() {
       }
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 3;
+      td.colSpan = 5;
       td.className = 'text-center text-danger';
       td.textContent = 'Error al cargar usuarios';
       tr.appendChild(td);
@@ -2018,7 +2029,7 @@ document.addEventListener("DOMContentLoaded", function() {
     permPricesPage = sliced.page;
     if (!list.length) {
       userPricesTableBody.replaceChildren(
-        emptyPermRow(3, 'No hay usuarios', 'text-center text-secondary')
+        emptyPermRow(5, 'No hay usuarios', 'text-center text-secondary')
       );
       paintPermPagination(permPricesPagination, null);
       syncPermSearches();
@@ -2261,38 +2272,6 @@ document.addEventListener("DOMContentLoaded", function() {
       reservaOtroDiaContainer.appendChild(reservaOtroDiaLabel);
       reservaOtroDiaContainer.appendChild(reservaOtroDiaEditBtn);
 
-      // Productos asociados: antes era columna propia; ahora fila con lápiz (optimiza espacio).
-      const productosAsociadosContainer = document.createElement('div');
-      productosAsociadosContainer.className = 'user-prices-tipo-row user-proveedor-row user-productos-asociados-row';
-
-      /* <span>, no <label>: no etiqueta un campo de formulario (evita la violación
-         «No label associated with a form field» de Chrome Issues). */
-      const productosAsociadosLabel = document.createElement('span');
-      productosAsociadosLabel.textContent = 'Productos asociados';
-      productosAsociadosLabel.className = 'user-price-label';
-      productosAsociadosLabel.setAttribute(
-        'title',
-        'Catálogo y descuentos de productos para este usuario en la tienda.'
-      );
-
-      const productosAsociadosEditLink = document.createElement('a');
-      productosAsociadosEditLink.id = `productos_asociados_edit_${userId}`;
-      productosAsociadosEditLink.className = 'user-proveedor-edit-btn user-productos-edit-link';
-      productosAsociadosEditLink.setAttribute('aria-label', 'Editar productos asociados del usuario');
-      productosAsociadosEditLink.innerHTML = '<i class="fas fa-edit" aria-hidden="true"></i>';
-      if (userData.tipo_precio) {
-        productosAsociadosEditLink.href = `/admin/users/${userId}/edit_products`;
-        productosAsociadosEditLink.setAttribute('title', 'Editar productos asociados');
-      } else {
-        productosAsociadosEditLink.classList.add('user-proveedor-edit-btn--disabled');
-        productosAsociadosEditLink.setAttribute('title', 'Activa USD o ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' para asociar productos');
-        productosAsociadosEditLink.setAttribute('aria-disabled', 'true');
-        productosAsociadosEditLink.setAttribute('tabindex', '-1');
-      }
-
-      productosAsociadosContainer.appendChild(productosAsociadosLabel);
-      productosAsociadosContainer.appendChild(productosAsociadosEditLink);
-
       // USD y COP en la misma línea.
       const usdCopRow = document.createElement('div');
       usdCopRow.className = 'user-prices-tipo-row user-prices-usdcop-row';
@@ -2305,7 +2284,6 @@ document.addEventListener("DOMContentLoaded", function() {
       tipoPrecioContainer.appendChild(autoRecargaContainer);
       tipoPrecioContainer.appendChild(proveedorContainer);
       tipoPrecioContainer.appendChild(reservaOtroDiaContainer);
-      tipoPrecioContainer.appendChild(productosAsociadosContainer);
       tdTipoPrecio.appendChild(tipoPrecioContainer);
       tr.appendChild(tdTipoPrecio);
       
@@ -2396,6 +2374,37 @@ document.addEventListener("DOMContentLoaded", function() {
       saldoContainer.appendChild(saldoActionsWrap);
       tdSaldo.appendChild(saldoContainer);
       tr.appendChild(tdSaldo);
+
+      const tdRoles = document.createElement('td');
+      tdRoles.className = 'text-center';
+      const rolesStack = document.createElement('div');
+      rolesStack.className = 'user-roles-stack';
+      const productosAsociadosWrap = document.createElement('div');
+      productosAsociadosWrap.className = 'user-roles-productos';
+      const productosAsociadosLabel = document.createElement('span');
+      productosAsociadosLabel.className = 'user-roles-productos-label';
+      productosAsociadosLabel.textContent = 'Productos asociados';
+      const productosAsociadosEditLink = document.createElement('a');
+      productosAsociadosEditLink.id = `productos_asociados_edit_${userId}`;
+      productosAsociadosEditLink.className = 'user-proveedor-edit-btn user-productos-edit-link';
+      productosAsociadosEditLink.setAttribute('aria-label', 'Editar productos asociados del usuario');
+      productosAsociadosEditLink.innerHTML = '<i class="fas fa-edit" aria-hidden="true"></i>';
+      if (userData.tipo_precio) {
+        productosAsociadosEditLink.href = `/admin/users/${userId}/edit_products`;
+        productosAsociadosEditLink.setAttribute('title', 'Editar productos asociados');
+      } else {
+        productosAsociadosEditLink.classList.add('user-proveedor-edit-btn--disabled');
+        productosAsociadosEditLink.setAttribute('title', 'Activa USD o ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' para asociar productos');
+        productosAsociadosEditLink.setAttribute('aria-disabled', 'true');
+        productosAsociadosEditLink.setAttribute('tabindex', '-1');
+      }
+      productosAsociadosWrap.appendChild(productosAsociadosLabel);
+      productosAsociadosWrap.appendChild(productosAsociadosEditLink);
+      rolesStack.appendChild(productosAsociadosWrap);
+      appendRoleToolsRow(rolesStack, user);
+      tdRoles.appendChild(rolesStack);
+      tr.appendChild(tdRoles);
+      appendMergedPermCells(tr, user);
       
       userData.soporte_licencias = !!userData.soporte_licencias;
       userData.puede_tener_deuda = !!userData.puede_tener_deuda;
@@ -3160,6 +3169,9 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     connectAdminBalanceStream();
+    document.addEventListener('perm-section-opened', function (ev) {
+      if (ev.detail && ev.detail.key === 'precios') connectAdminBalanceStream();
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') {
         connectAdminBalanceStream();
@@ -3192,6 +3204,7 @@ document.addEventListener("DOMContentLoaded", function() {
       const body = card ? card.querySelector('.perm-section-body') : null;
       if (!body) return;
       const key = 'perm_section_collapsed_' + (titleEl.getAttribute('data-section-key') || 'x');
+      const alwaysCollapsed = titleEl.getAttribute('data-always-collapsed') === '1';
 
       function applyState(collapsed) {
         body.style.display = collapsed ? 'none' : '';
@@ -3199,20 +3212,26 @@ document.addEventListener("DOMContentLoaded", function() {
         titleEl.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
       }
 
-      let saved = null;
-      try {
-        saved = localStorage.getItem(key);
-      } catch (e) {}
-      applyState(saved === '1');
+      if (alwaysCollapsed) {
+        applyState(true);
+        try { localStorage.removeItem(key); } catch (e) {}
+      } else {
+        let saved = null;
+        try { saved = localStorage.getItem(key); } catch (e) {}
+        applyState(saved === '1');
+      }
 
       function toggle() {
         const collapsed = body.style.display !== 'none';
         applyState(collapsed);
-        try {
-          localStorage.setItem(key, collapsed ? '1' : '0');
-        } catch (e) {}
+        if (!alwaysCollapsed) {
+          try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch (e) {}
+        }
         if (!collapsed) {
           setTimeout(maybeLoadHeavySections, 0);
+          document.dispatchEvent(new CustomEvent('perm-section-opened', {
+            detail: { key: titleEl.getAttribute('data-section-key') || '' }
+          }));
         }
       }
 
@@ -3252,7 +3271,7 @@ document.addEventListener("DOMContentLoaded", function() {
     io.observe(title);
   }
   function maybeLoadHeavySections() {
-    if (!resourcesStarted) {
+    if (!resourcesStarted && resourcesPermissionsTableBody && sectionBodyOpen('precios')) {
       resourcesStarted = true;
       loadResources();
     }

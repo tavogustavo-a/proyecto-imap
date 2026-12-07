@@ -145,6 +145,20 @@ def store_access_required(f):
         user_id = session.get("user_id")
         user_obj = User.query.get(user_id) if user_id else None
         admin_username = current_app.config.get("ADMIN_USER", "admin")
+
+        def _deny_store_access(message, category="danger"):
+            path = request.path or ""
+            accept = request.headers.get("Accept") or ""
+            if (
+                path.startswith("/tienda/api/")
+                or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+                or "application/json" in accept
+                or "text/event-stream" in accept
+            ):
+                return jsonify({"success": False, "error": message}), 403
+            flash(message, category)
+            return redirect(url_for("main_bp.home"))
+
         if not session.get("logged_in"):
             flash("Debes iniciar sesión para acceder a la tienda.", "warning")
             return redirect(url_for("user_auth_bp.login"))
@@ -153,13 +167,11 @@ def store_access_required(f):
             return f(*args, **kwargs)
         blocked_users = ["soporte", "soporte1", "soporte2", "soporte3"]
         if user_obj and user_obj.username.lower() in blocked_users:
-            flash("No tienes permiso para acceder a la tienda.", "danger")
-            return redirect(url_for("main_bp.home"))
+            return _deny_store_access("No tienes permiso para acceder a la tienda.")
         # Permitir subusuarios con can_access_store
         if user_obj and user_obj.parent_id is not None:
             if not user_obj.can_access_store:
-                flash("No tienes permiso para acceder a la tienda. Solicita acceso a tu usuario principal.", "danger")
-                return redirect(url_for("main_bp.home"))
+                return _deny_store_access("No tienes permiso para acceder a la tienda. Solicita acceso a tu usuario principal.")
             # Validar tipo_precio del padre (ahora se usa user_prices en lugar de roles)
             parent = User.query.get(user_obj.parent_id)
             if parent:
@@ -167,8 +179,7 @@ def store_access_required(f):
                 if parent.user_prices and isinstance(parent.user_prices, dict):
                     parent_tipo_precio = parent.user_prices.get('tipo_precio')
                 if not parent_tipo_precio or parent_tipo_precio not in ['USD', 'COP']:
-                    flash("Tu usuario principal no tiene tipo de precio configurado. Solicita acceso a un administrador.", "danger")
-                    return redirect(url_for("main_bp.home"))
+                    return _deny_store_access("Tu usuario principal no tiene tipo de precio configurado. Solicita acceso a un administrador.")
             return f(*args, **kwargs)
         # Solo usuarios principales requieren tipo_precio O permisos específicos
         if user_obj and user_obj.username != admin_username:
@@ -186,12 +197,10 @@ def store_access_required(f):
             
             # Si no tiene tipo_precio configurado, denegar acceso
             if not tipo_precio or tipo_precio not in ['USD', 'COP']:
-                flash(
+                return _deny_store_access(
                     "Debes tener un tipo de precio configurado (USD o %s) para acceder a la tienda. Solicita a un administrador que te configure un tipo de precio."
-                    % get_cop_currency_label(),
-                    "danger",
+                    % get_cop_currency_label()
                 )
-                return redirect(url_for("main_bp.home"))
         return f(*args, **kwargs)
     return decorated_function
 
@@ -1969,52 +1978,78 @@ def create_product():
         return redirect(url_for('store_bp.admin_productos'))
     return redirect(url_for('store_bp.admin_productos'))
 
+def _money_ui(value):
+    try:
+        n = round(float(value or 0), 2)
+    except (TypeError, ValueError):
+        return '0'
+    if abs(n - round(n)) < 1e-9:
+        return str(int(round(n)))
+    return f'{n:.2f}'.rstrip('0').rstrip('.') or '0'
+
+
+def _product_edit_payload(product):
+    return {
+        'id': product.id,
+        'name': product.name,
+        'price_cop': _money_ui(product.price_cop),
+        'price_usd': _money_ui(product.price_usd),
+        'image_filename': product.image_filename or 'none',
+        'enabled': bool(product.enabled),
+        'is_preset': bool(product.is_preset),
+        'description': product.description or '',
+    }
+
+
+def _edit_product_from_request(product):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'error': 'Datos inválidos.'}), 400
+    old_price_cop = float(product.price_cop or 0)
+    old_price_usd = float(product.price_usd or 0)
+    if not product.is_preset:
+        product.name = (data.get('name') or '').strip()
+    if not product.name:
+        return jsonify({'success': False, 'error': 'El nombre es obligatorio.'}), 400
+    price_cop_str = data.get('price_cop', '0')
+    price_usd_str = data.get('price_usd', '0')
+    try:
+        product.price_cop = float(price_cop_str) if str(price_cop_str).strip() else 0.0
+        product.price_usd = float(price_usd_str) if str(price_usd_str).strip() else 0.0
+    except (TypeError, ValueError):
+        return jsonify({'success': False, 'error': 'Los precios deben ser números válidos.'}), 400
+    image_filename = (data.get('image_filename') or 'none').strip()
+    if not image_filename or image_filename == 'none':
+        return jsonify({'success': False, 'error': 'Debes seleccionar una imagen para el producto.'}), 400
+    product.image_filename = image_filename
+    product.enabled = bool(data.get('enabled'))
+    product.description = data.get('description') or ''
+    try:
+        delta_cop = float(product.price_cop or 0) - old_price_cop
+        delta_usd = float(product.price_usd or 0) - old_price_usd
+        if delta_cop > 0 or delta_usd > 0:
+            from app.store.subuser_catalog import apply_price_delta_to_subuser_catalogs
+            bumped = apply_price_delta_to_subuser_catalogs(product.id, delta_cop, delta_usd)
+            if bumped:
+                current_app.logger.info(
+                    "Aumento de precio de producto %s propagado a %s catálogo(s) de sub-usuarios.",
+                    product.id, bumped,
+                )
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        current_app.logger.error(f"Error al actualizar producto: {str(e)}")
+        return jsonify({'success': False, 'error': 'No se pudo actualizar el producto.'}), 500
+    return jsonify({'success': True, 'message': 'Producto actualizado.', 'product': _product_edit_payload(product)})
+
+
 @store_bp.route('/admin/productos/<int:prod_id>/edit', methods=['GET', 'POST'])
 @admin_required
 def edit_product(prod_id):
+    if request.method == 'GET':
+        return redirect(url_for('store_bp.admin_productos'))
     product = Product.query.get_or_404(prod_id)
-    if request.method == 'POST':
-        old_price_cop = float(product.price_cop or 0)
-        old_price_usd = float(product.price_usd or 0)
-        if not product.is_preset:
-            product.name = request.form.get('name')
-        price_cop_str = request.form.get('price_cop', '0')
-        price_usd_str = request.form.get('price_usd', '0')
-        product.image_filename = request.form.get('image_filename')
-        product.enabled = 'enabled' in request.form
-        product.description = request.form.get('description')
-        if not product.name:
-            flash('El nombre es obligatorio.', 'danger')
-        else:
-            try:
-                product.price_cop = float(price_cop_str) if price_cop_str else 0.0
-                product.price_usd = float(price_usd_str) if price_usd_str else 0.0
-            except ValueError:
-                flash('Los precios deben ser números válidos.', 'danger')
-                return render_template('edit_product.html', product=product, title="Editar Producto")
-            if product.image_filename == 'none':
-                product.image_filename = None
-            try:
-                # Si el admin SUBE el precio, ese mismo aumento se suma a los
-                # precios manuales de los sub-usuarios (y plantillas globales).
-                delta_cop = float(product.price_cop or 0) - old_price_cop
-                delta_usd = float(product.price_usd or 0) - old_price_usd
-                if delta_cop > 0 or delta_usd > 0:
-                    from app.store.subuser_catalog import apply_price_delta_to_subuser_catalogs
-                    bumped = apply_price_delta_to_subuser_catalogs(product.id, delta_cop, delta_usd)
-                    if bumped:
-                        current_app.logger.info(
-                            "Aumento de precio de producto %s propagado a %s catálogo(s) de sub-usuarios.",
-                            product.id, bumped,
-                        )
-                db.session.commit()
-                flash('Producto actualizado.', 'success')
-                return redirect(url_for('store_bp.admin_productos'))
-            except Exception as e:
-                db.session.rollback()
-                current_app.logger.error(f"Error al actualizar producto: {str(e)}")
-                flash(f'Error al actualizar producto: {str(e)}', 'danger')
-    return render_template('edit_product.html', product=product, title="Editar Producto")
+    return _edit_product_from_request(product)
 
 @store_bp.route('/admin/productos/<int:prod_id>/toggle', methods=['POST'])
 @admin_required
@@ -2938,24 +2973,29 @@ def import_tools_config():
     if not actual_security_code or actual_security_code == 'tu_codigo_secreto_aqui':
         current_app.logger.error("¡El código de seguridad ADMIN_CONFIG_SECURITY_CODE no está configurado correctamente en config.py!")
         flash('Error de configuración interna del servidor (código de seguridad).', 'danger')
-        return redirect(url_for('store_bp.admin_tools'))
+        return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
     
     if submitted_code != str(actual_security_code):
         flash('Código de seguridad incorrecto.', 'danger')
-        return redirect(url_for('store_bp.admin_tools'))
-    
-    # 2. Verificar archivo
-    if 'config_file' not in request.files:
-        flash('No se seleccionó ningún archivo.', 'warning')
-        return redirect(url_for('store_bp.admin_tools'))
-    file = request.files['config_file']
-    if file.filename == '' or not allowed_file(file.filename):
-        flash('Archivo no válido o tipo incorrecto (solo .json).', 'warning')
-        return redirect(url_for('store_bp.admin_tools'))
+        return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
+
+    from flask import g
+    config_override = getattr(g, 'import_config_override', None)
+    if config_override is None:
+        if 'config_file' not in request.files:
+            flash('No se seleccionó ningún archivo.', 'warning')
+            return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
+        file = request.files['config_file']
+        if file.filename == '' or not allowed_file(file.filename):
+            flash('Archivo no válido o tipo incorrecto (solo .json).', 'warning')
+            return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
     
     try:
-        file_content = file.read().decode('utf-8')
-        config_data = json.loads(file_content)
+        if config_override is None:
+            file_content = file.read().decode('utf-8')
+            config_data = json.loads(file_content)
+        else:
+            config_data = config_override
         
         # --- BORRAR DATOS EXISTENTES ANTES DE IMPORTAR ---
         # Importar tablas de asociación
@@ -3075,6 +3115,8 @@ def import_tools_config():
                         new_api.users.append(existing_users[username])
         
         db.session.commit()
+        from flask import g
+        g.import_result = 'ok'
         flash('Configuración de herramientas importada correctamente.', 'success')
         
     except json.JSONDecodeError:
@@ -3088,7 +3130,7 @@ def import_tools_config():
         current_app.logger.error(f"Error al importar configuración de herramientas: {e}", exc_info=True)
         flash(f'Error al importar configuración: {e}', 'danger')
     
-    return redirect(url_for('store_bp.admin_tools'))
+    return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
 
 def _create_wants_json() -> bool:
     return request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -5594,57 +5636,15 @@ def admin_sms():
     return render_template('sms.html', title="Consulta de Códigos SMS")
 
 
-def _backup_mtime_colombia_12h(mtime_unix: float) -> str:
-    """mtime UTC del fichero → fecha/hora en Colombia, formato 12 h."""
-    utc_dt = datetime.fromtimestamp(mtime_unix, tz=timezone.utc)
-    co = utc_to_colombia(utc_dt)
-    h12 = co.hour % 12 or 12
-    am_pm = 'p. m.' if co.hour >= 12 else 'a. m.'
-    return f'{co.year:04d}-{co.month:02d}-{co.day:02d} {h12}:{co.strftime("%M")} {am_pm}'
-
-
-def _backup_filename_display(fname: str) -> str:
-    """Quita _HHMMSS antes de .db para la tabla (solo visual; el fichero real sigue completo)."""
-    if not fname:
-        return fname
-    return re.sub(r'_\d{6}(\.db)$', r'\1', fname, flags=re.IGNORECASE)
-
-
-def _human_size(n):
-    for u in ('B', 'KB', 'MB', 'GB'):
-        if n < 1024.0:
-            return f'{n:.1f} {u}'
-        n /= 1024.0
-    return f'{n:.1f} TB'
+def _backup_panel_redirect():
+    return redirect(url_for('admin_bp.parrafos_page') + '#descargas')
 
 
 @store_bp.route('/admin/backup', methods=['GET'], endpoint='admin_backup')
 @admin_required
 def admin_backup():
-    """Listado de copias SQLite + acciones."""
-    from app.services import db_backup_service as bk
-    rows = bk.list_backup_files()
-    backups = []
-    bd = bk.backups_directory()
-    for r in rows:
-        backups.append({
-            **r,
-            'name_display': _backup_filename_display(r['name']),
-            'size_h': _human_size(r['size']),
-            'mtime_h': _backup_mtime_colombia_12h(r['mtime']),
-            'kind': 'auto' if r['name'].startswith('auto_') else 'manual',
-        })
-    sqlite_path = bk.get_resolved_sqlite_database_path(current_app)
-    uri = (current_app.config.get('SQLALCHEMY_DATABASE_URI') or '')
-    is_sqlite = sqlite_path is not None and uri.lower().startswith('sqlite')
-    return render_template(
-        'backup.html',
-        title='Copias de seguridad',
-        backups=backups,
-        backups_dir=str(bd.resolve()),
-        db_path_preview=sqlite_path or '—',
-        is_sqlite=is_sqlite,
-    )
+    """La pantalla de copias vive en Párrafos, HTML y descargas."""
+    return _backup_panel_redirect()
 
 
 @store_bp.route('/admin/backup/manual', methods=['POST'])
@@ -5661,7 +5661,7 @@ def admin_backup_manual():
             'y que haya espacio libre suficiente en el disco.',
             'danger',
         )
-    return redirect(url_for('store_bp.admin_backup'))
+    return _backup_panel_redirect()
 
 
 @store_bp.route('/admin/backup/restore', methods=['POST'])
@@ -5671,10 +5671,10 @@ def admin_backup_restore():
     fn = (request.form.get('filename') or '').strip()
     if not fn:
         flash('No se indicó el archivo.', 'danger')
-        return redirect(url_for('store_bp.admin_backup'))
+        return _backup_panel_redirect()
     ok, msg = bk.restore_from_backup_file(fn)
     flash(msg, 'success' if ok else 'danger')
-    return redirect(url_for('store_bp.admin_backup'))
+    return _backup_panel_redirect()
 
 
 @store_bp.route('/admin/backup/delete', methods=['POST'])
@@ -5685,10 +5685,10 @@ def admin_backup_delete():
     fn = (request.form.get('filename') or '').strip()
     if not fn:
         flash('No se indicó el archivo.', 'danger')
-        return redirect(url_for('store_bp.admin_backup'))
+        return _backup_panel_redirect()
     ok, msg = bk.delete_backup_file(fn)
     flash(msg, 'success' if ok else 'danger')
-    return redirect(url_for('store_bp.admin_backup'))
+    return _backup_panel_redirect()
 
 
 @store_bp.route('/admin/backup/delete-all', methods=['POST'])
@@ -5699,7 +5699,34 @@ def admin_backup_delete_all():
 
     ok, msg = bk.delete_all_backups_except_latest()
     flash(msg, 'success' if ok else 'danger')
-    return redirect(url_for('store_bp.admin_backup'))
+    return _backup_panel_redirect()
+
+
+@store_bp.route('/admin/backup/upload', methods=['POST'])
+@admin_required
+def admin_backup_upload():
+    """Sube un .db validado y lo deja como base activa."""
+    from app.services import db_backup_service as bk
+
+    sqlite_path = bk.get_resolved_sqlite_database_path(current_app)
+    uri = (current_app.config.get('SQLALCHEMY_DATABASE_URI') or '')
+    if not (sqlite_path and uri.lower().startswith('sqlite')):
+        flash(
+            'Solo se puede reemplazar una base SQLite. En PostgreSQL el respaldo se hace en el servidor.',
+            'danger',
+        )
+        return _backup_panel_redirect()
+    uploaded = request.files.get('backup_file')
+    if uploaded is None or not (uploaded.filename or '').strip():
+        flash('Selecciona un archivo .db.', 'danger')
+        return _backup_panel_redirect()
+    ok, name_or_err = bk.accept_uploaded_sqlite(uploaded)
+    if not ok:
+        flash(name_or_err, 'danger')
+        return _backup_panel_redirect()
+    ok, msg = bk.restore_from_backup_file(name_or_err)
+    flash(msg, 'success' if ok else 'danger')
+    return _backup_panel_redirect()
 
 
 @store_bp.route('/admin/backup/download/<path:filename>')

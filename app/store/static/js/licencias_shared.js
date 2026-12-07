@@ -846,10 +846,10 @@ function showAdminLicenciasNotificacionesModal() {
   var html =
     '<div class="modal-overlay" id="adminLicenciasNotificacionesModal">' +
     '  <div class="admin-lic-notify-prefs-modal-inner" role="dialog" aria-modal="true" aria-labelledby="adminLicNotifyPrefsTitulo">' +
+    '    <button type="button" class="admin-lic-notify-prefs-modal-close" aria-label="Cerrar">&times;</button>' +
     '    <div class="admin-lic-notify-prefs-modal-content">' +
     '      <div class="admin-lic-notify-prefs-modal-header">' +
     '        <h3 id="adminLicNotifyPrefsTitulo"><i class="fas fa-bell" aria-hidden="true"></i> Notificaciones</h3>' +
-    '        <button type="button" class="admin-lic-notify-prefs-modal-close" aria-label="Cerrar">&times;</button>' +
     '      </div>' +
     '      <div class="admin-lic-notify-prefs-body">' +
     '        <p class="admin-lic-notify-prefs-hint">Activa o desactiva qué avisos quieres recibir (app / web). Por defecto todos activos.</p>' +
@@ -859,7 +859,8 @@ function showAdminLicenciasNotificacionesModal() {
     '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeReservation" checked autocomplete="off"> <span>Reservas</span></label>' +
     '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeCustomerRenewal" checked autocomplete="off"> <span>Cuentas para renovar</span></label>' +
     '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeStockUpload" checked autocomplete="off"> <span>Cuentas subidas (stock nuevo)</span></label>' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeWaDigest" checked autocomplete="off"> <span>Fallback WhatsApp (app + correo)</span></label>' +
+    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeWaDigest" checked autocomplete="off"> <span>WhatsApp no entregado</span></label>' +
+    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyEmailEnabled" autocomplete="off"> <span>Envío email notificaciones</span></label>' +
     '        </div>' +
     '        <p class="admin-lic-notify-prefs-section-title admin-lic-notify-prefs-section-title--center"><i class="fas fa-volume-up" aria-hidden="true"></i> Alerta al recibir</p>' +
     '        <p class="admin-lic-notify-prefs-hint">Desactivados por defecto. Puedes activarlos manualmente.</p>' +
@@ -905,6 +906,7 @@ function adminLicenciasWireNotifyPrefsModal(modalOverlay) {
   var chkCustomerRenewal = modalOverlay.querySelector('#adminNotifyTypeCustomerRenewal');
   var chkStock = modalOverlay.querySelector('#adminNotifyTypeStockUpload');
   var chkWa = modalOverlay.querySelector('#adminNotifyTypeWaDigest');
+  var chkEmail = modalOverlay.querySelector('#adminNotifyEmailEnabled');
   var statusEl = modalOverlay.querySelector('#adminLicNotifyPrefsSaveStatus');
 
   function setStatus(text, ok) {
@@ -938,11 +940,18 @@ function adminLicenciasWireNotifyPrefsModal(modalOverlay) {
     if (chkCustomerRenewal) chkCustomerRenewal.checked = types.customer_renewal !== false;
     if (chkStock) chkStock.checked = types.stock_upload !== false;
     if (chkWa) chkWa.checked = types.wa_digest !== false;
+    if (chkEmail) {
+      chkEmail.checked = prefs.email_notify_enabled === true && prefs.email_address_valid !== false;
+      chkEmail.disabled = prefs.email_address_valid === false;
+      chkEmail.title = prefs.email_address_valid === false
+        ? 'El envío queda apagado hasta que haya un correo válido.'
+        : '';
+    }
     try {
       window.__storeNotifyPrefs = Object.assign({}, window.__storeNotifyPrefs || {}, {
         vibrate: !!prefs.notify_vibrate_enabled,
         sound: !!prefs.notify_sound_enabled,
-        email: prefs.email_notify_enabled !== false,
+        email: prefs.email_notify_enabled === true,
         push: prefs.push_notify_enabled !== false,
         inapp: prefs.inapp_notify_enabled !== false,
       });
@@ -961,6 +970,7 @@ function adminLicenciasWireNotifyPrefsModal(modalOverlay) {
         stock_upload: chkStock ? !!chkStock.checked : true,
         wa_digest: chkWa ? !!chkWa.checked : true,
       },
+      email_notify_enabled: chkEmail ? !!chkEmail.checked : false,
     };
   }
 
@@ -990,6 +1000,10 @@ function adminLicenciasWireNotifyPrefsModal(modalOverlay) {
         .then(function (data) {
           if (data && data.success && data.prefs) {
             applyPrefs(data.prefs);
+            if (data.prefs.email_notify_notice) {
+              setStatus(data.prefs.email_notify_notice, false);
+              return;
+            }
             setStatus('Guardado', true);
             window.setTimeout(function () {
               setStatus('', true);
@@ -1018,7 +1032,7 @@ function adminLicenciasWireNotifyPrefsModal(modalOverlay) {
     })
     .catch(function () {});
 
-  [chkVibrate, chkSound, chkReport, chkRecharge, chkReservation, chkStock, chkWa].forEach(function (el) {
+  [chkVibrate, chkSound, chkReport, chkRecharge, chkReservation, chkStock, chkWa, chkEmail].forEach(function (el) {
     if (el) el.addEventListener('change', savePrefs);
   });
 }

@@ -24,7 +24,7 @@ from app.admin.regex import (
     netflix_link_action_label,
     link_action_rank,
 )
-from app.services.sender_list import sender_parts
+from app.services.sender_list import any_sender_in_text, sender_parts
 from app.extensions import db
 from app.helpers import safe_regex_search
 from app.store.api import format_colombia_time
@@ -1356,8 +1356,7 @@ def _maybe_log_security_triggers(mail, body_raw, sender_lower, user_searching, s
     needs_commit = False
 
     for rule in active_security_rules:
-        rule_sender_lower = (rule.sender or "").lower()
-        if rule_sender_lower and rule_sender_lower not in sender_lower:
+        if not any_sender_in_text(rule.sender, sender_lower):
             continue
         try:
             if safe_regex_search(rule.trigger_pattern, body_raw):

@@ -24,7 +24,6 @@
         Volver
       </button>
     </div>
-    <hr class="hr-margin-08">
 
     <!-- Formulario para Cambiar Contraseña -->
     <div class="form-section">
@@ -38,51 +37,66 @@
     </form>
   </div>
   <!-- Permiso de acceso a tienda -->
+  <div class="edit-subuser-questions">
   {% if parent_has_store_role %}
-    <div class="form-section mt-1 edit-subuser-store-access">
+    <div class="form-section edit-subuser-store-access">
       <div class="edit-subuser-store-access-main">
-        <label class="edit-subuser-store-access-label" for="canAccessStoreCheckbox">
-          <input type="checkbox" id="canAccessStoreCheckbox" name="can_access_store" {% if sub_user.can_access_store %}checked{% endif %}>
-          <span class="edit-subuser-store-access-question">
-            <span class="edit-subuser-store-access-lead">¿Deseas que el sub-usuario vea la página de </span><span class="edit-subuser-store-access-tail">tienda?</span>
-          </span>
-        </label>
+        <div class="edit-subuser-q">
+          <label class="edit-subuser-store-access-label" for="canAccessStoreCheckbox">
+            <input type="checkbox" id="canAccessStoreCheckbox" name="can_access_store" {% if sub_user.can_access_store %}checked{% endif %}>
+            <span class="edit-subuser-store-access-question">¿Deseas que vea la página de tienda?</span>
+          </label>
+          <button type="button" class="info-icon info-icon-square edit-subuser-help-btn" data-help-title="Página de tienda" data-help-body="Verá precios, recargar su propio saldo y comprar las plataformas." aria-label="Información sobre la página de tienda">
+            i
+          </button>
+        </div>
         <div class="edit-subuser-store-catalog-row">
-          <button type="button" id="btnSubuserCatalog" class="btn-blue btn-small" data-catalog-url="{{ url_for('subuser_bp.subuser_catalog', subuser_id=sub_user.id) }}">Plataformas y precios</button>
+          <button type="button" id="btnSubuserCatalog" class="btn-blue btn-small{% if not sub_user.can_access_store %} d-none{% endif %}" data-catalog-url="{{ url_for('subuser_bp.subuser_catalog', subuser_id=sub_user.id) }}">Plataformas y precios</button>
           <span id="store-permission-status" class="text-success edit-subuser-store-status"></span>
         </div>
       </div>
-      <small class="text-secondary">Verá precios, recargar su propio saldo y comprar las plataformas.</small>
     </div>
-    <div class="form-section mt-1">
-      <label class="d-flex align-items-center gap-03" for="canUseCouponsCheckbox">
-        <input type="checkbox" id="canUseCouponsCheckbox" name="can_use_coupons" {% if sub_user.can_use_coupons %}checked{% endif %}>
-        ¿Deseas que el sub-usuario pueda usar cupones?
+    <div class="form-section">
+      <div class="edit-subuser-q">
+        <label class="edit-subuser-q-label" for="canUseCouponsCheckbox">
+          <input type="checkbox" id="canUseCouponsCheckbox" name="can_use_coupons" {% if sub_user.can_use_coupons %}checked{% endif %}>
+          <span>¿Deseas que pueda usar cupones?</span>
+        </label>
+        <button type="button" class="info-icon info-icon-square edit-subuser-help-btn" data-help-title="Cupones" data-help-body="Podrá aplicar cupones en la tienda." aria-label="Información sobre cupones">
+          i
+        </button>
         <span id="coupons-permission-status" class="ml-1 text-success"></span>
-      </label>
-      <small class="text-secondary">Podrá aplicar cupones en la tienda.</small>
+      </div>
     </div>
-    <div class="form-section mt-1">
-      <label class="d-flex align-items-center gap-03" for="canViewAnnouncementsCheckbox">
-        <input type="checkbox" id="canViewAnnouncementsCheckbox" name="can_view_announcements" {% if sub_user.can_view_announcements %}checked{% endif %}>
-        ¿Deseas que el sub-usuario pueda ver los anuncios?
+    <div class="form-section">
+      <div class="edit-subuser-q">
+        <label class="edit-subuser-q-label" for="canViewAnnouncementsCheckbox">
+          <input type="checkbox" id="canViewAnnouncementsCheckbox" name="can_view_announcements" {% if sub_user.can_view_announcements %}checked{% endif %}>
+          <span>¿Deseas que pueda ver los anuncios?</span>
+        </label>
+        <button type="button" class="info-icon info-icon-square edit-subuser-help-btn" data-help-title="Anuncios" data-help-body="Verá los anuncios de la tienda. Si no, nunca se le mostrarán." aria-label="Información sobre anuncios">
+          i
+        </button>
         <span id="announcements-permission-status" class="ml-1 text-success"></span>
-      </label>
-      <small class="text-secondary">Verá los anuncios de la tienda. Si no, nunca se le mostrarán.</small>
+      </div>
     </div>
   {% endif %}
-  
-  <!-- Permiso de chat -->
+
   {% if parent_can_manage_subusers %}
-    <div class="form-section mt-1">
-      <label class="d-flex align-items-center gap-03" for="canChatCheckbox">
-        <input type="checkbox" id="canChatCheckbox" name="can_chat" {% if sub_user.can_chat %}checked{% endif %}>
-        ¿Deseas que el sub-usuario pueda usar el chat?
+    <div class="form-section">
+      <div class="edit-subuser-q">
+        <label class="edit-subuser-q-label" for="canChatCheckbox">
+          <input type="checkbox" id="canChatCheckbox" name="can_chat" {% if sub_user.can_chat %}checked{% endif %}>
+          <span>¿Deseas que pueda usar el chat soporte?</span>
+        </label>
+        <button type="button" class="info-icon info-icon-square edit-subuser-help-btn" data-help-title="Chat soporte" data-help-body="Si está activado, el sub-usuario podrá ver y usar el botón de chat de soporte." aria-label="Información sobre el chat de soporte">
+          i
+        </button>
         <span id="chat-permission-status" class="ml-1 text-success"></span>
-      </label>
-      <small class="text-secondary">Si está activado, el sub-usuario podrá ver y usar el botón de chat de soporte.</small>
+      </div>
     </div>
   {% endif %}
+  </div>
 
   {% if parent_has_telegram_id %}
   <div class="form-section mt-1 edit-subuser-telegram" data-subuser-id="{{ sub_user.id }}">
@@ -322,11 +336,19 @@
 </div>
 {% endif %}
 
-{# --- AÑADIR CARGA DEL NUEVO SCRIPT EXTERNO --- #}
+<div id="editSubuserHelpModal" class="modal-overlay d-none" role="presentation">
+  <div class="admin-card edit-subuser-help-modal" role="dialog" aria-modal="true" aria-labelledby="editSubuserHelpTitle">
+    <h4 id="editSubuserHelpTitle" class="mt-0 mb-05 text-center"></h4>
+    <p id="editSubuserHelpBody" class="mb-1 text-center"></p>
+    <div class="d-flex justify-content-center">
+      <button type="button" id="editSubuserHelpClose" class="btn-blue">Entendido</button>
+    </div>
+  </div>
+</div>
 {% endblock content %}
 
 {# Cargar el script específico DESPUÉS del bloque de contenido principal #}
 {% block scripts %}
 {{ super() }}
-<script src="{{ url_for('static', filename='js/edit_subuser.js') }}?v=20261029-subuser-telegram-menu"></script>
+<script src="{{ url_for('static', filename='js/edit_subuser.js') }}?v=20261206-tienda-plataformas"></script>
 {% endblock scripts %}

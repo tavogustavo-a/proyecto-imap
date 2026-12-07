@@ -195,6 +195,8 @@ def parrafos_page():
     p1_btn_class, p1_btn_text = _paragraph_cycle_button_ui(1, paragraph_mode)
     p2_btn_class, p2_btn_text = _paragraph_cycle_button_ui(2, paragraph2_mode)
 
+    from app.services.db_backup_service import backup_panel_context
+
     return render_template(
         "parrafos.html",
         paragraph=paragraph,
@@ -205,6 +207,7 @@ def parrafos_page():
         p1_btn_text=p1_btn_text,
         p2_btn_class=p2_btn_class,
         p2_btn_text=p2_btn_text,
+        **backup_panel_context(),
     )
 
 
@@ -585,7 +588,7 @@ def export_config():
         flash('Error al generar el archivo de configuración.', 'danger')
         return jsonify({"error": "Error interno al generar el archivo"}), 500 # Error interno del servidor
         # O mantener la redirección si se prefiere:
-        # return redirect(url_for('admin_bp.dashboard'))
+        # return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
 
 
 @admin_bp.route('/import_config', methods=['POST'])
@@ -599,25 +602,31 @@ def import_config():
     if not actual_security_code or actual_security_code == 'tu_codigo_secreto_aqui':
         current_app.logger.error("¡El código de seguridad ADMIN_CONFIG_SECURITY_CODE no está configurado correctamente en config.py!")
         flash('Error de configuración interna del servidor (código de seguridad).', 'danger')
-        return redirect(url_for('admin_bp.dashboard'))
+        return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
 
     if submitted_code != str(actual_security_code):
 
         flash('Código de seguridad incorrecto.', 'danger')
-        return redirect(url_for('admin_bp.dashboard'))
+        return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
     
-    # 2. Verificar archivo
-    if 'config_file' not in request.files:
-        flash('No se seleccionó ningún archivo.', 'warning')
-        return redirect(url_for('admin_bp.dashboard'))
-    file = request.files['config_file']
-    if file.filename == '' or not allowed_file(file.filename):
-        flash('Archivo no válido o tipo incorrecto (solo .json).', 'warning')
-        return redirect(url_for('admin_bp.dashboard'))
+    # 2. Verificar archivo (o usar el dict ya leído de una exportación combinada)
+    from flask import g
+    config_override = getattr(g, 'import_config_override', None)
+    if config_override is None:
+        if 'config_file' not in request.files:
+            flash('No se seleccionó ningún archivo.', 'warning')
+            return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
+        file = request.files['config_file']
+        if file.filename == '' or not allowed_file(file.filename):
+            flash('Archivo no válido o tipo incorrecto (solo .json).', 'warning')
+            return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
 
     try:
-        file_content = file.read().decode('utf-8')
-        config_data = json.loads(file_content)
+        if config_override is None:
+            file_content = file.read().decode('utf-8')
+            config_data = json.loads(file_content)
+        else:
+            config_data = config_override
 
         old_to_new_filter_ids = {}
         old_to_new_regex_ids = {}
@@ -913,7 +922,7 @@ def import_config():
             db.session.rollback()
             current_app.logger.error(f"Error FASE 1 importación: {e}", exc_info=True)
             flash(f'Error en la fase 1 de importación (creación base): {e}', 'danger')
-            return redirect(url_for('admin_bp.dashboard'))
+            return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
         # --- FIN TRANSACCIÓN 1 ---
 
         # --- INICIO TRANSACCIÓN 2: Vincular Relaciones ManyToMany y Datos Asociados --- 
@@ -1126,7 +1135,7 @@ def import_config():
             db.session.rollback()
             current_app.logger.error(f"Error FASE 2 importación (vinculación): {e}", exc_info=True)
             flash(f'Error en la fase 2 de importación (vinculación): {e}', 'danger')
-            return redirect(url_for('admin_bp.dashboard'))
+            return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
         # --- FIN TRANSACCIÓN 2 ---
 
         # --- INICIO TRANSACCIÓN 3: Importar Párrafos ---
@@ -1175,9 +1184,11 @@ def import_config():
             db.session.rollback()
             current_app.logger.error(f"Error FASE 3 importación (importación de párrafos): {e}", exc_info=True)
             flash(f'Error en la fase 3 de importación (importación de párrafos): {e}', 'danger')
-            return redirect(url_for('admin_bp.dashboard'))
+            return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
         # --- FIN TRANSACCIÓN 3 ---
 
+        from flask import g
+        g.import_result = 'ok'
         flash('Configuración (incl. usuarios y vínculos) importada correctamente.', 'success')
 
     except json.JSONDecodeError:
@@ -1187,6 +1198,86 @@ def import_config():
         db.session.rollback()
         flash(f'Error: Falta la clave "{e}" en el archivo JSON.', 'danger')
 
-    return redirect(url_for('admin_bp.dashboard'))
+    return redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
+
+@admin_bp.route('/export_config_both')
+@admin_required
+def export_config_both():
+    """Un solo JSON con la configuración de administración y la de herramientas."""
+    def _parts(result):
+        if isinstance(result, tuple):
+            body = result[0]
+            status = result[1] if len(result) > 1 else getattr(body, 'status_code', 200)
+            return body, status
+        return result, getattr(result, 'status_code', 200)
+
+    admin_body, admin_status = _parts(export_config())
+    if admin_status != 200:
+        return admin_body, admin_status
+    from app.store.routes import export_tools_config
+    tools_body, tools_status = _parts(export_tools_config())
+    if tools_status != 200:
+        return tools_body, tools_status
+    payload = {
+        "kind": "both",
+        "admin": json.loads(admin_body.get_data(as_text=True)),
+        "herramientas": json.loads(tools_body.get_data(as_text=True)),
+    }
+    response = Response(
+        json.dumps(payload, indent=2, ensure_ascii=False),
+        mimetype='application/json',
+    )
+    response.headers['Content-Disposition'] = 'attachment; filename=configuracion_ambas.json'
+    return response
+
+
+@admin_bp.route('/import_config_both', methods=['POST'])
+@admin_required
+def import_config_both():
+    """Importa un archivo que trae administración y herramientas juntas."""
+    from flask import g
+    back = redirect(url_for('admin_bp.parrafos_page') + '#importar-config')
+    submitted_code = request.form.get('security_code', '').strip()
+    actual_security_code = current_app.config.get('ADMIN_CONFIG_SECURITY_CODE')
+    if not actual_security_code or submitted_code != str(actual_security_code):
+        flash('Código de seguridad incorrecto.', 'danger')
+        return back
+    if 'config_file' not in request.files:
+        flash('No se seleccionó ningún archivo.', 'warning')
+        return back
+    uploaded = request.files['config_file']
+    if uploaded.filename == '' or not allowed_file(uploaded.filename):
+        flash('Archivo no válido o tipo incorrecto (solo .json).', 'warning')
+        return back
+    try:
+        data = json.loads(uploaded.read().decode('utf-8'))
+    except Exception:
+        flash('Error: El archivo no es un JSON válido.', 'danger')
+        return back
+    if (
+        data.get('kind') != 'both'
+        or not isinstance(data.get('admin'), dict)
+        or not isinstance(data.get('herramientas'), dict)
+    ):
+        flash('Este archivo no es una exportación de ambas configuraciones.', 'danger')
+        return back
+
+    g.import_result = None
+    g.import_config_override = data['admin']
+    import_config()
+    if getattr(g, 'import_result', None) != 'ok':
+        g.import_config_override = None
+        return back
+
+    g.import_result = None
+    g.import_config_override = data['herramientas']
+    from app.store.routes import import_tools_config
+    import_tools_config()
+    g.import_config_override = None
+    if getattr(g, 'import_result', None) != 'ok':
+        flash('La administración se importó, pero la de herramientas no.', 'danger')
+    else:
+        flash('Configuración de administración y de herramientas importada.', 'success')
+    return back
 
 # --- Fin Rutas Importar/Exportar ---

@@ -308,7 +308,7 @@
         if (!data || !data.success || !data.prefs) return;
         try {
           global.__storeNotifyPrefs = {
-            email: data.prefs.email_notify_enabled !== false,
+            email: data.prefs.email_notify_enabled === true,
             push: data.prefs.push_notify_enabled !== false,
             inapp: data.prefs.inapp_notify_enabled !== false,
             vibrate: !!data.prefs.notify_vibrate_enabled,

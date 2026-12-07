@@ -1,4 +1,4 @@
-{% extends "admin_dashboard.html" %}
+﻿{% extends "admin_dashboard.html" %}
 {% from 'includes/state_switch.html' import state_switch %}
 
 {% block head %}
@@ -17,7 +17,7 @@
   </div>
   {% include 'includes/admin_menu_primary_links.html' %}
   <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-  <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+  <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
 </div>
 
 <!-- MENÚ2 LATERAL MÓVIL -->
@@ -825,5 +825,5 @@
   <script src="{{ url_for('static', filename='js/email_buzon.js') }}?v=20261102-email-nav" defer></script>
   <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}?v=20241220-original" defer></script>
-  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
 {% endblock %}

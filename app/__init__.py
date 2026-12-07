@@ -640,6 +640,20 @@ def create_app(config_class_passed=None):
                     )
 
                 ucols = _cols("users")
+                if "list_page_sizes" not in ucols:
+                    db.session.execute(
+                        text(
+                            "ALTER TABLE users ADD COLUMN list_page_sizes TEXT"
+                        )
+                    )
+                    db.session.commit()
+                    app.logger.info(
+                        "Esquema: columna list_page_sizes "
+                        "(JSON cantidad Mostrar de las listas) añadida a users (%s)",
+                        dialect,
+                    )
+
+                ucols = _cols("users")
                 if "whatsapp_notify_enabled" not in ucols:
                     if dialect == "postgresql":
                         wa_sql = (
@@ -663,12 +677,12 @@ def create_app(config_class_passed=None):
                     if dialect == "postgresql":
                         em_sql = (
                             "ALTER TABLE users ADD COLUMN email_notify_enabled "
-                            "BOOLEAN NOT NULL DEFAULT TRUE"
+                            "BOOLEAN NOT NULL DEFAULT FALSE"
                         )
                     else:
                         em_sql = (
                             "ALTER TABLE users ADD COLUMN email_notify_enabled "
-                            "INTEGER NOT NULL DEFAULT 1"
+                            "INTEGER NOT NULL DEFAULT 0"
                         )
                     db.session.execute(text(em_sql))
                     db.session.commit()
@@ -759,6 +773,9 @@ def create_app(config_class_passed=None):
             ensure_store_announcements_schema()
             ensure_user_email_notify_enabled_column()
             ensure_herramientas_public_schema()
+            from app.store.global_roles import ensure_global_roles_schema
+
+            ensure_global_roles_schema()
             from app.store.whatsapp_user_notify_prefs import ensure_user_whatsapp_notify_enabled_column
             from app.store.drive_manager import ensure_drive_telegram_columns
             from app.store.whatsapp_daily_sales import ensure_whatsapp_daily_sales_columns
@@ -858,6 +875,9 @@ def create_app(config_class_passed=None):
             "footer_telegram_url": "",
             "footer_android_url": "",
             "footer_ios_url": "",
+            "log_retention_minutes": "60",
+            "observer_check_frequency": "15",
+            "observer_enabled": "0",
         }
         try:
             inspector2 = insp2(db.engine)
@@ -877,6 +897,9 @@ def create_app(config_class_passed=None):
                 settings_dict["footer_telegram_url"] = get_site_setting("footer_telegram_url", "") or ""
                 settings_dict["footer_android_url"] = get_site_setting("footer_android_url", "") or ""
                 settings_dict["footer_ios_url"] = get_site_setting("footer_ios_url", "") or ""
+                settings_dict["log_retention_minutes"] = get_site_setting("log_retention_minutes", "60") or "60"
+                settings_dict["observer_check_frequency"] = get_site_setting("observer_check_frequency", "15") or "15"
+                settings_dict["observer_enabled"] = get_site_setting("observer_enabled", "0") or "0"
         except Exception as e:
             # Usa logging.warning en lugar de print si deseas registrar este error
             pass
@@ -973,11 +996,15 @@ def create_app(config_class_passed=None):
         """Texto de saldo para el pie del menú móvil de usuarios con tienda (USD/COP)."""
         from flask import session
 
-        defaults = {"store_menu_show_saldo": False, "store_menu_saldo_line": None}
+        defaults = {
+            "store_menu_show_saldo": False,
+            "store_menu_saldo_line": None,
+            "store_live_notices": False,
+        }
         if not session.get("logged_in"):
             return defaults
         try:
-            from app.store.routes import build_store_menu_saldo_display
+            from app.store.routes import build_store_menu_saldo_display, user_has_worksheet_access
         except ImportError:
             return defaults
 
@@ -988,9 +1015,20 @@ def create_app(config_class_passed=None):
         if not user:
             return defaults
         result = build_store_menu_saldo_display(user)
+        notices = bool(result.get("show"))
+        if not notices and getattr(user, "parent_id", None) is None:
+            try:
+                notices = bool(user_has_worksheet_access(user))
+            except Exception:
+                notices = False
         if not result.get("show"):
+            defaults["store_live_notices"] = notices
             return defaults
-        return {"store_menu_show_saldo": True, "store_menu_saldo_line": result.get("line")}
+        return {
+            "store_menu_show_saldo": True,
+            "store_menu_saldo_line": result.get("line"),
+            "store_live_notices": True,
+        }
 
     @app.context_processor
     def inject_licencias_static_version():

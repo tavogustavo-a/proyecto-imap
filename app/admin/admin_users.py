@@ -410,200 +410,6 @@ def create_user_ajax():
         return jsonify({"status": "error", "message": f"Error interno del servidor: {str(e)}"}), 500
 
 
-def _generate_duplicate_username(source_username):
-    """
-    Genera un nombre único: fher -> fherduplicado1, fherduplicado2, ...
-    Si el origen ya es un duplicado (fherduplicado1) se usa la misma base (fher).
-    """
-    base = re.sub(r'duplicado\d+$', '', source_username) or source_username
-    # Respetar el límite de la columna username (80) dejando espacio al sufijo
-    max_base_len = 80 - len('duplicado') - 4
-    if len(base) > max_base_len:
-        base = base[:max_base_len]
-    prefix = f"{base}duplicado"
-    existing = User.query.filter(User.username.like(f"{prefix}%")).all()
-    max_n = 0
-    for u in existing:
-        m = re.fullmatch(re.escape(prefix) + r'(\d+)', u.username)
-        if m:
-            max_n = max(max_n, int(m.group(1)))
-    candidate = f"{prefix}{max_n + 1}"
-    while User.query.filter_by(username=candidate).first():
-        max_n += 1
-        candidate = f"{prefix}{max_n + 1}"
-    return candidate
-
-
-def _cleaned_user_prices_for_duplicate(source_prices):
-    """
-    Copia profunda de user_prices SIN datos operativos:
-    - inventario proveedor (líneas/blocs) ni resúmenes diarios
-    - contadores de ventas/renovaciones en proveedor_services (se conserva la config)
-    Mantiene: tipo_precio, precios/descuentos, productos_permitidos, descuentos_productos,
-    límites de deuda, flags (proveedor, soporte_licencias, etc.), payment_method_ids,
-    reserva_otro_dia_services, proveedor_services (solo configuración).
-    """
-    import copy as _copy
-    from app.store.proveedor_user_data import PROVEEDOR_INVENTORY_KEYS
-
-    if not isinstance(source_prices, dict):
-        return None
-    up = _copy.deepcopy(source_prices)
-    for key in PROVEEDOR_INVENTORY_KEYS:
-        up.pop(key, None)
-    up.pop('proveedor_daily_summaries', None)
-    services = up.get('proveedor_services')
-    if isinstance(services, dict):
-        for entry in services.values():
-            if isinstance(entry, dict):
-                entry['sales_count'] = 0
-                entry['renewals_count'] = 0
-    return up
-
-
-@admin_bp.route("/duplicate_user_ajax", methods=["POST"])
-@admin_required
-def duplicate_user_ajax():
-    """
-    Duplica la CONFIGURACIÓN de un usuario principal en un usuario nuevo
-    (fher -> fherduplicado1, fherduplicado2, ...).
-
-    Copia: permisos centralizados, permisos de herramientas admin (tools/htmls/
-    videos/apis), precios por usuario + productos asociados (user_prices limpio),
-    regex/filtros/servicios del usuario principal, regex/filtros por defecto para
-    sub-usuarios, APIs vinculadas, páginas IMAP2 gestionables, permisos de hojas
-    y preferencias de notificación.
-
-    NO copia: lista de correos permitidos, sub-usuarios, saldos, 2FA, tokens,
-    dispositivos recordados, datos de portal ni inventario de proveedor.
-    """
-    try:
-        data = request.get_json() or {}
-        user_id = data.get("user_id")
-        if not user_id:
-            return jsonify({"status": "error", "message": "user_id requerido"}), 400
-
-        source = User.query.get(int(user_id))
-        if not source:
-            return jsonify({"status": "error", "message": "Usuario no encontrado"}), 404
-        if source.parent_id:
-            return jsonify({"status": "error", "message": "Solo se pueden duplicar usuarios principales"}), 400
-
-        admin_username = current_app.config.get("ADMIN_USER", "admin")
-        if source.username == admin_username:
-            return jsonify({"status": "error", "message": "No se puede duplicar el usuario admin"}), 403
-
-        new_username = _generate_duplicate_username(source.username)
-
-        new_user = User(
-            username=new_username,
-            password=source.password,  # mismo hash => misma contraseña que el original
-            color=source.color,
-            position=source.position,
-            enabled=source.enabled,
-            parent_id=None,
-            email=None,
-            full_name=None,
-            phone=None,
-            # --- Gestión centralizada de permisos ---
-            can_search_any=bool(source.can_search_any),
-            can_add_own_emails=bool(source.can_add_own_emails),
-            can_bulk_delete_emails=bool(source.can_bulk_delete_emails),
-            can_manage_2fa_emails=bool(source.can_manage_2fa_emails),
-            can_create_subusers=bool(source.can_create_subusers),
-            can_chat=bool(source.can_chat),
-            can_manage_subusers=bool(source.can_manage_subusers),
-            is_support=bool(source.is_support),
-            can_access_store=bool(source.can_access_store),
-            can_use_coupons=bool(source.can_use_coupons),
-            can_view_announcements=bool(source.can_view_announcements),
-        )
-
-        # Preferencias de notificación (configuración, no datos)
-        new_user.whatsapp_notify_enabled = bool(source.whatsapp_notify_enabled)
-        new_user.email_notify_enabled = bool(source.email_notify_enabled)
-        new_user.push_notify_enabled = bool(source.push_notify_enabled)
-        new_user.inapp_notify_enabled = bool(source.inapp_notify_enabled)
-        new_user.notify_vibrate_enabled = bool(source.notify_vibrate_enabled)
-        new_user.notify_sound_enabled = bool(source.notify_sound_enabled)
-        new_user.notify_type_prefs_json = source.notify_type_prefs_json
-        new_user.caducidad_notify_enabled = bool(source.caducidad_notify_enabled)
-        new_user.caducidad_notify_from_days = source.caducidad_notify_from_days
-
-        # Gestión de precios por usuario + productos asociados (sin datos operativos)
-        new_user.user_prices = _cleaned_user_prices_for_duplicate(source.user_prices)
-
-        db.session.add(new_user)
-
-        # --- Regex / Filtros / Servicios del usuario principal ---
-        for r in source.regexes_allowed:
-            new_user.regexes_allowed.append(r)
-        for f in source.filters_allowed:
-            new_user.filters_allowed.append(f)
-        for s in source.services_allowed:
-            new_user.services_allowed.append(s)
-
-        # --- Regex / Filtros por defecto para sub-usuarios ---
-        for r in source.default_regexes_for_subusers.all():
-            new_user.default_regexes_for_subusers.append(r)
-        for f in source.default_filters_for_subusers.all():
-            new_user.default_filters_for_subusers.append(f)
-
-        # Flush para obtener el ID (necesario para vínculos M2M externos y LinkedProject)
-        db.session.flush()
-
-        # --- Gestión de permisos de herramientas admin ---
-        from app.store.models import ToolInfo, HtmlInfo, YouTubeListing, ApiInfo, WorksheetPermission
-
-        for tool in ToolInfo.query.filter(ToolInfo.usuarios_vinculados.any(id=source.id)).all():
-            tool.usuarios_vinculados.append(new_user)
-        for html in HtmlInfo.query.filter(HtmlInfo.users.any(id=source.id)).all():
-            html.users.append(new_user)
-        for yt in YouTubeListing.query.filter(YouTubeListing.users.any(id=source.id)).all():
-            yt.users.append(new_user)
-        for api in ApiInfo.query.filter(ApiInfo.users.any(id=source.id)).all():
-            api.users.append(new_user)
-
-        # --- Permisos de hojas de cálculo ---
-        for wp in WorksheetPermission.query.filter(WorksheetPermission.users.any(id=source.id)).all():
-            wp.users.append(new_user)
-
-        # --- Páginas IMAP2 gestionables ---
-        from app.models.imap2 import IMAPServer2
-
-        for srv in IMAPServer2.query.filter(IMAPServer2.allowed_users.any(id=source.id)).all():
-            srv.allowed_users.append(new_user)
-
-        # --- APIs vinculadas (proyectos) ---
-        for lp in source.linked_projects.all():
-            db.session.add(LinkedProject(
-                user_id=new_user.id,
-                name=lp.name,
-                url=lp.url,
-                token=lp.token,
-                enabled=lp.enabled,
-            ))
-
-        # NO se copian: AllowedEmail, sub-usuarios, saldos, 2FA, tokens,
-        # dispositivos, portal_license_* ni inventario proveedor.
-
-        db.session.commit()
-
-        updated_users = _get_principal_users_data(admin_username)
-        return jsonify({
-            "status": "ok",
-            "message": f"Usuario duplicado como '{new_username}'.",
-            "new_username": new_username,
-            "new_user_id": new_user.id,
-            "users": updated_users,
-        }), 200
-
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error al duplicar usuario: {e}", exc_info=True)
-        return jsonify({"status": "error", "message": f"Error interno del servidor: {str(e)}"}), 500
-
-
 @admin_bp.route("/toggle_user_ajax", methods=["POST"])
 @admin_required
 def toggle_user_ajax():
@@ -797,11 +603,6 @@ def update_user_ajax():
         new_can_add_own_emails = data.get("can_add_own_emails", False) if "can_add_own_emails" in data else False
         new_can_bulk_delete_emails = data.get("can_bulk_delete_emails", False) if "can_bulk_delete_emails" in data else False
         new_can_manage_2fa_emails = data.get("can_manage_2fa_emails", False) if "can_manage_2fa_emails" in data else False
-        # Default True si no viene (compatibilidad); el checkbox del form siempre envía el valor.
-        if "email_notify_enabled" in data:
-            new_email_notify_enabled = bool(data.get("email_notify_enabled"))
-        else:
-            new_email_notify_enabled = True
         new_full_name = data.get("full_name", "").strip() if "full_name" in data else ""
         new_phone = data.get("phone", "").strip() if "phone" in data else ""
         new_email = data.get("email", None)
@@ -889,6 +690,21 @@ def update_user_ajax():
 
         if "email_notify_enabled" in data and hasattr(user_to_update, 'email_notify_enabled'):
             user_to_update.email_notify_enabled = bool(data.get("email_notify_enabled"))
+
+        if any(key in data for key in ("is_support", "can_chat", "can_manage_subusers")):
+            if "is_support" in data:
+                user_to_update.is_support = bool(data.get("is_support"))
+            if "can_chat" in data:
+                user_to_update.can_chat = bool(data.get("can_chat"))
+            if "can_manage_subusers" in data:
+                user_to_update.can_manage_subusers = bool(data.get("can_manage_subusers"))
+            if user_to_update.is_support:
+                user_to_update.can_chat = False
+                user_to_update.can_manage_subusers = False
+
+        from app.store.email_notify_prefs import user_has_valid_notify_email
+        if hasattr(user_to_update, 'email_notify_enabled') and not user_has_valid_notify_email(user_to_update):
+            user_to_update.email_notify_enabled = False
 
         # --- INICIO: Lógica de Inicialización/Limpieza de Defaults ---
         if not old_can_sub and new_can_sub:
@@ -1602,8 +1418,92 @@ def update_user_rfs_ajax():
 @admin_bp.route("/manage_permissions", methods=["GET"])
 @admin_required
 def manage_permissions_page():
-    """Página para gestionar todos los permisos de usuarios de forma centralizada"""
-    return render_template("manage_permissions.html")
+    """La gestión quedó en Usuarios, siempre escondida hasta que se abre."""
+    return redirect(url_for("admin_bp.usuarios_page"))
+
+
+@admin_bp.route("/api/global-roles", methods=["GET", "POST"])
+@admin_required
+def global_roles_api():
+    from app.store.global_roles import GlobalRole, ensure_global_roles_schema
+
+    ensure_global_roles_schema()
+    if request.method == "GET":
+        roles = GlobalRole.query.order_by(GlobalRole.id.asc()).all()
+        return jsonify({
+            "status": "ok",
+            "roles": [{"id": role.id, "name": role.name} for role in roles],
+        })
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"status": "error", "message": "Escribe el nombre del rol."}), 400
+    if len(name) > 80:
+        return jsonify({"status": "error", "message": "El nombre es demasiado largo."}), 400
+    exists = GlobalRole.query.filter(db.func.lower(GlobalRole.name) == name.lower()).first()
+    if exists:
+        return jsonify({"status": "error", "message": "Ese rol ya existe."}), 400
+    role = GlobalRole(name=name)
+    db.session.add(role)
+    db.session.commit()
+    return jsonify({"status": "ok", "role": {"id": role.id, "name": role.name}})
+
+
+@admin_bp.route("/api/global-role-products", methods=["GET"])
+@admin_required
+def global_role_products_api():
+    from app.store.global_roles import GlobalRoleProduct, ensure_global_roles_schema, _money
+    from app.store.models import Product
+
+    ensure_global_roles_schema()
+    overrides = {row.product_id: row for row in GlobalRoleProduct.query.all()}
+    products = Product.query.filter_by(enabled=True).order_by(Product.name.asc()).all()
+    payload = []
+    for product in products:
+        override = overrides.get(product.id)
+        catalog_cop = _money(product.price_cop) or 0
+        catalog_usd = _money(product.price_usd) or 0
+        price_cop = _money(override.price_cop) if override and override.price_cop is not None else catalog_cop
+        price_usd = _money(override.price_usd) if override and override.price_usd is not None else catalog_usd
+        visible = True if override is None else bool(override.visible_in_store)
+        payload.append({
+            "id": product.id,
+            "name": product.name,
+            "price_cop": price_cop,
+            "price_usd": price_usd,
+            "catalog_cop": catalog_cop,
+            "catalog_usd": catalog_usd,
+            "visible": visible,
+        })
+    return jsonify({"status": "ok", "products": payload})
+
+
+@admin_bp.route("/api/global-role-products/<int:product_id>", methods=["POST"])
+@admin_required
+def global_role_product_save_api(product_id):
+    from app.store.global_roles import GlobalRoleProduct, ensure_global_roles_schema, parse_price
+    from app.store.models import Product
+
+    ensure_global_roles_schema()
+    product = Product.query.get(product_id)
+    if not product or not product.enabled:
+        return jsonify({"status": "error", "message": "Producto no encontrado."}), 404
+    data = request.get_json(silent=True) or {}
+    row = GlobalRoleProduct.query.get(product_id)
+    if row is None:
+        row = GlobalRoleProduct(product_id=product_id, visible_in_store=True)
+        db.session.add(row)
+    if "visible" in data:
+        row.visible_in_store = bool(data.get("visible"))
+    if "price_cop" in data or "price_usd" in data:
+        price_cop = parse_price(data.get("price_cop"))
+        price_usd = parse_price(data.get("price_usd"))
+        if price_cop is None or price_usd is None:
+            return jsonify({"status": "error", "message": "Escribe un precio válido."}), 400
+        row.price_cop = price_cop
+        row.price_usd = price_usd
+    db.session.commit()
+    return jsonify({"status": "ok"})
 
 @admin_bp.route("/update_permissions_bulk_ajax", methods=["POST"])
 @admin_required

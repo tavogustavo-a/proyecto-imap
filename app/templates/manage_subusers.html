@@ -26,7 +26,6 @@
     <div class="d-flex align-items-center">
       <button id="menuToggleBtn" class="btn-panel btn-blue ml-2 menu-toggle-btn" title="Menú de navegación" aria-label="Abrir menú de navegación">&#9776; Menú</button>
     </div>
-    <hr class="hr-margin-08">
 
     <!-- CREAR SUB-USUARIO -->
     <div class="d-flex align-items-center flex-wrap gap-05 subuser-create-heading-row">
@@ -66,73 +65,33 @@
       <button type="submit" class="btn-green">Crear</button>
     </form>
     <div id="createSubuserMsg" class="mt-05 error-message"></div>
-  </div>
 
-  <!-- CONTORNO 1.5: Gestión de Correos del Usuario Principal -->
-  {% if current_user and not current_user.parent_id and current_user.can_add_own_emails %}
-  <div class="admin-card mb-1">
-    <h4 class="mt-0 mb-05 text-center">Búsqueda y Eliminación de Correos</h4>
-    <form id="searchSubuserEmailsForm" class="mb-05">
-      <label for="searchSubuserEmailsInput" class="sr-only">Buscar y eliminar correos</label>
-      <div class="search-textarea-wrapper">
-        <textarea 
-          id="searchSubuserEmailsInput" 
-          rows="2" 
-          class="d-block mb-05 resize-vertical" 
-          placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea)."
-          autocomplete="off"
-        ></textarea>
-        <button type="button" id="clearSubuserSearchBtn" class="search-textarea-clear-btn" aria-label="Limpiar búsqueda">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-      <div class="d-flex gap-05 justify-content-end align-items-center">
-        <div id="subuserDeleteDisplayedContainer" class="d-none">
-          <button type="button" id="subuserDeleteDisplayedBtn" class="btn-red">
-            Eliminar X Mostrados
-          </button>
+    <div class="subusers-list-card subusers-list-in-create">
+      <form id="searchSubusersForm" class="d-flex flex-wrap align-items-center mb-1 productos-buscar-mostrar">
+        <div class="search-container">
+          <label for="searchSubusersInput" class="sr-only">Buscar sub-usuario</label>
+          <input type="search" id="searchSubusersInput" placeholder="Buscar sub-usuario..." autocomplete="off">
         </div>
-      </div>
-    </form>
-    <div id="subuserEmailsSearchResults" class="mb-05 text-small"></div>
-    <div id="subuserSearchStatus" class="text-italic text-secondary mb-05 text-small"></div>
-
-    <!-- Lista de Correos Permitidos -->
-    <div class="mb-05">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-05 mb-05">
-        <label for="subuserPerPageSelect" class="text-small"><strong>Lista Correos permitidos:</strong></label>
-        <div class="d-flex align-items-center gap-05">
-          <label for="subuserPerPageSelect" class="sr-only">Mostrar cantidad de correos</label>
-          <select id="subuserPerPageSelect" class="select-padding-3px select-small" autocomplete="off">
+        <div class="d-flex align-items-center">
+          <label for="showSubuserCount" class="sr-only">Mostrar cantidad sub-usuarios</label>
+          <select id="showSubuserCount" data-page-size-key="showSubuserCount" autocomplete="off">
+            <option value="5">5</option>
             <option value="10">10</option>
-            <option value="20" selected>20</option>
-            <option value="30">30</option>
+            <option value="20">20</option>
             <option value="50">50</option>
-            <option value="100">100</option>
-            <option value="300">300</option>
-            <option value="-1">Todos</option>
+            <option value="all" selected>Todos</option>
           </select>
         </div>
-      </div>
-      <div id="subuserAllowedEmailsTextContainer" class="allowed-emails-display mb-05 allowed-emails-scroll">
-        <p class="text-secondary">Cargando correos...</p>
-      </div>
-      <div id="subuserAllowedEmailsPagination" class="d-flex justify-content-between align-items-center">
-        <button id="subuserDeleteAllEmailsBtn" class="btn-red" title="Eliminar todos los correos permitidos" aria-label="Eliminar todos los correos permitidos">
-          <i class="fas fa-trash" aria-hidden="true"></i> Todo
-        </button>
-        <div class="allowed-emails-page-nav d-flex align-items-center">
-          <button id="subuserPrevPageBtn" class="btn-blue" disabled>Anterior</button>
-          <span id="subuserPaginationInfo"></span>
-          <button id="subuserNextPageBtn" class="btn-blue" disabled>Siguiente</button>
-        </div>
-      </div>
+      </form>
+
+      <div id="subusersContainer" class="subusers-scroll-responsive"></div>
+      <div class="d-flex justify-content-center mt-2 pagination-buttons" id="subuserListPagination"></div>
     </div>
+  </div>
 
-    <hr class="hr-margin-15">
-
-    <!-- Añadir Correos -->
-    <h5 class="mb-05 text-center text-small">Añadir Correos</h5>
+  {% if current_user and not current_user.parent_id and current_user.can_bulk_delete_emails %}
+  <div class="admin-card mb-1">
+    <h4 class="mb-1 text-center">Añadir y sacar correos masivamente</h4>
     <div id="subuserAddEmailsSection">
       <label for="subuserAddEmailsInput" class="sr-only">Nuevos Correos</label>
       <div class="search-textarea-wrapper subuser-add-emails-textarea-wrap mb-05">
@@ -148,87 +107,38 @@
         </button>
       </div>
       <div class="text-center">
-        <button type="button" id="subuserAddEmailsBtn" class="btn-blue">Añadir Correos</button>
+        <button type="button" id="subuserAddEmailsBtn" class="btn-blue">Añadir correos masivamente</button>
       </div>
       <div class="text-center mt-05">
         <span id="subuserAddEmailsMsg" class="text-italic text-success text-small"></span>
       </div>
     </div>
-  </div>
-  {% endif %}
 
-  <!-- CONTORNO 1.5.5: Añadir Masivamente Correos a Sub-usuarios -->
-  {% if current_user and not current_user.parent_id and current_user.can_add_own_emails %}
-  <div class="admin-card mb-1 bulk-add-subusers-emails-card">
-    <h4 class="mb-1 text-center">📧 Añadir Masivamente Correos a Sub-usuarios</h4>
-
-    <!-- Búsqueda de Sub-usuarios -->
-    <div class="mb-1 bulk-add-subusers-field-block">
-      <label for="bulkAddEmailsToSubusersSearch" class="sr-only">Buscar sub-usuarios</label>
-      <div class="search-input-wrapper bulk-add-subusers-search-wrap">
-        <input
-          type="search"
-          id="bulkAddEmailsToSubusersSearch"
-          placeholder="Buscar sub-usuario o nombre..."
-          class="bulk-add-subusers-field-input bulk-add-subusers-search-input"
-          autocomplete="off"
-        >
-      </div>
-      
-      <!-- Lista de resultados de búsqueda -->
-      <div id="bulkAddEmailsToSubusersSearchResults" class="mb-05"></div>
-      
-      <!-- Lista de sub-usuarios seleccionados -->
-      <div id="bulkAddEmailsToSubusersSelected" class="mb-05"></div>
-    </div>
-
-    <!-- Campo para añadir correos -->
-    <div class="mb-1 bulk-add-subusers-field-block">
-      <label for="bulkAddEmailsToSubusersInput" class="sr-only">Correos a añadir</label>
-      <textarea
-        id="bulkAddEmailsToSubusersInput"
-        rows="4"
-        placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@ejemplo.com, correo2@ejemplo.com..."
-        class="bulk-add-subusers-field-input bulk-add-subusers-textarea d-block mb-05"
-        autocomplete="off"
-      ></textarea>
-
-      <div class="d-flex gap-05 justify-content-center">
-        <button type="button" id="bulkAddEmailsToSubusersBtn" class="btn-blue">Añadir Correos a los sub-usuarios</button>
-      </div>
-
-      <div id="bulkAddEmailsToSubusersMessage" class="mt-05 text-center"></div>
-    </div>
-
-    <hr class="my-1">
-  </div>
-  {% endif %}
-
-  <!-- CONTORNO 1.6: Borrado Masivo de Correos -->
-  {% if current_user and not current_user.parent_id and current_user.can_bulk_delete_emails %}
-  <div class="admin-card mb-1">
-    <h4 class="mb-1 text-center">🗑️ Sacar Masivamente Correos de los Usuarios (soporte)</h4>
-
-    <form id="bulkDeleteEmailsSubuserForm">
+    <form id="bulkDeleteEmailsSubuserForm" class="mt-1">
       <label for="bulkDeleteEmailsSubuserInput" class="sr-only">Correos a eliminar</label>
-      <textarea
-        id="bulkDeleteEmailsSubuserInput"
-        rows="4"
-        placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@test.com, correo2@test.com..."
-        class="d-block mb-05 w-100"
-        autocomplete="off"
-      ></textarea>
+      <div class="search-textarea-wrapper subuser-delete-emails-textarea-wrap mb-05">
+        <textarea
+          id="bulkDeleteEmailsSubuserInput"
+          rows="2"
+          class="d-block w-100 resize-vertical"
+          placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@test.com, correo2@test.com..."
+          autocomplete="off"
+        ></textarea>
+        <button type="button" id="clearBulkDeleteEmailsSubuserBtn" class="search-textarea-clear-btn" aria-label="Limpiar campo">
+          <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+      </div>
 
       <div class="d-flex gap-05 justify-content-center">
         <button
           type="submit"
           id="bulkDeleteEmailsSubuserBtn"
           class="btn-red bulk-delete-all-emails-btn"
-          title="Eliminar correos de todos los usuarios"
-          aria-label="Eliminar correos de todos los usuarios"
+          title="Borrar correos de todos (soporte)"
+          aria-label="Borrar correos de todos (soporte)"
         >
           <i class="fas fa-trash bulk-delete-all-emails-btn__icon" aria-hidden="true"></i>
-          Correos de Todos los Usuarios
+          Borrar correos de todos (soporte)
         </button>
       </div>
 
@@ -247,14 +157,19 @@
       <input type="hidden" id="subuser-twofa-config-id" value="">
       
       <label for="subuser-twofa-emails-input" class="sr-only">Correos</label>
-      <textarea
-        id="subuser-twofa-emails-input"
-        rows="2"
-        placeholder="Correos (separados por coma o espacio): correo1@test.com, correo2@test.com"
-        required
-        class="d-block mb-05 w-100"
-        autocomplete="off"
-      ></textarea>
+      <div class="search-textarea-wrapper subuser-twofa-emails-textarea-wrap mb-05">
+        <textarea
+          id="subuser-twofa-emails-input"
+          rows="2"
+          class="d-block w-100 resize-vertical"
+          placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@test.com, correo2@test.com..."
+          required
+          autocomplete="off"
+        ></textarea>
+        <button type="button" id="clearSubuserTwofaEmailsBtn" class="search-textarea-clear-btn" aria-label="Limpiar campo">
+          <i class="fas fa-times" aria-hidden="true"></i>
+        </button>
+      </div>
       
       <!-- Línea compacta: Código manual | Subir QR | Botón Agregar -->
       <div class="d-flex gap-05 align-items-center mb-05 twofa-compact-row">
@@ -392,41 +307,6 @@
   </div>
   {% endif %}
 
-  <!-- CONTORNO 2: Búsqueda y Listado de Sub-usuarios -->
-  <div class="admin-card subusers-list-card">
-    <h4 class="mt-0 mb-05 text-center">Buscar Sub-usuarios</h4>
-    <div class="d-flex flex-wrap align-items-center mb-2 gap-1 subusers-list-toolbar">
-      <form id="searchSubusersForm" class="flex-grow-1 mb-0 subusers-search-form">
-        <div class="search-textarea-wrapper subusers-search-wrap">
-          <label for="searchSubusersInput" class="sr-only">Buscar sub-usuario</label>
-          <input
-            type="search"
-            id="searchSubusersInput"
-            placeholder="Buscar sub-usuario..."
-            class="subusers-search-input"
-            autocomplete="off"
-          >
-          <button type="button" id="clearSearchSubusersInputBtn" class="search-textarea-clear-btn" aria-label="Limpiar búsqueda">
-            <i class="fas fa-times" aria-hidden="true"></i>
-          </button>
-        </div>
-      </form>
-      <div class="subusers-per-page-wrap d-flex align-items-center gap-05">
-        <label for="showSubuserCount" class="sr-only">Mostrar cantidad sub-usuarios</label>
-        <select id="showSubuserCount" class="form-select usuarios-per-page-select subusers-per-page-select" autocomplete="off">
-          <option value="5">5</option>
-          <option value="10">10</option>
-          <option value="20">20</option>
-          <option value="50">50</option>
-          <option value="all" selected>Todos</option>
-        </select>
-      </div>
-    </div>
-
-    <div id="subusersContainer" class="subusers-scroll-responsive"></div>
-    <div class="d-flex justify-content-center mt-2 pagination-buttons" id="subuserListPagination"></div>
-  </div>
-
 </div>
 
 {% if parent_has_store_role %}
@@ -498,7 +378,16 @@
 
 {% block scripts %}
 {# {{ super() }} #} {# Comentado porque base.html no tiene scripts en este bloque #}
-<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261028-qr-app-picker"></script>
+<div id="subuserToggleModal" class="modal-overlay d-none" role="presentation">
+  <div class="admin-card subuser-toggle-modal" role="dialog" aria-modal="true" aria-labelledby="subuserToggleQuestion">
+    <p id="subuserToggleQuestion" class="text-center mb-1">¿Estás seguro de <span id="subuserToggleWord"></span> el usuario?</p>
+    <div class="subuser-toggle-actions">
+      <button type="button" id="subuserToggleCancel" class="btn-red">Cancelar</button>
+      <button type="button" id="subuserToggleConfirm" class="btn-green">Confirmar</button>
+    </div>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261207-subuser-cuadrado"></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 {% if session.get('logged_in') and current_user and not is_admin %}
 <div id="anuncioEntryDismissScope" hidden data-user-id="{{ current_user.id }}"></div>

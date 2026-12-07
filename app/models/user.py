@@ -129,6 +129,9 @@ class User(db.Model):
     # JSON: preferencias de vista de botones de servicios (plantilla Códigos)
     codigos_view_prefs = db.Column(JSON, nullable=True)
 
+    # JSON: cantidad «Mostrar» de cada lista, por usuario. Ej. {"showSubuserCount": "5"}
+    list_page_sizes = db.Column(JSON, nullable=True)
+
     # Campo para indicar si el usuario puede buscar cualquier email (o solo los permitidos)
     can_search_any = db.Column(db.Boolean, default=False, nullable=False)
     
@@ -222,7 +225,7 @@ class User(db.Model):
     # Avisos/resúmenes WhatsApp (solo cuentas principales; sub-usuarios nunca reciben).
     whatsapp_notify_enabled = db.Column(db.Boolean, default=True, nullable=False, server_default='1')
     # Notificaciones de tienda (email sincronizado con admin; push/in-app gestionables por el cliente).
-    email_notify_enabled = db.Column(db.Boolean, default=True, nullable=False, server_default='1')
+    email_notify_enabled = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     push_notify_enabled = db.Column(db.Boolean, default=True, nullable=False, server_default='1')
     inapp_notify_enabled = db.Column(db.Boolean, default=True, nullable=False, server_default='1')
     notify_vibrate_enabled = db.Column(db.Boolean, default=False, nullable=False, server_default='0')

@@ -241,7 +241,11 @@ body.theme-active.imap2-dynamic-custom-bg {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.28rem;
+}
+#regex-list .regex-item > .mt-05 > *,
+#filter-list .filter-item > .mt-05 > * {
+  margin: 0 !important;
 }
 
 input[type="text"],
@@ -747,17 +751,37 @@ label.btn-red {
 }
 
 /* Paginación lista usuarios (igual lógica/diseño que editar herramienta) */
-.usuarios-page .usuarios-list-toolbar {
+.usuarios-page .usuarios-list-toolbar,
+.trigger-logs-card .usuarios-list-toolbar,
+.subusers-list-card .subusers-list-toolbar {
   width: 100%;
+  align-items: center;
 }
-.usuarios-page .usuarios-per-page-select {
+.usuarios-page .usuarios-list-toolbar input[type="search"],
+.trigger-logs-card .usuarios-list-toolbar input[type="search"],
+.usuarios-page .usuarios-list-toolbar .usuarios-per-page-select,
+.trigger-logs-card .usuarios-list-toolbar .usuarios-per-page-select,
+.subusers-list-card .subusers-list-toolbar input[type="search"],
+.subusers-list-card .subusers-list-toolbar .usuarios-per-page-select,
+.subusers-list-card .subusers-list-toolbar .subusers-per-page-select {
+  height: 2.4rem !important;
+  min-height: 2.4rem !important;
+  max-height: 2.4rem !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 2.4rem !important;
+  box-sizing: border-box !important;
+}
+.usuarios-page .usuarios-per-page-select,
+.trigger-logs-card .usuarios-per-page-select {
   min-width: 5.5rem;
   border-radius: 999px;
   padding: 0.35rem 0.7rem;
   border: 1px solid #ccc;
   background: #fff;
 }
-.usuarios-page .pagination-buttons {
+.usuarios-page .pagination-buttons,
+.trigger-logs-card .pagination-buttons {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -766,10 +790,12 @@ label.btn-red {
   margin: 0.75rem 0 0.35rem;
   width: 100%;
 }
-.usuarios-page .pagination-buttons button {
+.usuarios-page .pagination-buttons button,
+.trigger-logs-card .pagination-buttons button {
   border-radius: 999px;
 }
-.usuarios-page .pagination-buttons span {
+.usuarios-page .pagination-buttons span,
+.trigger-logs-card .pagination-buttons span {
   font-weight: 600;
   font-size: 0.95rem;
   white-space: nowrap;
@@ -1169,25 +1195,53 @@ noscript p {
 /* #email-search-clear-btn { ... } */ /* Comentado: Sin reglas definidas */
 
 .email-checkbox-list {
-    margin-top: 1rem; 
+    margin-top: 1rem;
     max-height: 250px;
     overflow-y: auto;
-    border: 1px solid #ddd;
-    padding: 0.75rem;
+    border: none;
+    padding: 0;
     margin-bottom: 0.75rem;
-    background-color: #f9f9f9;
-    border-radius: 4px;
+    background-color: #fff;
+    border-radius: 8px;
+}
+.email-checkbox-list .email-item {
+  margin: 0 !important;
+  padding: 0.28rem 0.55rem;
+  border-bottom: 1px solid #d5d8e0;
+  background: #fff;
+}
+.email-checkbox-list .email-item:nth-child(even) {
+  background: #e4e7ee;
+}
+.email-checkbox-list .email-item:last-child {
+  border-bottom: none;
+}
+.email-checkbox-list.bulk-link-email-list {
+  max-height: none;
+  overflow: visible;
 }
 
 .tools-checkbox-list {
-    margin-top: 1rem; 
-    max-height: 250px;
-    overflow-y: auto;
-    border: 1px solid #ddd;
-    padding: 0.75rem;
+    margin-top: 0.6rem;
+    max-height: none;
+    overflow: visible;
+    border: none;
+    padding: 0;
     margin-bottom: 0.75rem;
-    background-color: #f9f9f9;
-    border-radius: 4px;
+    background-color: #fff;
+    border-radius: 8px;
+}
+.tools-checkbox-list .tool-item {
+  margin: 0 !important;
+  padding: 0.28rem 0.55rem;
+  border-bottom: 1px solid #d5d8e0;
+  background: #fff;
+}
+.tools-checkbox-list .tool-item:nth-child(even) {
+  background: #e4e7ee;
+}
+.tools-checkbox-list .tool-item:last-child {
+  border-bottom: none;
 }
 
 /* .admin-card + .admin-card { margin-top: 1.5rem; } */ /* Comentado: Regla ya existe globalmente? */
@@ -1254,7 +1308,9 @@ noscript p {
   margin-bottom: 0.5rem;
 }
 #searchEmailsForm .search-textarea-clear-btn,
-#subuserAddEmailsSection .search-textarea-clear-btn {
+#subuserAddEmailsSection .search-textarea-clear-btn,
+#bulkDeleteEmailsSubuserForm .search-textarea-clear-btn,
+#subuser-twofa-config-form .search-textarea-clear-btn {
   min-width: 0 !important;
   width: 24px !important;
   height: 24px !important;
@@ -1268,17 +1324,22 @@ noscript p {
   color: #666 !important;
 }
 
-#subuserAddEmailsSection .search-textarea-wrapper {
+#subuserAddEmailsSection .search-textarea-wrapper,
+#bulkDeleteEmailsSubuserForm .search-textarea-wrapper,
+#subuser-twofa-config-form .search-textarea-wrapper {
   width: 100%;
   max-width: 100%;
 }
 
-#subuserAddEmailsSection .search-textarea-wrapper textarea {
+#subuserAddEmailsSection .search-textarea-wrapper textarea,
+#bulkDeleteEmailsSubuserForm .search-textarea-wrapper textarea,
+#subuser-twofa-config-form .search-textarea-wrapper textarea {
   width: 100% !important;
   max-width: 100%;
   box-sizing: border-box;
   padding-right: 35px;
   border-radius: 4px !important;
+  border: 1px solid #ccc !important;
 }
 /* .admin-card + .admin-card { margin-top: 1.5rem; } */ /* Comentado: Regla ya existe globalmente? */
 /* .admin-card h3:first-child, .admin-card h4:first-child { margin-top: 0; } */ /* Comentado: Regla ya existe globalmente? */
@@ -3435,6 +3496,12 @@ body .edit-service-page #aliasPopup {
 #createUserForm .create-user-fields-row {
   align-items: stretch !important;
   width: 100%;
+  gap: 0.35rem !important;
+  margin-bottom: 0.28rem !important;
+}
+#createUserForm .create-user-options-row {
+  margin-bottom: 0.15rem !important;
+  margin-top: 0.1rem !important;
 }
 
 #createUserForm input.create-user-field,
@@ -3508,6 +3575,7 @@ body .edit-service-page #aliasPopup {
 /* Crear Usuario: Color alineado con checkbox y botón */
 .create-user-options-row {
   align-items: center !important;
+  justify-content: center !important;
   gap: 0.65rem !important;
 }
 
@@ -4422,8 +4490,15 @@ body.dark-mode .filter-match .filter-single-cta a {
   min-width: 100%;
   box-sizing: border-box;
 }
+.usuarios-page #userListContainer .user-list-track {
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
 .usuarios-page #userListContainer .user-item {
   display: block !important;
+  position: relative;
   width: 100% !important;
   min-width: 0 !important;
   max-width: none !important;
@@ -4432,8 +4507,28 @@ body.dark-mode .filter-match .filter-single-cta a {
   white-space: nowrap !important;
   overflow-wrap: normal !important;
   word-wrap: normal !important;
-  margin: 0.12rem 0 !important;
-  padding: 0.08rem 0.3rem !important;
+  margin: 0 !important;
+  padding: 0.42rem 0.45rem 0.16rem 0.7rem !important;
+  border: none !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid #d5d8e0 !important;
+  background-color: #fff !important;
+  color: #111 !important;
+}
+.usuarios-page #userListContainer .user-item:nth-child(even) {
+  background-color: #e4e7ee !important;
+}
+.usuarios-page #userListContainer .user-item:last-child {
+  border-bottom: none !important;
+}
+.usuarios-page #userListContainer .user-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--user-bg-color, transparent);
 }
 .usuarios-page #userListContainer .user-item-row {
   display: flex;
@@ -4474,6 +4569,30 @@ body.dark-mode .filter-match .filter-single-cta a {
 }
 .usuarios-page #userListContainer .user-item-name strong {
   white-space: nowrap;
+}
+.usuarios-page #userListContainer .user-edit-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.usuarios-page #userListContainer .user-position-badge {
+  position: absolute;
+  top: -0.58rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  min-width: 0.95rem;
+  height: 0.95rem;
+  padding: 0 0.22rem;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 0.95rem;
+  text-align: center;
+  pointer-events: none;
+  box-sizing: border-box;
 }
 
 /* Eliminar o ajustar reglas que interfieran con el scroll */
@@ -4780,6 +4899,248 @@ body .edit-service-page #editAliasPopup.popup-base.popup-small {
   border-radius: 12px !important;
   border: 1.5px solid #ccc !important;
   box-shadow: 0 2px 16px rgba(0,0,0,0.10) !important;
+  width: min(26rem, calc(100vw - 1rem));
+  max-width: min(26rem, calc(100vw - 1rem)) !important;
+  min-width: 0 !important;
+  box-sizing: border-box;
+}
+#editUserPopup .edit-user-field {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.4rem;
+}
+#editUserPopup .edit-user-field > label {
+  flex: 0 0 8.4rem;
+  width: 8.4rem;
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  text-align: left;
+}
+#editUserPopup .edit-user-field > input,
+#editUserPopup .edit-user-field > select,
+#editUserPopup .edit-user-field > .password-input-wrapper {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto !important;
+  max-width: none !important;
+}
+#editUserPopup .edit-user-tools {
+  display: flex;
+  justify-content: center;
+  margin: 0.45rem 0 0.15rem;
+}
+#editUserPopup .edit-user-tools-btn {
+  width: auto !important;
+  height: 2rem;
+  padding: 0 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 6px;
+  font-size: 0.88rem;
+}
+#editUserPopup #editUserSupportChat {
+  display: block !important;
+  width: 100% !important;
+  height: 2rem !important;
+  min-height: 2rem !important;
+  max-height: 2rem !important;
+  margin: 0 !important;
+  padding: 0 0.4rem !important;
+  font-size: 0.92rem !important;
+  line-height: 2rem !important;
+  box-sizing: border-box !important;
+  border: 1px solid #000 !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  color: #111 !important;
+  appearance: none;
+}
+.modal-overlay.admin-tools-modal-overlay {
+  z-index: 10050;
+}
+.videos-prod-modal {
+  position: relative;
+  width: min(42rem, calc(100vw - 1.5rem));
+  max-width: none;
+  min-width: 0;
+  max-height: min(84vh, 40rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem 1rem 1rem;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.videos-prod-modal-head {
+  display: block;
+  padding: 0 1.6rem;
+}
+.videos-prod-modal-close {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  z-index: 2;
+  width: 1.6rem !important;
+  height: 1.6rem;
+  padding: 0 !important;
+  border: none;
+  background: transparent;
+  color: #e74c3c;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.videos-prod-modal-head h4 {
+  margin: 0;
+  text-align: center;
+  font-size: 1.15rem;
+  color: #333;
+}
+.videos-prod-modal-user {
+  display: none;
+}
+.videos-prod-modal-table-wrap {
+  overflow: auto;
+  max-height: 26rem;
+  border-radius: 8px;
+}
+.videos-prod-modal-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.videos-prod-modal-table td {
+  padding: 0.5rem 0.75rem;
+  border: none;
+  text-align: left;
+  color: #111;
+}
+.videos-prod-modal-table tr.videos-prod-item td {
+  background: #fff;
+}
+.videos-prod-modal-table tr.videos-prod-item--alt td {
+  background: #e6e8ee;
+}
+.videos-prod-modal-table tr.videos-prod-section td {
+  width: auto;
+  background: #1e3a8a;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+  padding: 0.4rem 0.75rem;
+}
+.videos-prod-modal-table td:last-child {
+  width: 2.4rem;
+  text-align: center;
+}
+.videos-prod-modal-status:empty {
+  display: none;
+}
+.videos-prod-modal-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.videos-prod-open-btn {
+  width: 1.7rem;
+  height: 1.45rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 0.78rem;
+}
+#editUserPopup .edit-user-field input[type="text"],
+#editUserPopup .edit-user-field input[type="tel"],
+#editUserPopup .edit-user-field input[type="email"],
+#editUserPopup .edit-user-field input[type="password"],
+#editUserPopup #editUserPhone.input-admin-phone {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 2rem !important;
+  min-height: 2rem !important;
+  max-height: 2rem !important;
+  margin: 0 !important;
+  padding: 0 0.5rem !important;
+  font-size: 0.92rem !important;
+  line-height: 2rem !important;
+  box-sizing: border-box !important;
+  border-radius: 4px !important;
+}
+#editUserPopup .password-input-wrapper {
+  position: relative;
+}
+#editUserPopup .password-input-wrapper input[type="password"] {
+  padding-right: 1.8rem !important;
+}
+#editUserPopup .password-toggle-icon-edit {
+  left: auto;
+  right: 0.4rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+#editUserPopup .edit-user-color-pos {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.15rem 0 0.45rem;
+}
+#editUserPopup .edit-user-color-pos label {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#editUserPopup .edit-user-color-pos input[type="color"] {
+  width: 2.4rem !important;
+  min-width: 2.4rem !important;
+  max-width: 2.4rem !important;
+  height: 1.7rem !important;
+  padding: 0.1rem !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+#editUserPopup .edit-user-color-pos input[type="number"] {
+  width: 4.2rem !important;
+  min-width: 4.2rem !important;
+  max-width: 4.2rem !important;
+  height: 2rem !important;
+  min-height: 2rem !important;
+  margin: 0 !important;
+  padding: 0 0.4rem !important;
+  flex: 0 0 auto !important;
+  box-sizing: border-box !important;
+}
+#editUserPopup .edit-user-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+#editUserPopup .edit-user-actions .btn-green,
+#editUserPopup .edit-user-actions .btn-red {
+  width: auto !important;
+  min-width: 6.2rem;
+  margin: 0 !important;
+}
+@media (max-width: 700px) {
+  #editUserPopup.popup-base.popup-medium {
+    width: calc(100vw - 0.8rem) !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 0.8rem) !important;
+  }
+  #editUserPopup #editUserPhone {
+    max-width: none !important;
+    width: 100% !important;
+  }
 }
 
 #iconGridContainer {
@@ -5210,10 +5571,11 @@ a.btn-search.btn-rounded:hover {
 /* --- SUBUSER CARD (mismo estilo que lista usuarios) --- */
 .subuser-card {
   background: #fff !important;
-  border: 1px solid #ccc !important;
-  border-radius: 6px !important;
-  padding: 0.08rem 0.3rem !important;
-  margin: 0.12rem 0 !important;
+  border: none !important;
+  border-bottom: 1px solid #d5d8e0 !important;
+  border-radius: 0 !important;
+  padding: 0.16rem 0.45rem !important;
+  margin: 0 !important;
   word-break: normal;
   overflow-wrap: normal;
   white-space: nowrap;
@@ -5233,7 +5595,8 @@ a.btn-search.btn-rounded:hover {
   box-sizing: border-box;
 }
 
-#subusersContainer.subusers-scroll-responsive {
+#subusersContainer.subusers-scroll-responsive,
+#bulkSubuserPickList.subusers-scroll-responsive {
   overflow-x: auto !important;
   overflow-y: visible;
   -webkit-overflow-scrolling: touch;
@@ -5241,20 +5604,86 @@ a.btn-search.btn-rounded:hover {
   width: 100%;
   display: block !important;
 }
-#subusersContainer .user-list-track {
+#subusersContainer .user-list-track,
+#bulkSubuserPickList .user-list-track {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   width: max-content;
   min-width: 100%;
   box-sizing: border-box;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
 }
-#subusersContainer .subuser-card {
+#subusersContainer .subuser-card,
+#bulkSubuserPickList .subuser-card {
   width: 100% !important;
   max-width: none !important;
 }
+#subusersContainer .subuser-card:nth-child(even),
+#bulkSubuserPickList .subuser-card:nth-child(even) {
+  background: #e4e7ee !important;
+}
+.subuser-toggle-modal {
+  width: min(22rem, calc(100vw - 1.5rem));
+  margin: 0 auto;
+  padding: 1.1rem 1rem 1rem;
+  background: #fff !important;
+  color: #111 !important;
+  text-align: center;
+}
+.subuser-toggle-word.is-off {
+  color: #e74c3c;
+  font-weight: 700;
+}
+.subuser-toggle-word.is-on {
+  color: #1e9e45;
+  font-weight: 700;
+}
+.subuser-toggle-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+.subuser-toggle-actions .btn-red,
+.subuser-toggle-actions .btn-green {
+  width: auto !important;
+  min-width: 6.2rem;
+  margin: 0 !important;
+}
+#subusersContainer .subuser-card:last-child,
+#bulkSubuserPickList .subuser-card:last-child {
+  border-bottom: none !important;
+}
 .subusers-list-card .subusers-list-toolbar {
   width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+}
+.subusers-list-card .subusers-list-toolbar > .subusers-search-form,
+.subusers-list-card .subusers-list-toolbar > .flex-grow-1 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.subusers-list-card .subusers-list-toolbar .subusers-per-page-wrap {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  flex: 0 0 auto;
+  margin: 0;
+}
+.subusers-list-card .subusers-list-toolbar .subusers-search-wrap input[type="search"],
+.subusers-list-card .subusers-list-toolbar .subusers-per-page-select,
+.subusers-list-card .subusers-list-toolbar .usuarios-per-page-select {
+  height: 2.4rem;
+  margin: 0;
+  box-sizing: border-box;
 }
 
 .subusers-list-card .subusers-search-wrap {
@@ -5401,6 +5830,23 @@ a.btn-search.btn-rounded:hover {
 .search-textarea-clear-btn.show {
   display: flex;
 }
+.bulk-add-subusers-emails-card .search-textarea-clear-btn,
+.subusers-list-card .subusers-search-wrap .search-textarea-clear-btn {
+  top: 50% !important;
+  right: 8px !important;
+  transform: translateY(-50%) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 1.5rem !important;
+  height: 1.5rem !important;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.bulk-add-subusers-emails-card .search-textarea-clear-btn.show,
+.subusers-list-card .subusers-search-wrap .search-textarea-clear-btn.show {
+  display: flex !important;
+}
 
 /* Clases para mostrar/ocultar elementos */
 .show-block {
@@ -5507,8 +5953,8 @@ a.btn-search.btn-rounded:hover {
 }
 @media (max-width: 600px) {
   .subuser-card {
-    padding: 0.06rem 0.28rem !important;
-    margin: 0.1rem 0 !important;
+    padding: 0.14rem 0.35rem !important;
+    margin: 0 !important;
   }
   .subuser-card-content {
     flex-direction: row !important;
@@ -5815,29 +6261,11 @@ button.service-row-icon-btn {
   gap: 0.3rem !important;
 }
 
-/* Nombre de usuario + icono duplicar */
 .user-item-name {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   min-width: 0;
-}
-.duplicate-user-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 1.35rem;
-  height: 1.35rem;
-  padding: 0;
-  margin: 0;
-  border: 1px solid rgba(0, 0, 0, 0.25);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.55);
-  color: #333;
-  font-size: 0.7rem;
-  line-height: 1;
-  cursor: pointer;
 }
 button.user-switch {
   width: 2.75rem !important;
@@ -6411,15 +6839,6 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
 .modal-overlay:has(.imap2-buzon-heading) .imap2-buzon-folder-list label {
   color: #0f172a;
 }
-.duplicate-user-btn:hover {
-  background: #4f6ef7;
-  border-color: #4f6ef7;
-  color: #fff;
-}
-.duplicate-user-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 
 /* CONTENEDOR DE USUARIO AJUSTADO Y FUENTE M�S PEQUE�A */
 .user-item {
@@ -6430,8 +6849,7 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
 
 .usuarios-page #userListContainer .user-item {
   overflow: visible !important;
-  margin: 0.12rem 0 !important;
-  padding: 0.08rem 0.3rem !important;
+  margin: 0 !important;
 }
 
 /* AJUSTE RESPONSIVE PARA M�VIL */
@@ -6444,8 +6862,8 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
     gap: 0.15rem !important;
   }
   .usuarios-page #userListContainer .user-item {
-    margin: 0.1rem 0 !important;
-    padding: 0.06rem 0.28rem !important;
+    margin: 0 !important;
+    padding: 0.14rem 0.35rem 0.14rem 0.65rem !important;
   }
 }
 
@@ -7677,7 +8095,6 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
   font-size: 0.95rem;
   line-height: 1.35;
 }
-
 #subuser-management-container .twofa-section-card .productos-buscar-mostrar select,
 #subuser-management-container .twofa-section-card #subuser-showTwofaCount {
   border: 1px solid #ccc !important;
@@ -7686,6 +8103,38 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
   color: #111 !important;
   padding: 0.35rem 0.5rem;
   font-size: 0.95rem;
+}
+#subuser-management-container .subusers-list-in-create .productos-buscar-mostrar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  width: 100%;
+}
+#subuser-management-container .subusers-list-in-create .productos-buscar-mostrar .search-container {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  text-align: left;
+}
+#subuser-management-container .subusers-list-in-create .productos-buscar-mostrar input[type="search"],
+#subuser-management-container .subusers-list-in-create .productos-buscar-mostrar select {
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  border: 1px solid #ccc !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  color: #111 !important;
+  box-sizing: border-box !important;
+  padding: 0 0.55rem !important;
+  font-size: 0.95rem !important;
+  line-height: 34px !important;
+  margin: 0 !important;
+}
+#subuser-management-container .subusers-list-in-create .productos-buscar-mostrar input[type="search"] {
+  width: 100% !important;
 }
 
 #subuser-management-container input[type="search"]:focus,
@@ -8446,6 +8895,9 @@ button.delete-cleanup-btn:has(> i.fa-trash) {
   align-items: center;
   justify-content: center;
 }
+.modal-overlay.admin-tools-modal-overlay {
+  z-index: 11000;
+}
 
 .modal-overlay .admin-card {
   max-width: 500px;
@@ -8812,6 +9264,10 @@ body:not(.theme-active) .site-footer__social-config-btn {
   row-gap: 0.35rem;
   width: 100%;
   text-align: center;
+  margin-top: 0.55rem;
+}
+#subuser-management-container .subusers-list-in-create {
+  margin-top: 0.7rem;
 }
 
 #subuser-management-container .subuser-create-heading-row > h4 {
@@ -9321,6 +9777,66 @@ body:not(.theme-active) .site-footer__social-config-btn {
   align-items: stretch;
 }
 
+.edit-subuser-questions .form-section {
+  margin-top: 0.22rem !important;
+  margin-bottom: 0 !important;
+}
+.edit-subuser-questions .form-section:first-child {
+  margin-top: 0.45rem !important;
+}
+.edit-subuser-q {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.edit-subuser-page button.edit-subuser-help-btn.info-icon-square {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 22px !important;
+  width: 22px !important;
+  min-width: 22px !important;
+  max-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-radius: 5px !important;
+  background: #1976d2 !important;
+  color: #fff !important;
+  border: 2.5px solid #1976d2 !important;
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  box-shadow: 0 1px 2px #1976d2aa !important;
+}
+.edit-subuser-q-label,
+.edit-subuser-q .edit-subuser-store-access-label {
+  flex: 0 1 auto;
+  width: auto;
+}
+.edit-subuser-q-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  cursor: pointer;
+}
+.edit-subuser-help-modal {
+  width: min(22rem, calc(100vw - 1.5rem));
+  margin: 0 auto;
+  padding: 1.1rem 1rem 1rem;
+  background: #fff !important;
+  color: #111 !important;
+  text-align: center;
+}
+.edit-subuser-help-modal .btn-blue {
+  width: auto !important;
+  min-width: 7rem;
+}
 .edit-subuser-store-access-main {
   display: flex;
   flex-wrap: wrap;
@@ -9348,6 +9864,11 @@ body:not(.theme-active) .site-footer__social-config-btn {
   line-height: 1.35;
   min-width: 0;
   flex: 1 1 auto;
+}
+.edit-subuser-q .edit-subuser-store-access-label,
+.edit-subuser-q .edit-subuser-store-access-question {
+  flex: 0 1 auto;
+  width: auto;
 }
 
 .edit-subuser-store-access-lead,
@@ -10018,4 +10539,226 @@ body.theme-active.tema3:has(.perm-page) {
   min-width: 6.5rem;
   margin-left: auto;
   margin-right: auto;
+}
+
+.modal-overlay.regex-filtro-edit-overlay > .admin-card.conectar-patron-modal,
+.dark-mode .modal-overlay.regex-filtro-edit-overlay > .admin-card.conectar-patron-modal {
+  width: min(52rem, calc(100vw - 1.5rem));
+  max-width: min(52rem, calc(100vw - 1.5rem));
+  max-height: min(88vh, 48rem);
+  overflow: auto;
+  text-align: center;
+  background: #fff !important;
+  background-color: #fff !important;
+  opacity: 1 !important;
+  color: #111 !important;
+}
+
+#editObserverImapModal {
+  z-index: 10020;
+}
+
+.parrafos-descargas {
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.parrafos-descargas .table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.parrafos-descargas-table {
+  width: max-content;
+  min-width: 100%;
+}
+
+.parrafos-descargas-table td,
+.parrafos-descargas-table th {
+  white-space: nowrap;
+}
+
+.capa-seguridad-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  width: min(40rem, calc(100vw - 1.5rem));
+}
+
+.capa-seguridad-notice {
+  margin: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  background: #166534;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.28);
+}
+
+.capa-seguridad-notice.is-error {
+  background: #b91c1c;
+}
+
+.capa-seguridad-modal .regex-filtro-edit-actions {
+  justify-content: center;
+  width: 100%;
+}
+
+.regex-filtro-edit-modal .observer-edit-host-port {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.regex-filtro-edit-modal .observer-edit-host-port > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.regex-filtro-edit-modal .observer-edit-host-port > div:last-child {
+  flex: 0 0 5.5rem;
+  width: 5.5rem;
+}
+
+.regex-filtro-edit-modal .observer-edit-host-port input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.conectar-patron-modal .observer-imap-create {
+  margin-bottom: 0.75rem;
+}
+
+.conectar-patron-modal #observerImapList .imap-item.imap-admin-row {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0.28rem 0.45rem !important;
+  row-gap: 0.12rem;
+  column-gap: 0.35rem;
+  background-color: #fff !important;
+  color: #111 !important;
+}
+
+.conectar-patron-modal #observerImapList .imap-item.imap-admin-row:nth-child(even) {
+  background-color: #e6e8ee !important;
+}
+
+.conectar-patron-modal .observer-imap-search {
+  display: flex;
+  margin-top: 0.75rem;
+}
+
+.conectar-patron-modal .observer-imap-search input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.capa-seguridad-modal .regex-filtro-edit-actions .btn-red,
+.capa-seguridad-modal .regex-filtro-edit-actions .btn-green {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  width: auto !important;
+  flex: 0 0 auto;
+}
+
+.modal-overlay.regex-filtro-edit-overlay > .capa-seguridad-stack > .admin-card.capa-seguridad-modal,
+.dark-mode .modal-overlay.regex-filtro-edit-overlay > .capa-seguridad-stack > .admin-card.capa-seguridad-modal,
+.modal-overlay.regex-filtro-edit-overlay > .admin-card.capa-seguridad-modal,
+.dark-mode .modal-overlay.regex-filtro-edit-overlay > .admin-card.capa-seguridad-modal {
+  width: min(40rem, calc(100vw - 1.5rem));
+  max-width: min(40rem, calc(100vw - 1.5rem));
+  text-align: center;
+  background: #fff !important;
+  background-color: #fff !important;
+  opacity: 1 !important;
+  color: #111 !important;
+}
+
+/* Buscar sub-usuario: no hereda el borde redondo de Usuario/Contraseña */
+#subuser-management-container #searchSubusersInput,
+#subuser-management-container #showSubuserCount {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border: 1px solid #ccc !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  color: #111 !important;
+  box-sizing: border-box !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  font-size: 0.95rem !important;
+  line-height: 34px !important;
+  box-shadow: none !important;
+}
+#subuser-management-container #searchSubusersInput {
+  width: 100% !important;
+}
+
+.usuarios-page .usuarios-list-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+}
+.usuarios-page .usuarios-list-toolbar #userSearchForm {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.usuarios-page #userSearchInput,
+.usuarios-page #showUserCount,
+.usuarios-page #searchUserPricesInput,
+.usuarios-page #showPermPricesCount {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border: 1px solid #ccc !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  color: #111 !important;
+  box-sizing: border-box !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  font-size: 0.95rem !important;
+  line-height: 34px !important;
+  box-shadow: none !important;
+}
+.usuarios-page #userSearchInput,
+.usuarios-page #searchUserPricesInput {
+  width: 100% !important;
+}
+.usuarios-page #showPermPricesCount {
+  min-width: 5.5rem;
+  width: auto !important;
+}
+#subuser-management-container #subUsername,
+#subuser-management-container #subPassword,
+#subuser-management-container #subuser-twofa-secret-input,
+#subuser-management-container #subuser-edit-twofa-secret-input {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  border: 1px solid #ccc !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  color: #111 !important;
+  box-sizing: border-box !important;
+  padding: 0 10px !important;
+  margin: 0 !important;
+  font-size: 0.95rem !important;
+  line-height: 34px !important;
+  box-shadow: none !important;
+}
+.usuarios-gestion-permisos .search-input-wrapper .search-clear-btn {
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%);
+  height: 1.2rem;
+  line-height: 1.2rem;
 }

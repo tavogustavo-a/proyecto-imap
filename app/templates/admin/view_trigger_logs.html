@@ -1,11 +1,11 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 {% from 'includes/state_switch.html' import state_switch %}
 {% block title %}Observador de regex{% endblock %}
 
 {% block head %}
   {{ super() }}
   <meta name="csrf_token" content="{{ csrf_token() }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=20261206-conectar-patron">
 {% endblock %}
 
 {% block content %}
@@ -19,7 +19,7 @@
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
   </div>
 
   <div id="mobileMenu2" class="mobile-menu-store hidden">
@@ -73,17 +73,43 @@
       <input type="text" id="newRuleTriggerPattern" name="trigger_pattern" class="d-block w-100 mb-05" required placeholder="Patrón Activador (Regex para detectar contenido sensible)" autocomplete="off">
       <label for="newRuleObserverPattern" class="sr-only">Patrón Observador</label>
       <input type="text" id="newRuleObserverPattern" name="observer_pattern" class="d-block w-100 mb-05" required placeholder="Patrón Observador (Regex para detectar el cambio no deseado)" autocomplete="off">
-      <div class="d-flex justify-content-center">
+      <p id="createSecurityRuleError" class="regex-filtro-edit-error" hidden></p>
+      <div class="d-flex justify-content-center align-items-center gap-05 flex-wrap">
         <button type="submit" class="btn-blue">Crear Regla</button>
+        <button type="button" id="btnConectarPatron" class="btn-blue">Conectar patrón</button>
+        <button type="button" id="btnCapaSeguridad" class="btn-blue">Capa de Seguridad</button>
       </div>
     </form>
   </div>
 
-  <div class="admin-card form-container-wide mt-2">
-    <h3 class="text-center w-100 m-0 mb-1">Servidores IMAP Observador</h3>
-    <form id="observerImapSearchForm" class="d-flex gap-05 mb-1">
-      <label for="observerImapSearchInput" class="sr-only">Buscar host o usuario</label>
-      <input type="text" id="observerImapSearchInput" placeholder="Buscar host o usuario..." class="flex-grow-1" autocomplete="off">
+  <div id="conectarPatronModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
+    <div class="admin-card regex-filtro-edit-modal conectar-patron-modal" role="dialog" aria-modal="true" aria-labelledby="conectarPatronTitle">
+      <button type="button" class="regex-filtro-edit-close" data-close-modal="conectarPatronModal" aria-label="Cerrar">&times;</button>
+      <h3 id="conectarPatronTitle" class="m-0 mb-1 text-center">Servidores IMAP Observador</h3>
+    <form id="observerImapCreateForm" action="{{ url_for('admin_bp.observer_manage_imap') }}" method="POST" class="observer-imap-create">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-05">
+        <label for="observerImapDescription" class="sr-only">Descripción</label>
+        <input id="observerImapDescription" type="text" name="description" placeholder="Descripción (opcional)" class="d-block" autocomplete="off">
+      </div>
+      <div class="d-flex gap-05 mb-05 align-items-center">
+        <label for="imapHost" class="sr-only">Host</label>
+        <input type="text" id="imapHost" name="host" placeholder="Host (se detecta automáticamente)" class="flex-grow-1" autocomplete="off">
+        <label for="imapPort" class="sr-only">Puerto</label>
+        <input type="number" id="imapPort" name="port" value="993" class="imap2-port-input" autocomplete="off">
+      </div>
+      <div class="d-flex gap-05 mb-05 align-items-center">
+        <label for="imapUsername" class="sr-only">Usuario</label>
+        <input type="text" id="imapUsername" name="username" placeholder="Usuario (ej: usuario@gmail.com)" required class="flex-grow-1" autocomplete="username">
+        <label for="imapPassword" class="sr-only">Password</label>
+        <input type="password" id="imapPassword" name="password" placeholder="Password" class="flex-grow-1" autocomplete="current-password">
+      </div>
+      <div class="d-flex gap-05 mb-05 align-items-center">
+        <label for="imapFolders" class="sr-only">Carpetas</label>
+        <input type="text" id="imapFolders" name="folders" placeholder="INBOX" value="INBOX" class="flex-grow-1" autocomplete="off">
+        <button type="submit" class="btn-blue">Crear</button>
+      </div>
+      <p id="observerImapCreateError" class="regex-filtro-edit-error" hidden></p>
     </form>
     <div id="observerImapList">
       <div class="imap-item mb-1 imap-admin-row" id="observerBuzonAdminRow">
@@ -113,70 +139,73 @@
       </div>
       {% endfor %}
     </div>
-    <form action="{{ url_for('admin_bp.observer_manage_imap') }}" method="POST" class="mt-1">
-      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-      <div class="mb-05">
-        <label for="observerImapDescription" class="sr-only">Descripción</label>
-        <input id="observerImapDescription" type="text" name="description" placeholder="Descripción (opcional)" class="d-block" autocomplete="off">
-      </div>
-      <div class="d-flex gap-05 mb-05 align-items-center">
-        <label for="imapHost" class="sr-only">Host</label>
-        <input type="text" id="imapHost" name="host" placeholder="Host (se detecta automáticamente)" class="flex-grow-1" autocomplete="off">
-        <label for="imapPort" class="sr-only">Puerto</label>
-        <input type="number" id="imapPort" name="port" value="993" class="imap2-port-input" autocomplete="off">
-      </div>
-      <div class="d-flex gap-05 mb-05 align-items-center">
-        <label for="imapUsername" class="sr-only">Usuario</label>
-        <input type="text" id="imapUsername" name="username" placeholder="Usuario (ej: usuario@gmail.com)" required class="flex-grow-1" autocomplete="username">
-        <label for="imapPassword" class="sr-only">Password</label>
-        <input type="password" id="imapPassword" name="password" placeholder="Password" class="flex-grow-1" autocomplete="current-password">
-      </div>
-      <div class="d-flex gap-05 mb-05 align-items-center">
-        <label for="imapFolders" class="sr-only">Carpetas</label>
-        <input type="text" id="imapFolders" name="folders" placeholder="INBOX" value="INBOX" class="flex-grow-1" autocomplete="off">
-        <button type="submit" class="btn-blue">Crear servidor</button>
-      </div>
+    <form id="observerImapSearchForm" class="observer-imap-search">
+      <label for="observerImapSearchInput" class="sr-only">Buscar host o usuario</label>
+      <input type="text" id="observerImapSearchInput" placeholder="Buscar host o usuario..." class="flex-grow-1" autocomplete="off">
     </form>
+      <div class="regex-filtro-edit-actions">
+        <button type="button" class="btn-red" data-close-modal="conectarPatronModal">Cancelar</button>
+      </div>
+    </div>
   </div>
 
-  <div class="admin-card form-container-wide mt-2">
-    <h3 class="text-center">Capa de Seguridad</h3>
-    <form id="securitySettingsForm" method="POST" action="{{ url_for('admin_bp.save_security_settings') }}" class="mb-1">
-      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-      <div class="d-flex flex-wrap gap-1 align-items-end justify-content-center">
-        <div>
-          <label for="logRetentionMinutes" class="d-block mb-03">log activadores(m):</label>
-          <input type="number" id="logRetentionMinutes" name="log_retention_minutes" min="0.01" step="0.01" value="{{ site_settings.get('log_retention_minutes', 60) }}" class="input-admin-id admin-input-width">
+  <div id="capaSeguridadModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
+    <div class="capa-seguridad-stack">
+    <p id="capaSeguridadNotice" class="capa-seguridad-notice" hidden></p>
+    <div class="admin-card regex-filtro-edit-modal capa-seguridad-modal" role="dialog" aria-modal="true" aria-labelledby="capaSeguridadTitle">
+      <button type="button" class="regex-filtro-edit-close" data-close-modal="capaSeguridadModal" aria-label="Cerrar">&times;</button>
+      <h3 id="capaSeguridadTitle" class="m-0 mb-1 text-center">Capa de Seguridad</h3>
+      <form id="securitySettingsForm" method="POST" action="{{ url_for('admin_bp.save_security_settings') }}" class="mb-0">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <div class="d-flex flex-wrap gap-1 align-items-end justify-content-center">
+          <div>
+            <label for="logRetentionMinutes" class="d-block mb-03">log activadores(m):</label>
+            <input type="number" id="logRetentionMinutes" name="log_retention_minutes" min="0.01" step="0.01" value="{{ site_settings.get('log_retention_minutes', 60) }}" class="input-admin-id admin-input-width">
+          </div>
+          <div>
+            <label for="observerCheckFrequency" class="d-block mb-03">logs patrón observador (m):</label>
+            <input type="number" id="observerCheckFrequency" name="observer_check_frequency" min="1" step="1" value="{{ site_settings.get('observer_check_frequency', 15) }}" class="input-admin-id admin-input-width">
+          </div>
+          <div class="d-flex flex-column align-items-center admin-checkbox-container">
+            <span class="d-block mb-03">Observador:</span>
+            <input type="hidden" name="observer_enabled" id="observerEnabledHidden" value="{{ '1' if site_settings.get('observer_enabled', '0') == '1' else '0' }}">
+            {% call state_switch(site_settings.get('observer_enabled', '0') == '1', '') %}id="observerEnabledSwitch" data-enabled="{{ 'true' if site_settings.get('observer_enabled', '0') == '1' else 'false' }}"{% endcall %}
+          </div>
         </div>
-        <div>
-          <label for="observerCheckFrequency" class="d-block mb-03">logs patrón observador (m):</label>
-          <input type="number" id="observerCheckFrequency" name="observer_check_frequency" min="1" step="1" value="{{ site_settings.get('observer_check_frequency', 15) }}" class="input-admin-id admin-input-width">
+        <div class="regex-filtro-edit-actions">
+          <button type="button" class="btn-red" data-close-modal="capaSeguridadModal">Cancelar</button>
+          <button type="submit" class="btn-green">Guardar Tiempos</button>
         </div>
-        <div class="d-flex flex-column align-items-center admin-checkbox-container">
-          <span class="d-block mb-03">Observador:</span>
-          <input type="hidden" name="observer_enabled" id="observerEnabledHidden" value="{{ '1' if site_settings.get('observer_enabled', '0') == '1' else '0' }}">
-          {% call state_switch(site_settings.get('observer_enabled', '0') == '1', '') %}id="observerEnabledSwitch" data-enabled="{{ 'true' if site_settings.get('observer_enabled', '0') == '1' else 'false' }}"{% endcall %}
-        </div>
-      </div>
-      <div class="text-center">
-        <button type="submit" class="btn btn-blue d-block mx-auto">Guardar Tiempos</button>
-      </div>
-    </form>
+      </form>
+    </div>
+    </div>
   </div>
 
-  <div class="admin-card form-container-wide mt-2">
+  <div class="admin-card form-container-wide mt-2 trigger-logs-card">
     <h3 class="m-0 mb-1 text-center w-100">Logs de Activadores</h3>
 
-    <div class="mb-1">
-      <label for="logSearchInput" class="sr-only">Buscar por usuario o correo consultado</label>
-      <input type="search" id="logSearchInput" name="search_query" placeholder="Buscar por usuario o correo consultado..." value="{{ search_query or '' }}" class="w-100" autocomplete="off">
+    <div class="d-flex flex-wrap align-items-center mb-2 gap-1 usuarios-list-toolbar">
+      <div class="d-flex gap-05 flex-grow-1">
+        <label for="logSearchInput" class="sr-only">Buscar por usuario o correo consultado</label>
+        <input type="search" id="logSearchInput" name="search_query" placeholder="Buscar por usuario o correo consultado..." value="{{ search_query or '' }}" class="flex-grow-1" autocomplete="off">
+      </div>
+      <div>
+        <label for="showLogCount" class="sr-only">Mostrar cantidad de logs</label>
+        <select id="showLogCount" class="form-select usuarios-per-page-select" autocomplete="off">
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
+          <option value="50">50</option>
+          <option value="all" selected>Todos</option>
+        </select>
+      </div>
     </div>
 
     <div id="log-list">
       <p class="text-center">Cargando logs...</p>
     </div>
 
-    <div id="pagination-controls" class="mt-2"></div>
+    <div class="d-flex justify-content-center mt-2 pagination-buttons" id="pagination-controls"></div>
   </div>
 </div>
 
@@ -215,10 +244,16 @@
       <input type="hidden" id="editObserverImapId" value="">
       <label for="editObserverImapDescription">Descripción (opcional)</label>
       <input type="text" id="editObserverImapDescription" autocomplete="off">
-      <label for="editObserverImapHost">Host</label>
-      <input type="text" id="editObserverImapHost" required autocomplete="off">
-      <label for="editObserverImapPort">Puerto</label>
-      <input type="number" id="editObserverImapPort" value="993" autocomplete="off">
+      <div class="observer-edit-host-port">
+        <div>
+          <label for="editObserverImapHost">Host</label>
+          <input type="text" id="editObserverImapHost" required autocomplete="off">
+        </div>
+        <div>
+          <label for="editObserverImapPort">Puerto</label>
+          <input type="number" id="editObserverImapPort" value="993" autocomplete="off">
+        </div>
+      </div>
       <label for="editObserverImapUser">Usuario</label>
       <input type="text" id="editObserverImapUser" required autocomplete="username">
       <label for="editObserverImapPassword">Contraseña</label>
@@ -239,9 +274,9 @@
   {{ super() }}
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_trigger_logs.js') }}?v=20261206-observador-regex"></script>
-  <script src="{{ url_for('static', filename='js/admin_security_rules.js') }}?v=20261206-observador-regex" defer></script>
+  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_trigger_logs.js') }}?v=20261206-logs-pagina"></script>
+  <script src="{{ url_for('static', filename='js/admin_security_rules.js') }}?v=20261206-regla-ajax" defer></script>
   <script type="application/json" id="observerBuzonFolderCatalog">{{ buzon_folder_catalog|tojson }}</script>
-  <script src="{{ url_for('static', filename='js/admin_observer_imap.js') }}?v=20261206-observador-regex" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_observer_imap.js') }}?v=20261206-imap-crear-ajax" defer></script>
 {% endblock %}

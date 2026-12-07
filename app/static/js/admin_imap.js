@@ -120,10 +120,15 @@ document.addEventListener("DOMContentLoaded", function() {
       actionsDiv.appendChild(toggleBtn);
 
       // Botón Editar
-      const editBtn = document.createElement("a");
-      editBtn.href = `/admin/edit_imap/${s.id}`;
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
       editBtn.className = "btn-orange ml-03 edit-imap-btn row-icon-btn";
-      editBtn.setAttribute("data-url", `/admin/edit_imap/${s.id}`);
+      editBtn.dataset.id = s.id;
+      editBtn.dataset.host = s.host || "";
+      editBtn.dataset.port = s.port || 993;
+      editBtn.dataset.username = s.username || "";
+      editBtn.dataset.folders = s.folders || "INBOX";
+      editBtn.dataset.description = s.description || "";
       editBtn.title = "Editar";
       editBtn.setAttribute("aria-label", "Editar");
       const editIcon = document.createElement("i");
@@ -323,15 +328,93 @@ document.addEventListener("DOMContentLoaded", function() {
       });
     }
 
-    // Editar IMAP
-    if (target.classList.contains("edit-imap-btn")) {
+    const editBtn = target.classList.contains("edit-imap-btn") ? target : null;
+    if (editBtn) {
       e.preventDefault();
-      const url = target.dataset.url;
-      if (url) {
-        window.location.href = url;
-      }
+      openEditImapModal(editBtn);
     }
   });
+
+  function showEditImapError(message) {
+    const node = document.getElementById("editImapError");
+    if (!node) return;
+    if (!message) {
+      node.textContent = "";
+      node.hidden = true;
+      return;
+    }
+    node.textContent = message;
+    node.hidden = false;
+  }
+
+  function closeEditImapModal() {
+    const modal = document.getElementById("editImapModal");
+    if (modal) modal.classList.add("d-none");
+  }
+
+  function openEditImapModal(button) {
+    const modal = document.getElementById("editImapModal");
+    if (!modal || !button) return;
+    document.getElementById("editImapId").value = button.dataset.id || "";
+    document.getElementById("editImapDescription").value = button.dataset.description || "";
+    document.getElementById("editImapHost").value = button.dataset.host || "";
+    document.getElementById("editImapPort").value = button.dataset.port || 993;
+    document.getElementById("editImapUser").value = button.dataset.username || "";
+    document.getElementById("editImapPassword").value = "";
+    document.getElementById("editImapFolders").value = button.dataset.folders || "INBOX";
+    showEditImapError("");
+    modal.classList.remove("d-none");
+  }
+
+  const editImapForm = document.getElementById("editImapForm");
+  if (editImapForm) {
+    editImapForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      showEditImapError("");
+      fetch("/admin/update_imap_ajax", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify({
+          id: parseInt(document.getElementById("editImapId").value, 10),
+          description: document.getElementById("editImapDescription").value,
+          host: document.getElementById("editImapHost").value,
+          port: document.getElementById("editImapPort").value,
+          username: document.getElementById("editImapUser").value,
+          password: document.getElementById("editImapPassword").value,
+          folders: document.getElementById("editImapFolders").value
+        })
+      })
+      .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+      .then(function (result) {
+        if (!result.ok || result.data.status !== "ok") {
+          throw new Error((result.data && result.data.message) || "No se pudo guardar");
+        }
+        const query = imapSearchInput ? imapSearchInput.value.trim() : "";
+        return fetch(`/admin/search_imap_ajax?query=${encodeURIComponent(query)}`, {
+          headers: { "X-CSRFToken": getCsrfToken() }
+        }).then(function (res) { return res.json(); });
+      })
+      .then(function (data) {
+        if (data && data.status === "ok") renderImapList(data.servers);
+        closeEditImapModal();
+      })
+      .catch(function (err) {
+        showEditImapError(err.message || "No se pudo guardar");
+      });
+    });
+  }
+  document.querySelectorAll('[data-close-modal="editImapModal"]').forEach(function (button) {
+    button.addEventListener("click", closeEditImapModal);
+  });
+  const editImapModal = document.getElementById("editImapModal");
+  if (editImapModal) {
+    editImapModal.addEventListener("click", function (event) {
+      if (event.target === editImapModal) closeEditImapModal();
+    });
+  }
 
   // Listener para confirmar logout de todos
   const logoutAllForm = document.getElementById("logoutAllForm");

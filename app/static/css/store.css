@@ -331,6 +331,117 @@ body.manage-subusers-page #menuToggleBtn {
   min-width: 6.5rem;
 }
 
+.parrafos-descargas-note {
+  margin: 0 0 0.9rem;
+  text-align: center;
+  color: #334155;
+  font-size: 0.92rem;
+}
+
+.parrafos-descargas-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+}
+
+.parrafos-descargas-pair {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  width: auto;
+}
+
+.parrafos-descargas-pair .parrafos-descargas-line {
+  width: auto;
+}
+
+.parrafos-descargas-line {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0;
+  width: 100%;
+}
+
+.parrafos-descargas-line .btn-green,
+.parrafos-descargas-line .btn-blue,
+.parrafos-descargas-line .btn-red {
+  width: auto !important;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.parrafos-descargas-file input {
+  max-width: 14rem;
+  font-size: 0.85rem;
+}
+
+.parrafos-descargas-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  color: #111;
+}
+
+.parrafos-descargas-table th,
+.parrafos-descargas-table td {
+  padding: 0.45rem 0.55rem;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+.parrafos-descargas-table th {
+  background: #f8fafc;
+  font-weight: 700;
+}
+
+.parrafos-descargas-table tbody tr:nth-child(even) td {
+  background: #e6e8ee;
+}
+
+.parrafos-descargas .backup-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.parrafos-descargas .backup-row-actions > a,
+.parrafos-descargas .backup-row-actions > form,
+.parrafos-descargas .backup-restore-btn,
+.parrafos-descargas .btn-imap-small {
+  margin: 0 !important;
+}
+
+.parrafos-descargas .backup-download-btn,
+.parrafos-descargas .backup-restore-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.55rem;
+  min-width: 2.55rem;
+  height: 1.45rem;
+  padding: 0 !important;
+}
+
+.parrafos-descargas .backup-restore-btn {
+  border: 2px solid #e67e22;
+  border-radius: 8px;
+  background: #fff;
+  color: #f39c12;
+  cursor: pointer;
+}
+
+.parrafos-descargas .backup-restore-btn i {
+  color: #f39c12;
+}
+
 .mobile-menu-store .mobile-menu-store-saldo-line {
   margin: 0;
   padding: 0;

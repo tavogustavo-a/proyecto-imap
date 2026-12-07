@@ -51,10 +51,15 @@ def can_access_subusers():
     if session.get("is_user"):
         parent_id = session.get("user_id")
         parent_user = User.query.get(parent_id)
-        if parent_user and parent_user.can_create_subusers:
+        if parent_user and parent_user.parent_id is None and parent_user.can_create_subusers:
             return True
 
     return False
+
+
+def _principal_can_manage_saved_emails(user):
+    """Borrar masivamente (soporte) también abre búsqueda y eliminación de sus correos."""
+    return bool(user and not user.parent_id and user.can_bulk_delete_emails)
 
 
 @subuser_bp.route("/manage_subusers")
@@ -64,6 +69,9 @@ def manage_subusers():
     de sub-usuarios (creación, toggle, eliminación, etc.).
     """
     if not can_access_subusers():
+        current = User.query.get(session.get("user_id")) if session.get("user_id") else None
+        if current and current.parent_id is not None:
+            return redirect(url_for("main_bp.home"))
         flash("No autorizado", "danger")
         return redirect(url_for("user_auth_bp.login"))
     
@@ -83,11 +91,19 @@ def manage_subusers():
         and isinstance(current_user.user_prices, dict)
         and current_user.user_prices.get('tipo_precio') in ['USD', 'COP']
     )
+    parent_saved_emails = []
+    if current_user and not current_user.parent_id:
+        parent_saved_emails = [
+            ae.email
+            for ae in current_user.allowed_email_entries.order_by(AllowedEmail.email.asc()).all()
+            if ae.email
+        ]
 
     return render_template(
         "manage_subusers.html",
         current_user=current_user,
         parent_has_store_role=parent_has_store_role,
+        parent_saved_emails=parent_saved_emails,
     )
 
 
@@ -1498,18 +1514,10 @@ def list_current_user_emails_paginated():
     if current_user.parent_id:
         return jsonify({"status":"error","message":"Los sub-usuarios no pueden gestionar sus propios correos."}), 403
     
-    if not current_user.can_add_own_emails:
+    if not _principal_can_manage_saved_emails(current_user):
         return jsonify({"status":"error","message":"No tienes permiso para gestionar tus correos."}), 403
     
-    user = User.query.get(user_id)
-    if not user:
-        return jsonify({"status":"error","message":"Usuario no encontrado."}), 404
-    
-    if user.parent_id:
-        return jsonify({"status":"error","message":"Los sub-usuarios no pueden gestionar sus propios correos."}), 403
-    
-    if not user.can_add_own_emails:
-        return jsonify({"status":"error","message":"No tienes permiso para gestionar tus correos."}), 403
+    user = current_user
     
     page = request.args.get("page", 1, type=int)
     per_page = request.args.get("per_page", 20, type=int)
@@ -1560,7 +1568,7 @@ def search_current_user_emails_ajax():
     if user.parent_id:
         return jsonify({"status":"error","message":"Los sub-usuarios no pueden gestionar sus propios correos."}), 403
     
-    if not user.can_add_own_emails:
+    if not _principal_can_manage_saved_emails(user):
         return jsonify({"status":"error","message":"No tienes permiso para gestionar tus correos."}), 403
 
     data = request.get_json()
@@ -1600,7 +1608,7 @@ def delete_current_user_email_ajax():
     if user.parent_id:
         return jsonify({"status":"error","message":"Los sub-usuarios no pueden gestionar sus propios correos."}), 403
     
-    if not user.can_add_own_emails:
+    if not _principal_can_manage_saved_emails(user):
         return jsonify({"status":"error","message":"No tienes permiso para gestionar tus correos."}), 403
 
     data = request.get_json()
@@ -1641,7 +1649,7 @@ def delete_many_current_user_emails_ajax():
     if user.parent_id:
         return jsonify({"status":"error","message":"Los sub-usuarios no pueden gestionar sus propios correos."}), 403
     
-    if not user.can_add_own_emails:
+    if not _principal_can_manage_saved_emails(user):
         return jsonify({"status":"error","message":"No tienes permiso para gestionar tus correos."}), 403
 
     data = request.get_json()
@@ -1686,7 +1694,7 @@ def delete_all_current_user_emails_ajax():
     if user.parent_id:
         return jsonify({"status":"error","message":"Los sub-usuarios no pueden gestionar sus propios correos."}), 403
     
-    if not user.can_add_own_emails:
+    if not _principal_can_manage_saved_emails(user):
         return jsonify({"status":"error","message":"No tienes permiso para gestionar tus correos."}), 403
 
     deleted_count = AllowedEmail.query.filter_by(user_id=user_id).delete()
@@ -1771,7 +1779,7 @@ def add_current_user_emails_ajax():
     if user.parent_id:
         return jsonify({"status":"error","message":"Los sub-usuarios no pueden gestionar sus propios correos."}), 403
     
-    if not user.can_add_own_emails:
+    if not _principal_can_manage_saved_emails(user):
         return jsonify({"status":"error","message":"No tienes permiso para gestionar tus correos."}), 403
 
     data = request.get_json()

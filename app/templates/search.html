@@ -1,4 +1,4 @@
-<!-- app/templates/search.html -->
+﻿<!-- app/templates/search.html -->
 {% extends "base.html" %}
 {% block content %}
 
@@ -323,7 +323,7 @@
     </div>
     {% include 'includes/admin_menu_primary_links.html' %}
     <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
   </div>
   {% else %}
   <!-- MENÚ LATERAL MÓVIL PARA USUARIOS NORMALES Y SUB-USUARIOS -->
@@ -413,7 +413,7 @@
 <script src="{{ url_for('static', filename='js/admin_imap.js') }}?v=20261016-imap-errores" defer></script>
 
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
 {% if session.get('logged_in') and current_user_id and not is_admin %}
 <div id="anuncioEntryDismissScope" hidden data-user-id="{{ current_user_id }}"></div>
 <script src="{{ url_for('store_bp.static', filename='js/anuncios_entry_modal.js') }}?v=20260722-login-only" defer></script>

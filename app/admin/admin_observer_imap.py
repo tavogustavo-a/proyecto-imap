@@ -114,6 +114,52 @@ def observer_manage_imap():
 
     return redirect(url_for("admin_bp.security_rules_page"))
 
+
+@admin_bp.route("/observer_create_imap_ajax", methods=["POST"])
+@admin_required
+def observer_create_imap_ajax():
+    data = request.get_json(silent=True) or {}
+    description = str(data.get("description") or "").strip() or None
+    host = str(data.get("host") or "").strip()
+    username = str(data.get("username") or "").strip()
+    password = str(data.get("password") or "")
+    folders = str(data.get("folders") or "INBOX").strip() or "INBOX"
+    try:
+        port = int(data.get("port") or 993)
+    except (TypeError, ValueError):
+        port = 993
+
+    if not username:
+        return jsonify({"status": "error", "message": "El usuario es obligatorio."}), 400
+    if not host:
+        host = _detect_imap_host_from_email(username) or ""
+    if not host:
+        return jsonify({
+            "status": "error",
+            "message": "No se pudo detectar el host. Escríbelo manualmente.",
+        }), 400
+
+    try:
+        _create_server(host, port, username, password, folders, description)
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "status": "error",
+            "message": "Ya existe un servidor con el mismo host, puerto y usuario.",
+        }), 400
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Error creando IMAP observador")
+        return jsonify({"status": "error", "message": "No se pudo crear el servidor."}), 500
+
+    servers = IMAPModel.query.all()
+    return jsonify({
+        "status": "ok",
+        "message": "Servidor creado.",
+        "servers": [_observer_server_payload(s) for s in servers],
+    })
+
+
 @admin_bp.route("/observer_enable_imap/<int:server_id>", methods=["POST"])
 @admin_required
 def observer_enable_imap(server_id):

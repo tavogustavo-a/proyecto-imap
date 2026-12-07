@@ -1,4 +1,4 @@
-<!-- app/templates/edit_imap2.html -->
+﻿<!-- app/templates/edit_imap2.html -->
 {% extends "base.html" %}
 {% from 'includes/state_switch.html' import state_switch %}
 {% block content %}
@@ -8,7 +8,7 @@
   </div>
   {% include 'includes/admin_menu_primary_links.html' %}
   <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
-  <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión y limpiar cookies</button>
+  <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
 </div>
 <div id="mobileMenu2" class="mobile-menu-store hidden">
   <div class="menu-user-info-row menu-user-info-row--name-only menu-sidebar-heading-name">
@@ -131,7 +131,12 @@
             <button
               type="button"
               class="btn-orange ml-03 edit-linked-imap-btn row-icon-btn"
-              data-url="{{ url_for('admin_bp.edit_imap', server_id=imap.id) }}"
+              data-id="{{ imap.id }}"
+              data-host="{{ imap.host }}"
+              data-port="{{ imap.port }}"
+              data-username="{{ imap.username }}"
+              data-folders="{{ imap.folders or 'INBOX' }}"
+              data-description="{{ imap.description or '' }}"
               title="Editar"
               aria-label="Editar"
             >
@@ -474,6 +479,38 @@
     </form>
   </div>
 </div>
+<div id="editImapModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
+  <div class="admin-card regex-filtro-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editImapTitle">
+    <button type="button" class="regex-filtro-edit-close" data-close-modal="editImapModal" aria-label="Cerrar">&times;</button>
+    <h3 id="editImapTitle" class="m-0 mb-1 text-center">Editar Servidor IMAP</h3>
+    <form id="editImapForm">
+      <input type="hidden" id="editImapId" value="">
+      <label for="editImapDescription">Descripción (opcional)</label>
+      <input type="text" id="editImapDescription" autocomplete="off">
+      <div class="observer-edit-host-port">
+        <div>
+          <label for="editImapHost">Host del servidor</label>
+          <input type="text" id="editImapHost" required autocomplete="off">
+        </div>
+        <div>
+          <label for="editImapPort">Puerto</label>
+          <input type="number" id="editImapPort" value="993" autocomplete="off">
+        </div>
+      </div>
+      <label for="editImapUser">Usuario</label>
+      <input type="text" id="editImapUser" required autocomplete="username">
+      <label for="editImapPassword">Contraseña</label>
+      <input type="password" id="editImapPassword" placeholder="Déjala vacía si no la cambias" autocomplete="new-password">
+      <label for="editImapFolders">Carpetas</label>
+      <input type="text" id="editImapFolders" autocomplete="off">
+      <p id="editImapError" class="regex-filtro-edit-error" hidden></p>
+      <div class="regex-filtro-edit-actions">
+        <button type="button" class="btn-blue" data-close-modal="editImapModal">Cancelar</button>
+        <button type="submit" class="btn-green">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block head %}
@@ -487,9 +524,9 @@
 {{ super() }}
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
-<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
 <script src="{{ url_for('static', filename='js/edit_imap2.js') }}?v=20261031-consultas-search" defer></script>
 <script src="{{ url_for('static', filename='js/edit_imap2_twofa.js') }}?v=20261028-qr-app-picker" defer></script>
-<script src="{{ url_for('static', filename='js/edit_imap2_linked.js') }}?v=20261020-imap-user-only" defer></script>
+<script src="{{ url_for('static', filename='js/edit_imap2_linked.js') }}?v=20261206-imap-modal" defer></script>
 {% endblock %}
 

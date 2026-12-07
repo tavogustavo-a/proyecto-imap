@@ -1,6 +1,30 @@
 // console.log("--- edit_subuser.js: Archivo parseado ---"); // Log 1: Fuera de todo
 
 document.addEventListener('DOMContentLoaded', function() {
+  const helpModal = document.getElementById('editSubuserHelpModal');
+  const helpTitle = document.getElementById('editSubuserHelpTitle');
+  const helpBody = document.getElementById('editSubuserHelpBody');
+  const helpClose = document.getElementById('editSubuserHelpClose');
+  function closeSubuserHelp() {
+    if (helpModal) helpModal.classList.add('d-none');
+  }
+  document.querySelectorAll('.edit-subuser-help-btn').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!helpModal || !helpTitle || !helpBody) return;
+      helpTitle.textContent = btn.getAttribute('data-help-title') || '';
+      helpBody.textContent = btn.getAttribute('data-help-body') || '';
+      helpModal.classList.remove('d-none');
+    });
+  });
+  if (helpClose) helpClose.addEventListener('click', closeSubuserHelp);
+  if (helpModal) {
+    helpModal.addEventListener('click', function (e) {
+      if (e.target === helpModal) closeSubuserHelp();
+    });
+  }
+
   // console.log("--- edit_subuser.js: DOMContentLoaded disparado ---"); // Log 2: Dentro del listener
 
   function getCsrfToken(){
@@ -239,8 +263,15 @@ document.addEventListener('DOMContentLoaded', function() {
     // --- Permiso de acceso a tienda (can_access_store) ---
     const canAccessStoreCheckbox = document.getElementById('canAccessStoreCheckbox');
     const storePermissionStatus = document.getElementById('store-permission-status');
+    const catalogBtn = document.getElementById('btnSubuserCatalog');
+    function syncCatalogBtn() {
+      if (!catalogBtn || !canAccessStoreCheckbox) return;
+      catalogBtn.classList.toggle('d-none', !canAccessStoreCheckbox.checked);
+    }
     if (canAccessStoreCheckbox) {
+      syncCatalogBtn();
       canAccessStoreCheckbox.addEventListener('change', function() {
+        syncCatalogBtn();
         const subuserId = document.querySelector('[data-subuser-id]')?.dataset?.subuserId || null;
         if (!subuserId) return;
         fetch('/subusers/update_subuser_store_permission', {

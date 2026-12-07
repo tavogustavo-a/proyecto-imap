@@ -153,7 +153,7 @@ def user_licencias():
         notify_prefs = get_store_notify_prefs(user)
     except Exception:
         notify_prefs = {
-            'email_notify_enabled': True,
+            'email_notify_enabled': False,
             'push_notify_enabled': True,
             'inapp_notify_enabled': True,
             'notify_vibrate_enabled': False,

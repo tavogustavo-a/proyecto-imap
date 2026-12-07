@@ -1,6 +1,27 @@
 //
 
 document.addEventListener("DOMContentLoaded", function() {
+  const conectarModal = document.getElementById("conectarPatronModal");
+  const conectarBtn = document.getElementById("btnConectarPatron");
+
+  function closeConectarPatronModal() {
+    if (conectarModal) conectarModal.classList.add("d-none");
+  }
+
+  function openConectarPatronModal() {
+    if (conectarModal) conectarModal.classList.remove("d-none");
+  }
+
+  if (conectarBtn) conectarBtn.addEventListener("click", openConectarPatronModal);
+  if (conectarModal) {
+    conectarModal.addEventListener("click", function (event) {
+      if (event.target === conectarModal) closeConectarPatronModal();
+    });
+    conectarModal.querySelectorAll('[data-close-modal="conectarPatronModal"]').forEach(function (button) {
+      button.addEventListener("click", closeConectarPatronModal);
+    });
+  }
+
   const searchForm = document.getElementById("observerImapSearchForm");
   const searchInput = document.getElementById("observerImapSearchInput");
   const listDiv = document.getElementById("observerImapList");
@@ -38,6 +59,69 @@ document.addEventListener("DOMContentLoaded", function() {
       })
         .then(r => r.json())
         .then(d => d.status === "ok" && renderList(d.servers));
+    });
+  }
+
+  const createForm = document.getElementById("observerImapCreateForm");
+  const createError = document.getElementById("observerImapCreateError");
+
+  function showCreateError(message) {
+    if (!createError) return;
+    if (!message) {
+      createError.textContent = "";
+      createError.hidden = true;
+      return;
+    }
+    createError.textContent = message;
+    createError.hidden = false;
+  }
+
+  if (createForm) {
+    createForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      showCreateError("");
+      const submitBtn = createForm.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      const payload = {
+        description: document.getElementById("observerImapDescription").value,
+        host: document.getElementById("imapHost").value,
+        port: document.getElementById("imapPort").value,
+        username: document.getElementById("imapUsername").value,
+        password: document.getElementById("imapPassword").value,
+        folders: document.getElementById("imapFolders").value
+      };
+      fetch("/admin/observer_create_imap_ajax", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify(payload)
+      })
+        .then(function (res) {
+          return res.json().then(function (data) {
+            return { ok: res.ok, data: data };
+          });
+        })
+        .then(function (result) {
+          if (!result.ok || !result.data || result.data.status !== "ok") {
+            showCreateError((result.data && result.data.message) || "No se pudo crear el servidor.");
+            return;
+          }
+          if (listDiv) renderList(result.data.servers || []);
+          document.getElementById("observerImapDescription").value = "";
+          document.getElementById("imapHost").value = "";
+          document.getElementById("imapUsername").value = "";
+          document.getElementById("imapPassword").value = "";
+          document.getElementById("imapFolders").value = "INBOX";
+          document.getElementById("imapPort").value = "993";
+        })
+        .catch(function () {
+          showCreateError("No se pudo crear el servidor.");
+        })
+        .finally(function () {
+          if (submitBtn) submitBtn.disabled = false;
+        });
     });
   }
 
@@ -472,6 +556,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const selected = parseObserverBuzonFolders(button.getAttribute("data-buzon-folders"));
     const overlay = document.createElement("div");
     overlay.className = "modal-overlay";
+    overlay.style.zIndex = "10030";
     const modal = document.createElement("div");
     modal.className = "admin-card";
     const title = document.createElement("h3");

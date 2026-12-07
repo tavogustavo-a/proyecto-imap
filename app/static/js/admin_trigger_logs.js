@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const logListContainer = document.getElementById('log-list');
     const searchInput = document.getElementById('logSearchInput');
     const paginationContainer = document.getElementById('pagination-controls');
+    const showLogCount = document.getElementById('showLogCount');
 
     let currentQuery = searchInput ? searchInput.value : "";
     let currentPage = 1;
@@ -39,41 +40,56 @@ document.addEventListener('DOMContentLoaded', function () {
         logListContainer.innerHTML = html;
     }
 
+    function clearPagination() {
+        if (!paginationContainer) return;
+        paginationContainer.textContent = '';
+    }
+
     function renderPagination(pagination) {
-         if (!paginationContainer || !pagination || pagination.total_pages <= 1) {
-            if(paginationContainer) paginationContainer.innerHTML = '';
-            return;
-        }
+        clearPagination();
+        if (!paginationContainer || !pagination) return;
+        const perPage = showLogCount ? showLogCount.value : 'all';
+        if (perPage === 'all') return;
 
-        let paginationHTML = '<div class="mt-2 d-flex justify-content-center gap-1">';
+        const prevButton = document.createElement('button');
+        prevButton.type = 'button';
+        prevButton.className = 'btn-panel btn-blue';
+        prevButton.textContent = '< Anterior';
+        prevButton.disabled = !pagination.has_prev;
+        prevButton.addEventListener('click', function () {
+            if (pagination.has_prev) fetchLogs(currentQuery, pagination.prev_num);
+        });
+        paginationContainer.appendChild(prevButton);
 
-        if (pagination.has_prev) {
-            paginationHTML += `<button class="btn btn-blue pagination-link" data-page="${pagination.prev_num}">&laquo; Anterior</button>`;
-        } else {
-            paginationHTML += `<button class="btn btn-gray" disabled>&laquo; Anterior</button>`;
-        }
+        const pageInfo = document.createElement('span');
+        pageInfo.className = 'mx-2';
+        pageInfo.textContent = 'Página ' + pagination.page + ' de ' + (pagination.pages || pagination.total_pages || 1);
+        paginationContainer.appendChild(pageInfo);
 
-        paginationHTML += `<span>Página ${pagination.page} de ${pagination.total_pages}</span>`;
-
-        if (pagination.has_next) {
-            paginationHTML += `<button class="btn btn-blue pagination-link" data-page="${pagination.next_num}">Siguiente &raquo;</button>`;
-        } else {
-            paginationHTML += `<button class="btn btn-gray" disabled>Siguiente &raquo;</button>`;
-        }
-
-        paginationHTML += '</div>';
-        paginationContainer.innerHTML = paginationHTML;
+        const nextButton = document.createElement('button');
+        nextButton.type = 'button';
+        nextButton.className = 'btn-panel btn-blue';
+        nextButton.textContent = 'Siguiente >';
+        nextButton.disabled = !pagination.has_next;
+        nextButton.addEventListener('click', function () {
+            if (pagination.has_next) fetchLogs(currentQuery, pagination.next_num);
+        });
+        paginationContainer.appendChild(nextButton);
     }
 
     function fetchLogs(query = "", page = 1) {
         if (!logListContainer) return;
         logListContainer.innerHTML = '<p class="text-center">Cargando logs...</p>';
-        if(paginationContainer) paginationContainer.innerHTML = '';
+        clearPagination();
 
         currentQuery = query;
         currentPage = page;
+        const perPage = showLogCount ? showLogCount.value : 'all';
 
-        const url = `/admin/view_trigger_logs?search_query=${encodeURIComponent(query)}&page=${page}`;
+        let url = `/admin/view_trigger_logs?search_query=${encodeURIComponent(query)}&per_page=${encodeURIComponent(perPage)}`;
+        if (perPage !== 'all') {
+            url += `&page=${page}`;
+        }
 
         fetch(url, {
             method: 'GET',
@@ -110,14 +126,39 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    if (paginationContainer) {
-        paginationContainer.addEventListener('click', function(event) {
-            const target = event.target;
-            if (target.classList.contains('pagination-link') && target.dataset.page) {
-                event.preventDefault();
-                const page = parseInt(target.dataset.page, 10);
-                fetchLogs(currentQuery, page);
-            }
+    if (showLogCount) {
+        showLogCount.addEventListener('change', function () {
+            fetchLogs(searchInput ? searchInput.value.trim() : '', 1);
+        });
+    }
+
+    const capaModal = document.getElementById('capaSeguridadModal');
+    const capaBtn = document.getElementById('btnCapaSeguridad');
+    const capaNotice = document.getElementById('capaSeguridadNotice');
+    let capaNoticeTimer = null;
+    function showCapaNotice(message, ok) {
+        if (!capaNotice) return;
+        capaNotice.textContent = message;
+        capaNotice.classList.toggle('is-error', !ok);
+        capaNotice.hidden = false;
+        if (capaNoticeTimer) clearTimeout(capaNoticeTimer);
+        capaNoticeTimer = setTimeout(function () {
+            capaNotice.hidden = true;
+        }, 2800);
+    }
+    function closeCapaModal() {
+        if (capaNotice) capaNotice.hidden = true;
+        if (capaModal) capaModal.classList.add('d-none');
+    }
+    if (capaBtn) capaBtn.addEventListener('click', function () {
+        if (capaModal) capaModal.classList.remove('d-none');
+    });
+    if (capaModal) {
+        capaModal.addEventListener('click', function (event) {
+            if (event.target === capaModal) closeCapaModal();
+        });
+        capaModal.querySelectorAll('[data-close-modal="capaSeguridadModal"]').forEach(function (button) {
+            button.addEventListener('click', closeCapaModal);
         });
     }
 
@@ -156,13 +197,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 .then(function (result) {
                     const data = result.data || {};
                     if (result.ok && data.success) {
-                        alert(data.message || 'Tiempos de seguridad guardados.');
+                        showCapaNotice(data.message || 'Tiempos de seguridad guardados.', true);
                     } else {
-                        alert(data.message || 'Error al guardar los tiempos.');
+                        showCapaNotice(data.message || 'Error al guardar los tiempos.', false);
                     }
                 })
                 .catch(function () {
-                    alert('Error de red al guardar los tiempos.');
+                    showCapaNotice('Error de red al guardar los tiempos.', false);
                 })
                 .finally(function () {
                     if (submitBtn) submitBtn.disabled = false;
