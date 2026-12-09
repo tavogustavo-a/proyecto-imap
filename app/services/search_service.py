@@ -1227,9 +1227,21 @@ def search_imap2_server_dynamic(to_address, imap_server_id, user=None):
 
 
 def _mail_internal_date_utc(mail: dict) -> datetime:
-    """Normaliza internal_date del correo a UTC para comparar recencia."""
-    dt = mail.get("internal_date")
-    if dt is None:
+    """Normaliza internal_date del correo a UTC para comparar recencia.
+
+    El buzón guarda fechas con zona y el IMAP a veces sin ella, o como texto.
+    Ordenarlas juntas revienta la búsqueda y el botón responde server_error.
+    """
+    dt = mail.get("internal_date") if isinstance(mail, dict) else None
+    if isinstance(dt, str):
+        text = dt.strip()
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        try:
+            dt = datetime.fromisoformat(text) if text else None
+        except ValueError:
+            dt = None
+    if not isinstance(dt, datetime):
         return datetime.min.replace(tzinfo=timezone.utc)
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
@@ -1259,7 +1271,7 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
     if not all_mails:
         return None
 
-    all_mails.sort(key=lambda x: x.get("internal_date", datetime.min), reverse=True)
+    all_mails.sort(key=_mail_internal_date_utc, reverse=True)
 
     try: 
         active_security_rules = SecurityRule.query.filter_by(enabled=True).all()
