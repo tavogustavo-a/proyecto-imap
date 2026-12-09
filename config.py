@@ -106,7 +106,17 @@ class Config:
         if FLASK_ENV == "development":
             print("[INFO] SESSION_COOKIE_SECURE=False en desarrollo (permite HTTP).")
     
-    SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")
+    # La app de Play abre el sitio en su WebView. Con Lax esa ventana no
+    # devuelve la cookie en el POST del login y SeaSurf responde Forbidden.
+    # None + Secure sí viaja en ese envío. En HTTP local se queda Lax:
+    # el navegador rechaza None si la cookie no es Secure.
+    _samesite_env = (os.getenv("SESSION_COOKIE_SAMESITE") or "").strip()
+    if _samesite_env:
+        SESSION_COOKIE_SAMESITE = _samesite_env
+    elif SESSION_COOKIE_SECURE:
+        SESSION_COOKIE_SAMESITE = "None"
+    else:
+        SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_HTTPONLY = (os.getenv("SESSION_COOKIE_HTTPONLY", "True") == "True")
 
     # Tamaño del pool gevent (para búsqueda IMAP en paralelo)
