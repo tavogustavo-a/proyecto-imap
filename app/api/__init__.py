@@ -25,6 +25,30 @@ from sqlalchemy import func
 api_bp = Blueprint("api_bp", __name__)
 
 
+MAIL_PERMISSION_MESSAGE = (
+    "No tienes permiso al consultar este correo. Contacta al administrador."
+)
+NO_MAILBOX_MESSAGE = "No hay buzones. Contacta al administrador."
+
+
+def user_mail_not_on_list(user, email_normalized: str) -> bool:
+    """True si un usuario normal no tiene ese correo en su lista.
+
+    El admin y soporte quedan fuera. «Consultar cualquiera» no salta la lista:
+    si el correo no está, la API y la página dicen que contacte al administrador.
+    """
+    if not user or not email_normalized:
+        return False
+    admin_username = current_app.config.get("ADMIN_USER", "admin")
+    if user.username == admin_username and user.parent_id is None:
+        return False
+    if _is_support_user(user):
+        return False
+    if _email_reserved_for_other_user(user, email_normalized):
+        return True
+    return not _user_has_allowed_email(user, email_normalized)
+
+
 def _user_has_allowed_email(user, email_normalized: str) -> bool:
     """
     True si el correo está en allowed_emails del usuario.
@@ -547,8 +571,12 @@ def _resolve_external_service_id(ext_service_id, service_name_raw, match_key_raw
 @api_bp.route("/search_mails", methods=["POST"])
 @csrf_exempt_api
 def search_mails():
+    from app.services.search_service import MailPermissionDenied
+
     try:
         return _search_mails_checked()
+    except MailPermissionDenied:
+        return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
     except Exception:
         current_app.logger.exception("search_mails")
         try:
@@ -563,6 +591,20 @@ def search_mails():
         except Exception:
             pass
         return jsonify({"results": []}), 200
+
+
+def _mail_sources_open(include_imap2):
+    """True si hay buzón prendido o algún IMAP prendido para consultar."""
+    from app.models.imap import IMAPServer
+    from app.services.email_buzon_service import is_email_buzon_globally_enabled
+
+    if is_email_buzon_globally_enabled():
+        return True
+    if IMAPServer.query.filter_by(enabled=True).first():
+        return True
+    if include_imap2 and IMAPServer2.query.filter_by(enabled=True).first():
+        return True
+    return False
 
 
 def _search_mails_checked():
@@ -590,6 +632,9 @@ def _search_mails_checked():
             # Lógica para búsqueda SMS (pasar el usuario para validaciones)
             # search_sms_messages ya maneja la verificación de 2FA internamente
             return search_sms_messages(email_to_search, user)
+
+    if not _mail_sources_open(user is not None):
+        return jsonify({"error": NO_MAILBOX_MESSAGE}), 409
 
     # Normalización del correo (búsqueda IMAP: permisos por lista + proyecto vinculado + regex/filtro;
     # no se usa TwoFAConfig para decidir si se permite la consulta).
@@ -626,25 +671,21 @@ def _search_mails_checked():
     if not is_admin and not user.enabled:
         return jsonify({"error": "Tu cuenta está inhabilitada. No puedes realizar búsquedas."}), 403
     
-    # Si es admin, puede consultar sin restricciones de correo específico
-    if is_admin:
-        pass
-    else:
-        # Correos únicos: reservados para su dueño (y sub-usuarios). Aplica
-        # incluso con can_search_any; solo admin y soporte quedan exentos.
-        if not _is_support_user(user) and _email_reserved_for_other_user(user, email_normalized):
-            return jsonify({"error": "No tienes permiso para consultar este correo específico."}), 403
-        # Usuario normal: lista permitida localmente O resultado del proyecto vinculado (mismo service_id).
-        # Basta con que el correo esté permitido en el proyecto que realmente consulta el buzón (p. ej. solo proyecto 1).
-        if not user.can_search_any:
-            is_allowed = _user_has_allowed_email(user, email_normalized)
-            if not is_allowed:
-                mail_result = search_linked_projects_only(
-                    email_to_search, user, service_id=service_id
-                )
-                if mail_result:
-                    return jsonify({"results": [mail_result]}), 200
-                return jsonify({"error": "No tienes permiso para consultar este correo específico."}), 403
+    # Admin y soporte consultan sin la lista. El resto, aunque tenga
+    # «consultar cualquiera», necesita el correo en su lista o en un proyecto
+    # vinculado. Si no, se avisa para ampliar la lista.
+    if user_mail_not_on_list(user, email_normalized):
+        from app.services.search_service import MailPermissionDenied
+
+        try:
+            mail_result = search_linked_projects_only(
+                email_to_search, user, service_id=service_id
+            )
+        except MailPermissionDenied:
+            return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
+        if mail_result:
+            return jsonify({"results": [mail_result]}), 200
+        return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
     # Llamada con user
     mail_result = search_and_apply_filters(email_to_search, service_id, user=user)
@@ -1359,28 +1400,29 @@ def external_search():
     # --- VALIDACIONES DE CORREOS (misma idea que search_mails: sin usar TwoFAConfig) ---
     # Aplicar las mismas validaciones que search_mails
     # IMPORTANTE: El admin del proyecto B NO tiene restricciones (incluso si está inhabilitado)
-    if is_admin_project_b:
-        pass
-    else:
-        # Correos únicos: reservados para su dueño (y sub-usuarios); soporte exento
-        if not _is_support_user(user) and _email_reserved_for_other_user(user, email_normalized):
-            return jsonify({"error": "No tienes permiso para consultar este correo específico."}), 403
-        # Usuario no admin: ya se rechazó inhabilitado arriba; aquí solo lista + vinculado
-        if not user.can_search_any:
-            is_allowed = _user_has_allowed_email(user, email_normalized)
-            if not is_allowed:
-                mail_result = search_linked_projects_only(
-                    email_to_search, user, service_id=resolved_sid
-                )
-                if mail_result:
-                    return jsonify({"results": [mail_result]}), 200
-                return jsonify({"error": "No tienes permiso para consultar este correo específico."}), 403
+    if not is_admin_project_b and user_mail_not_on_list(user, email_normalized):
+        from app.services.search_service import MailPermissionDenied
+
+        try:
+            mail_result = search_linked_projects_only(
+                email_to_search, user, service_id=resolved_sid
+            )
+        except MailPermissionDenied:
+            return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
+        if mail_result:
+            return jsonify({"results": [mail_result]}), 200
+        return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
     # IMPORTANTE: Pasamos el usuario REAL del proyecto B para que se respeten TODAS sus reglas
     # resolved_sid: servicio local tras resolver por nombre si vino desde otro proyecto
-    mail_result = search_and_apply_filters(
-        email_to_search, service_id=resolved_sid, user=user, api_buttons_only=True
-    )
+    from app.services.search_service import MailPermissionDenied
+
+    try:
+        mail_result = search_and_apply_filters(
+            email_to_search, service_id=resolved_sid, user=user, api_buttons_only=True
+        )
+    except MailPermissionDenied:
+        return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
     
     if mail_result:
         return jsonify({"results": [mail_result]}), 200

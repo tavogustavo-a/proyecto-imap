@@ -750,7 +750,7 @@ document.addEventListener("DOMContentLoaded", function () {
             
             // Mensaje especial para 403
             if (response.status === 403) {
-              throw new Error("No tienes permiso al consultar este correo");
+              throw new Error("No tienes permiso al consultar este correo. Contacta al administrador.");
             }
             
             // Lanzar error con el mensaje extraído

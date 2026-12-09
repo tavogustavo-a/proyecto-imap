@@ -1453,7 +1453,7 @@ def _mail_delivery_payload(mail):
 @_csrf_exempt
 @partner_auth_required(rate_bucket='codes', rate_limit=LIMIT_CODES_HWID_PER_MIN)
 def partner_codes_search(user):
-    from app.api import EMAIL_REGEX, _email_reserved_for_other_user, _is_support_user, _user_has_allowed_email
+    from app.api import EMAIL_REGEX
     from app.services.search_service import search_and_apply_filters
     from app.store.partner_hwid import verified_hwid_app_from_request
 
@@ -1496,11 +1496,25 @@ def partner_codes_search(user):
     if service is None:
         return _err('not_found', 'Ese botón no existe o no está disponible.', 404)
 
-    # Mismos permisos de correo que la página de Códigos.
-    if not _is_support_user(user) and _email_reserved_for_other_user(user, email):
-        return _err('forbidden', 'No tienes permiso para consultar este correo.', 403)
-    if not getattr(user, 'can_search_any', False) and not _user_has_allowed_email(user, email):
-        return _err('forbidden', 'No tienes permiso para consultar este correo.', 403)
+    # Misma lista que la página de Códigos y que POST /api/external/search.
+    from app.api import MAIL_PERMISSION_MESSAGE, user_mail_not_on_list
+    from app.services.search_service import MailPermissionDenied, search_linked_projects_only
+
+    if user_mail_not_on_list(user, email):
+        try:
+            linked = search_linked_projects_only(email, user, service_id=service.id)
+        except MailPermissionDenied:
+            return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
+        if not linked:
+            return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
+        return _ok(
+            {
+                'service': {'id': service.id, 'name': service.name},
+                'email': email,
+                'found': True,
+                'result': _mail_delivery_payload(linked),
+            }
+        )
 
     mail = None
     try:
@@ -1511,6 +1525,8 @@ def partner_codes_search(user):
             mailbox_only=from_cambios,
             api_buttons_only=True,
         )
+    except MailPermissionDenied:
+        return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
     except Exception:
         current_app.logger.exception('partner codes search %s/%s', service.id, email)
         mail = None

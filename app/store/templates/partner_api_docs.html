@@ -1142,7 +1142,7 @@
         Con lista activa, una IP fuera de ella recibe <code>403 ip_not_allowed</code>.
         Si la IP está, pero sin el permiso del recurso, responde <code>403 scope_not_allowed</code>.
         Sin tipo de precio {{ cop_label }}/USD el login responde <code>403 forbidden</code>.</p>
-      <p><strong>Códigos entre proyectos.</strong> El otro proyecto llama a <code>POST /api/external/search</code> con el token del usuario, el correo y <code>origin_user</code> (el mismo usuario, o el usuario que se llama como el dominio sin extensión). La IP de quien llama tiene que tener códigos marcado. La respuesta trae el código o el enlace que saca el regex de ese botón, igual que la página de Códigos.</p>
+      <p><strong>Códigos entre proyectos.</strong> El otro proyecto llama a <code>POST /api/external/search</code> con el token del usuario, el correo y <code>origin_user</code> (el mismo usuario, o el usuario que se llama como el dominio sin extensión). La IP de quien llama tiene que tener códigos marcado. Se usa la lista de correos de ese usuario, igual que la página de Códigos. Si el correo no está en la lista, responde <code>403</code> con <strong>No tienes permiso al consultar este correo. Contacta al administrador.</strong> Si está y ya llegó el mensaje, trae el código o el enlace del regex de ese botón.</p>
       <p><strong>Licencias entre proyectos.</strong> El mismo token, en <code>POST /api/external/licenses/search</code>. La IP tiene que tener licencias marcado. Puedes filtrar con <code>email</code>. Devuelve las cuentas asignadas a ese usuario (producto, correo, estado y vencimiento), sin la contraseña.</p>
     </div>
   </section>
@@ -1337,7 +1337,12 @@
     <div class="sec-body">
       <p>Cada botón agrupa filtros y reglas internas que extraen lo que se entrega
         (código, enlace, contraseña…). <strong>Solo se exponen los nombres</strong>: los filtros y regex son internos.
-        Tu usuario debe tener permiso sobre el correo consultado (igual que en la página de Códigos).
+        Tu usuario debe tener el correo en su lista (igual que en la página de Códigos).
+        Si no está, ni en un proyecto vinculado, la respuesta es
+        <code>403 forbidden</code> con el mensaje
+        <strong>No tienes permiso al consultar este correo. Contacta al administrador.</strong>
+        Así la otra página, u este mismo proyecto abierto desde otra URL, sabe que hay que agregar ese correo a la lista.
+        «Consultar cualquiera» no salta esa lista. El administrador y soporte sí consultan cualquier correo.
         Los códigos 2FA solo salen si el usuario tiene <strong>Gestionar 2FA</strong> (editar usuario o gestión de permisos).</p>
 
       <p><span class="verb get">GET</span><span class="ep">/codes/services/</span></p>
@@ -1364,7 +1369,12 @@
                "matches": ["482913"],       // todas las coincidencias
                "text": "...", "html": "..." }}}
 
-// found = false → aún no llega el correo; reintenta después.</pre>
+// found = false → el correo sí está en la lista, pero el código aún no llegó. Vuelve a consultar.
+
+// Correo que no está en la lista del usuario ni en un proyecto vinculado:
+// HTTP 403
+{"success": false, "error": {"code": "forbidden",
+  "message": "No tienes permiso al consultar este correo. Contacta al administrador."}}</pre>
     </div>
   </section>
 
@@ -1376,7 +1386,7 @@
         <tr><th>HTTP</th><th>code</th><th>Cuándo</th></tr>
         <tr><td>400</td><td><code>bad_request</code> / <code>cart_limit</code> / <code>purchase_failed</code></td><td>Datos inválidos, carrito grande o compra rechazada</td></tr>
         <tr><td>401</td><td><code>auth_required</code> / <code>invalid_credentials</code> / <code>token_expired</code> / <code>token_invalid</code></td><td>Problemas de autenticación</td></tr>
-        <tr><td>403</td><td><code>forbidden</code> / <code>ip_not_allowed</code></td><td>Sin permiso, sin {{ cop_label }}/USD o IP fuera de la lista blanca</td></tr>
+        <tr><td>403</td><td><code>forbidden</code> / <code>ip_not_allowed</code></td><td>Sin permiso (el correo no está en la lista: «No tienes permiso al consultar este correo. Contacta al administrador.»), sin {{ cop_label }}/USD o IP fuera de la lista blanca</td></tr>
         <tr><td>404</td><td><code>not_found</code></td><td>Producto, botón o cuenta inexistente</td></tr>
         <tr><td>429</td><td><code>rate_limited</code> / <code>checkout_busy</code></td><td>Límites de uso</td></tr>
         <tr><td>503</td><td><code>api_disabled</code></td><td>API apagada por el administrador</td></tr>

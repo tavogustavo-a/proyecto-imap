@@ -526,6 +526,10 @@ def test_linked_licenses_api(url, token, *, origin_user=None, origin_domain=None
     return False, f"«{label}»: {msg}"
 
 
+class MailPermissionDenied(Exception):
+    """El otro proyecto no tiene ese correo en la lista del usuario."""
+
+
 def search_linked_projects_only(to_address, user, service_id=None):
     """
     Solo consulta las URLs configuradas en proyectos vinculados (otro servidor/proyecto).
@@ -617,6 +621,16 @@ def search_linked_projects_only(to_address, user, service_id=None):
                 except (TypeError, ValueError):
                     pass
             response = requests.post(url_stripped, json=payload, timeout=10)
+            if response.status_code == 403:
+                try:
+                    payload_err = response.json()
+                except ValueError:
+                    payload_err = {}
+                err = payload_err.get("error") if isinstance(payload_err, dict) else ""
+                if isinstance(err, dict):
+                    err = err.get("message") or ""
+                if "no tienes permiso al consultar este correo" in str(err).lower():
+                    raise MailPermissionDenied()
             if response.status_code == 200:
                 try:
                     data = response.json()
@@ -728,7 +742,9 @@ def _buzon_emails_as_mail_dicts(to_address, limit_days=2, max_rows=None, explici
             ),
         )
         if limit_days is not None:
-            cutoff = datetime.now(timezone.utc) - timedelta(days=int(limit_days))
+            # La columna es sin zona. En el servidor (PostgreSQL) una fecha con
+            # zona revienta la consulta y el buzón queda vacío. En local SQLite no.
+            cutoff = datetime.utcnow() - timedelta(days=int(limit_days))
             q = q.filter(
                 or_(
                     ReceivedEmail.received_at >= cutoff,
