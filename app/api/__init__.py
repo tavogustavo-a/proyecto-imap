@@ -658,7 +658,7 @@ def _search_mails_checked():
         public_access_enabled = get_site_setting('public_access_enabled', 'true')
         if public_access_enabled != 'true':
             return jsonify({"error": "Debes iniciar sesión para realizar búsquedas."}), 401
-        if user_mail_not_on_list(None, email_normalized):
+        if _email_reserved_for_other_user(None, email_normalized):
             return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
         # Acceso público: usar IMAP principal con filtros/regex globales (sin IMAP2)
         mail_result = search_and_apply_filters(email_to_search, service_id, user=None, public_access=True)
@@ -685,9 +685,13 @@ def _search_mails_checked():
     if not is_admin and not user.enabled:
         return jsonify({"error": "Tu cuenta está inhabilitada. No puedes realizar búsquedas."}), 403
     
-    # Admin y soporte consultan sin la lista. El resto, aunque tenga
-    # «consultar cualquiera», necesita el correo en su lista o en un proyecto
-    # vinculado. Si no, se avisa para ampliar la lista.
+    # Correo único de otro cliente: se avisa y no se busca, aunque tenga
+    # consultar cualquiera. Si se busca igual, un fallo deja «sin resultados».
+    if _email_reserved_for_other_user(user, email_normalized):
+        return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
+
+    # Quien no tiene consultar cualquiera necesita el correo en su lista
+    # o en un proyecto vinculado.
     if user_mail_not_on_list(user, email_normalized):
         from app.services.search_service import MailPermissionDenied
 
@@ -1414,6 +1418,8 @@ def external_search():
     # --- VALIDACIONES DE CORREOS (misma idea que search_mails: sin usar TwoFAConfig) ---
     # Aplicar las mismas validaciones que search_mails
     # IMPORTANTE: El admin del proyecto B NO tiene restricciones (incluso si está inhabilitado)
+    if _email_reserved_for_other_user(user, email_normalized):
+        return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
     if user_mail_not_on_list(user, email_normalized, require_link=True):
         from app.services.search_service import MailPermissionDenied
 

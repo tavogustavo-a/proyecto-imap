@@ -1497,9 +1497,15 @@ def partner_codes_search(user):
         return _err('not_found', 'Ese botón no existe o no está disponible.', 404)
 
     # Misma lista que la página de Códigos y que POST /api/external/search.
-    from app.api import MAIL_PERMISSION_MESSAGE, user_mail_not_on_list
+    from app.api import (
+        MAIL_PERMISSION_MESSAGE,
+        _email_reserved_for_other_user,
+        user_mail_not_on_list,
+    )
     from app.services.search_service import MailPermissionDenied, search_linked_projects_only
 
+    if _email_reserved_for_other_user(user, email):
+        return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
     if user_mail_not_on_list(user, email, require_link=True):
         try:
             linked = search_linked_projects_only(email, user, service_id=service.id)
