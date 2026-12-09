@@ -111,6 +111,10 @@
       </div>
       <p id="observerImapCreateError" class="regex-filtro-edit-error" hidden></p>
     </form>
+    <form id="observerImapSearchForm" class="observer-imap-search">
+      <label for="observerImapSearchInput" class="sr-only">Buscar host o usuario</label>
+      <input type="text" id="observerImapSearchInput" placeholder="Buscar host o usuario..." class="flex-grow-1" autocomplete="off">
+    </form>
     <div id="observerImapList">
       <div class="imap-item mb-1 imap-admin-row" id="observerBuzonAdminRow">
         <button type="button" id="observerBuzonBtn" class="btn-blue buzon-observer-btn row-test-btn" data-buzon-folders='{{ observer_buzon_folders|tojson }}' title="Buzón" aria-label="Buzón">
@@ -139,10 +143,6 @@
       </div>
       {% endfor %}
     </div>
-    <form id="observerImapSearchForm" class="observer-imap-search">
-      <label for="observerImapSearchInput" class="sr-only">Buscar host o usuario</label>
-      <input type="text" id="observerImapSearchInput" placeholder="Buscar host o usuario..." class="flex-grow-1" autocomplete="off">
-    </form>
       <div class="regex-filtro-edit-actions">
         <button type="button" class="btn-red" data-close-modal="conectarPatronModal">Cancelar</button>
       </div>
@@ -278,5 +278,5 @@
   <script src="{{ url_for('static', filename='js/admin_trigger_logs.js') }}?v=20261206-logs-pagina"></script>
   <script src="{{ url_for('static', filename='js/admin_security_rules.js') }}?v=20261206-regla-ajax" defer></script>
   <script type="application/json" id="observerBuzonFolderCatalog">{{ buzon_folder_catalog|tojson }}</script>
-  <script src="{{ url_for('static', filename='js/admin_observer_imap.js') }}?v=20261206-imap-crear-ajax" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_observer_imap.js') }}?v=20261208-buzon-cerrar" defer></script>
 {% endblock %}

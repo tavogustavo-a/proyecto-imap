@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded", function() {
   const newUsername = document.getElementById("newUsername");
   const newUserPassword = document.getElementById("newUserPassword");
   const newUserPosition = document.getElementById("newUserPosition");
-  const newUserCanSearchAny = document.getElementById("newUserCanSearchAny");
+  const newUserGlobalRole = document.getElementById("newUserGlobalRole");
   const toggleNewPass = document.getElementById("toggleNewPass");
   const newUserFullName = document.getElementById("newUserFullName");
   const newUserPhone = document.getElementById("newUserPhone");
@@ -174,7 +174,7 @@ document.addEventListener("DOMContentLoaded", function() {
       const passwordVal = newUserPassword.value;
       const colorVal = "#ffffff";
       const positionVal = newUserPosition.value.trim() || "1";
-      const canSearch = newUserCanSearchAny.checked;
+      const roleId = newUserGlobalRole ? newUserGlobalRole.value : "";
       const fullNameVal = newUserFullName.value.trim();
       const phoneVal = newUserPhone.value.trim();
       const emailVal = newUserEmail.value.trim();
@@ -200,7 +200,8 @@ document.addEventListener("DOMContentLoaded", function() {
         password: passwordVal,
         color: colorVal,
         position: positionVal,
-        can_search_any: canSearch,
+        can_search_any: false,
+        global_role_id: roleId || null,
         full_name: fullNameVal,
         phone: phoneVal,
         email: emailVal
@@ -300,6 +301,8 @@ document.addEventListener("DOMContentLoaded", function() {
         can_create_subusers: canCreateSub,
         can_bulk_delete_emails: canBulkDeleteEmails,
         can_manage_2fa_emails: canManage2FAEmails,
+        unique_allowed_emails: !!(document.getElementById("editUserUniqueAllowedEmails") || {}).checked,
+        global_role_id: (document.getElementById("editUserGlobalRole") || {}).value || null,
         is_support: supportChat === "soporte",
         can_chat: supportChat === "chat" || supportChat === "chat-sub",
         can_manage_subusers: supportChat === "chat-sub",
@@ -319,6 +322,10 @@ document.addEventListener("DOMContentLoaded", function() {
       .then(res => res.json())
       .then(data => {
         if (data.status === "ok") {
+          const roleSelect = document.getElementById("perm-role-" + userIdVal);
+          if (roleSelect) roleSelect.value = payload.global_role_id || "";
+          const uniqueBox = document.getElementById("perm-" + userIdVal + "-unique_allowed_emails");
+          if (uniqueBox) uniqueBox.checked = !!payload.unique_allowed_emails;
           fetchUsers(currentPage);
           // Ocultar popup y overlay al guardar correctamente
           editUserPopup.classList.remove('popup-show');
@@ -503,12 +510,29 @@ document.addEventListener("DOMContentLoaded", function() {
       editUserPosition.value = position;
       editUserCanSearchAny.checked = canSearch;
       editUserCanCreateSubusers.checked = canCreateSubusers;
+      editUserCanCreateSubusers.disabled = !!(target.getAttribute("data-globalroleid") || "");
       const editUserCanAddOwnEmailsCheckbox = document.getElementById("editUserCanAddOwnEmails");
       if (editUserCanAddOwnEmailsCheckbox) editUserCanAddOwnEmailsCheckbox.checked = canAddOwnEmails;
       const editUserCanBulkDeleteEmailsCheckbox = document.getElementById("editUserCanBulkDeleteEmails");
       if (editUserCanBulkDeleteEmailsCheckbox) editUserCanBulkDeleteEmailsCheckbox.checked = canBulkDeleteEmails;
       const editUserCanManage2FAEmailsCheckbox = document.getElementById("editUserCanManage2FAEmails");
       if (editUserCanManage2FAEmailsCheckbox) editUserCanManage2FAEmailsCheckbox.checked = canManage2FAEmails;
+      const editUserUniqueAllowedEmails = document.getElementById("editUserUniqueAllowedEmails");
+      if (editUserUniqueAllowedEmails) {
+        editUserUniqueAllowedEmails.checked = target.getAttribute("data-uniqueemails") === "true";
+      }
+      const editUserGlobalRole = document.getElementById("editUserGlobalRole");
+      if (editUserGlobalRole) {
+        const roleId = target.getAttribute("data-globalroleid") || "";
+        if (!editUserGlobalRole.options.length) {
+          const empty = document.createElement("option");
+          empty.value = "";
+          empty.textContent = "Opcional";
+          editUserGlobalRole.appendChild(empty);
+        }
+        editUserGlobalRole.value = roleId;
+        if (editUserGlobalRole.value !== roleId) editUserGlobalRole.value = "";
+      }
       const editUserSupportChat = document.getElementById("editUserSupportChat");
       if (editUserSupportChat) {
         if (isSupport) editUserSupportChat.value = "soporte";
@@ -559,6 +583,14 @@ document.addEventListener("DOMContentLoaded", function() {
     return div.innerHTML;
   }
 
+  function roleTagForUser(user) {
+    if (!user || user.global_role_id == null || !user.global_role_name) return null;
+    const tag = document.createElement('span');
+    tag.className = 'user-role-tag';
+    tag.textContent = '-' + user.global_role_name;
+    return tag;
+  }
+
   function renderUserItems(users) {
     const container = document.createDocumentFragment();
     
@@ -579,8 +611,10 @@ document.addEventListener("DOMContentLoaded", function() {
       const usernameDiv = document.createElement('div');
       usernameDiv.className = 'user-item-name';
       const strong = document.createElement('strong');
-      strong.textContent = escapeHtml(u.username);
+      strong.textContent = u.username || '';
       usernameDiv.appendChild(strong);
+      const roleTag = roleTagForUser(u);
+      if (roleTag) usernameDiv.appendChild(roleTag);
 
       rowInner.appendChild(usernameDiv);
       
@@ -634,6 +668,8 @@ document.addEventListener("DOMContentLoaded", function() {
       editBtn.dataset.canaddownemails = (u.can_add_own_emails === true) ? 'true' : 'false';
       editBtn.dataset.canbulkdeleteemails = (u.can_bulk_delete_emails === true) ? 'true' : 'false';
       editBtn.dataset.canmanage2faemails = (u.can_manage_2fa_emails === true) ? 'true' : 'false';
+      editBtn.dataset.uniqueemails = (u.unique_allowed_emails === true) ? 'true' : 'false';
+      editBtn.dataset.globalroleid = u.global_role_id != null ? String(u.global_role_id) : '';
       editBtn.dataset.issupport = (u.is_support === true) ? 'true' : 'false';
       editBtn.dataset.canchat = (u.can_chat === true) ? 'true' : 'false';
       editBtn.dataset.canmanagesubusers = (u.can_manage_subusers === true) ? 'true' : 'false';

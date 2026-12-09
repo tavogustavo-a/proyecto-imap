@@ -143,9 +143,52 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // ======= LÓGICA PARA APIs GLOBALES (ADMIN) =======
+    (function wireProyectosPropiosCollapse() {
+        const toggle = document.getElementById("proyectosPropiosToggle");
+        const body = document.getElementById("proyectos-propios-body");
+        if (!toggle || !body) return;
+
+        function applyState(collapsed) {
+            body.hidden = collapsed;
+            toggle.classList.toggle("is-collapsed", collapsed);
+            toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        }
+
+        function saveState(collapsed) {
+            fetch("/tienda/admin/proyectos-propios-state", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": getCsrfToken()
+                },
+                body: JSON.stringify({ collapsed: collapsed })
+            }).catch(function () {});
+        }
+
+        fetch("/tienda/admin/proyectos-propios-state", { method: "GET" })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                applyState(!!(data && data.collapsed));
+            })
+            .catch(function () {});
+
+        function toggleState() {
+            const collapsed = toggle.getAttribute("aria-expanded") !== "false";
+            applyState(collapsed);
+            saveState(collapsed);
+        }
+
+        toggle.addEventListener("click", toggleState);
+        toggle.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                toggleState();
+            }
+        });
+    })();
+
     const globalLinkedApisList = document.getElementById("globalLinkedApisList");
     const addGlobalApiBtn = document.getElementById("addGlobalApiBtn");
-    const newGlobalApiOwner = document.getElementById("newGlobalApiOwner");
     const newGlobalApiProduct = document.getElementById("newGlobalApiProduct");
     const newGlobalApiIp = document.getElementById("newGlobalApiIp");
     const newGlobalApiToken = document.getElementById("newGlobalApiToken");
@@ -154,9 +197,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const editGlobalApiModal = document.getElementById("editGlobalApiModal");
     const closeEditGlobalApiModalBtn = document.getElementById("closeEditGlobalApiModalBtn");
     const editGlobalApiId = document.getElementById("editGlobalApiId");
-    const editGlobalApiOwner = document.getElementById("editGlobalApiOwner");
     const editGlobalApiProduct = document.getElementById("editGlobalApiProduct");
-    const editGlobalApiName = document.getElementById("editGlobalApiName");
     const editGlobalApiIp = document.getElementById("editGlobalApiIp");
     const editGlobalApiToken = document.getElementById("editGlobalApiToken");
     const saveEditGlobalApiBtn = document.getElementById("saveEditGlobalApiBtn");
@@ -294,8 +335,7 @@ document.addEventListener('DOMContentLoaded', function() {
             div.className = "linked-api-item d-flex justify-content-between align-items-center mb-05 p-05 text-left";
             div.innerHTML = `
                 <div class="flex-grow-1 ml-05">
-                    <strong>${escapeHtml(p.product_label || p.name || ownerLabelFromProject(p))}</strong>
-                    <br><small class="text-muted">${escapeHtml(ownerLabelFromProject(p))}${p.product_code ? " · " + escapeHtml(p.product_code) : ""}${p.channel === "buzon" ? " · buzón" : ""}${p.ip ? " · " + escapeHtml(p.ip) : ""}</small>
+                    <strong>${escapeHtml((p.product_label || "Notas Tupremiumm") + (p.ip ? " - " + p.ip : ""))}</strong>
                 </div>
                 <div class="d-flex gap-05 mr-05 align-items-center flex-wrap">
                     <button type="button" class="btn-blue row-test-btn test-global-project-btn" data-id="${p.id}" title="Probar" aria-label="Probar">
@@ -307,6 +347,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             data-name="${escapeHtml(p.name || "")}"
                             data-product="${escapeHtml(p.product_code || "bloc_notas")}"
                             data-ip="${escapeHtml(p.ip || "")}"
+                            data-url="${escapeHtml(p.url || "")}"
                             data-token="${escapeHtml(p.token)}"
                             title="Editar" aria-label="Editar">
                         <i class="fas fa-pen" aria-hidden="true"></i>
@@ -323,10 +364,10 @@ document.addEventListener('DOMContentLoaded', function() {
         globalLinkedApisList.querySelectorAll(".edit-global-project-btn").forEach(btn => {
             btn.addEventListener("click", () => {
                 editGlobalApiId.value = btn.dataset.id;
-                fillOwnerSelect(editGlobalApiOwner, partnerBindUsers, btn.dataset.ownerId || "", btn.dataset.ownerUsername || "");
                 if (editGlobalApiProduct) editGlobalApiProduct.value = btn.dataset.product || "bloc_notas";
-                if (editGlobalApiName) editGlobalApiName.value = btn.dataset.name || "";
                 if (editGlobalApiIp) editGlobalApiIp.value = btn.dataset.ip || "";
+                var editGlobalApiUrl = document.getElementById("editGlobalApiUrl");
+                if (editGlobalApiUrl) editGlobalApiUrl.value = btn.dataset.url || "";
                 editGlobalApiToken.value = btn.dataset.token;
                 editGlobalApiModal.classList.remove("popup-hide");
                 editGlobalApiModal.classList.add("popup-show");
@@ -349,7 +390,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(res => res.json())
                 .then(data => {
                     if (data.status === "ok") {
-                        alertImapTestResult(true, data.message || "Conexión correcta.");
+                        if (window.showPartnerApiNotice) window.showPartnerApiNotice(data.message || "Conexión correcta.");
+                        else alertImapTestResult(true, data.message || "Conexión correcta.");
+                    } else if (window.showPartnerApiNotice) {
+                        window.showPartnerApiNotice(data.message || "No se pudo probar la conexión.");
                     } else {
                         alertImapTestResult(false, data.message || "No se pudo probar la conexión.");
                     }
@@ -365,28 +409,43 @@ document.addEventListener('DOMContentLoaded', function() {
 
         globalLinkedApisList.querySelectorAll(".delete-global-project-btn").forEach(btn => {
             btn.addEventListener("click", () => {
-                if (!confirm("¿Seguro que quieres eliminar esta API global?")) return;
-                fetch(`/admin/global_linked_projects/${btn.dataset.id}`, {
-                    method: "DELETE",
-                    headers: { "X-CSRFToken": getCsrfToken() }
-                })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.status === "ok") fetchGlobalApis();
-                    else alert("Error: " + data.message);
-                });
+                const modal = document.getElementById("linkedDeleteModal");
+                const okBtn = document.getElementById("linkedDeleteOk");
+                const cancelBtn = document.getElementById("linkedDeleteCancel");
+                if (!modal || !okBtn) return;
+                modal.hidden = false;
+                function closeDelete() {
+                    modal.hidden = true;
+                    okBtn.removeEventListener("click", onOk);
+                    if (cancelBtn) cancelBtn.removeEventListener("click", closeDelete);
+                }
+                function onOk() {
+                    closeDelete();
+                    fetch(`/admin/global_linked_projects/${btn.dataset.id}`, {
+                        method: "DELETE",
+                        headers: { "X-CSRFToken": getCsrfToken() }
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.status === "ok") fetchGlobalApis();
+                        else if (window.showPartnerApiNotice) window.showPartnerApiNotice("Error: " + data.message);
+                    });
+                }
+                okBtn.addEventListener("click", onOk);
+                if (cancelBtn) cancelBtn.addEventListener("click", closeDelete);
             });
         });
     }
 
     if (addGlobalApiBtn) {
         addGlobalApiBtn.addEventListener("click", () => {
-            const ownerUserId = newGlobalApiOwner ? newGlobalApiOwner.value : "";
             const productCode = newGlobalApiProduct ? newGlobalApiProduct.value : "";
             const ip = newGlobalApiIp ? newGlobalApiIp.value.trim() : "";
+            const urlEl = document.getElementById("newGlobalApiUrl");
+            const url = urlEl ? urlEl.value.trim() : "";
             const token = newGlobalApiToken.value.trim();
 
-            if (!ownerUserId || !productCode || !ip || !token) {
+            if (!productCode || !url || !ip || !token) {
                 globalApiMsg.textContent = "Faltan datos obligatorios.";
                 globalApiMsg.className = "text-italic text-danger";
                 return;
@@ -400,8 +459,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
                 body: JSON.stringify({
-                    owner_user_id: parseInt(ownerUserId, 10),
                     product_code: productCode,
+                    url,
                     ip,
                     token
                 })
@@ -411,13 +470,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.status === "ok") {
                     globalApiMsg.textContent = "API agregada correctamente.";
                     globalApiMsg.className = "text-italic text-success";
-                    if (window.PartnerOwnerPicker) {
-                        window.PartnerOwnerPicker.clear(newGlobalApiOwner);
-                    } else if (newGlobalApiOwner) {
-                        newGlobalApiOwner.value = "";
-                    }
                     if (newGlobalApiProduct) newGlobalApiProduct.value = "";
                     if (newGlobalApiIp) newGlobalApiIp.value = "";
+                    if (urlEl) urlEl.value = "";
                     newGlobalApiToken.value = "";
                     fetchGlobalApis();
                 } else {
@@ -444,15 +499,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (saveEditGlobalApiBtn) {
         saveEditGlobalApiBtn.addEventListener("click", () => {
-            const ownerUserId = editGlobalApiOwner ? editGlobalApiOwner.value : "";
+            const editUrlEl = document.getElementById("editGlobalApiUrl");
             const payload = {
-                owner_user_id: ownerUserId ? parseInt(ownerUserId, 10) : null,
                 product_code: editGlobalApiProduct ? editGlobalApiProduct.value : "",
-                name: editGlobalApiName ? editGlobalApiName.value.trim() : "",
+                url: editUrlEl ? editUrlEl.value.trim() : "",
                 ip: editGlobalApiIp ? editGlobalApiIp.value.trim() : "",
                 token: editGlobalApiToken.value.trim()
             };
-            if (!payload.owner_user_id || !payload.name || !payload.token) {
+            if (!payload.product_code || !payload.url || !payload.ip || !payload.token) {
                 alert("Faltan datos obligatorios.");
                 return;
             }
@@ -781,31 +835,6 @@ document.addEventListener('DOMContentLoaded', function() {
         render();
     }
 
-    setupUiOnlyLinkedApiSection({
-        listId: "licenciasApiList",
-        addBtnId: "addLicenciasApiBtn",
-        ownerSelectId: "newLicenciasApiOwner",
-        tokenInputId: "newLicenciasApiToken",
-        msgId: "licenciasApiMsg",
-        editModalId: "editLicenciasApiModal",
-        closeEditBtnId: "closeEditLicenciasApiModalBtn",
-        editIdFieldId: "editLicenciasApiId",
-        editOwnerSelectId: "editLicenciasApiOwner",
-        editTokenId: "editLicenciasApiToken",
-        saveEditBtnId: "saveEditLicenciasApiBtn",
-        infoBtnId: "licenciasApiInfoBtn",
-        infoModalId: "licenciasApiInfoModal",
-        closeInfoBtnId: "closeLicenciasApiInfoBtn",
-        okInfoBtnId: "okLicenciasApiInfoBtn",
-        editBtnClass: "edit-licencias-api-btn",
-        deleteBtnClass: "delete-licencias-api-btn",
-        testBtnClass: "test-licencias-api-btn",
-        enableTest: true,
-        testUrl: "/admin/global_licencias_linked/test",
-        bindUrl: "/admin/global_licencias_linked",
-        deleteConfirm: "¿Seguro que quieres eliminar esta API de licencias?",
-    });
-
     function wireMyApiModal(cfg) {
         const btn = document.getElementById(cfg.btnId);
         const modal = document.getElementById(cfg.modalId);
@@ -919,17 +948,6 @@ document.addEventListener('DOMContentLoaded', function() {
             "¿Seguro que quieres regenerar el token de este proyecto? Los demás proyectos dejarán de poder consultar esta API hasta que actualices el token.",
     });
 
-    wireMyApiModal({
-        btnId: "showLicenciasMyApiBtn",
-        modalId: "licenciasMyApiModal",
-        closeBtnId: "closeLicenciasMyApiModalBtn",
-        tokenDisplayId: "licenciasMyApiTokenDisplay",
-        regenBtnId: "regenLicenciasMasterTokenBtn",
-        getUrl: "/admin/global_licencias_api",
-        regenUrl: "/admin/global_licencias_api/regen_token",
-        regenConfirm:
-            "¿Seguro que quieres regenerar el token de licencias? Las vinculaciones de licencias en otros proyectos dejarán de funcionar hasta que las actualices con el nuevo token.",
-    });
     // ======= FIN UI secciones API licencias =======
 
 });

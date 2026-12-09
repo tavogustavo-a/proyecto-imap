@@ -326,6 +326,20 @@
   align-items: center !important;
 }
 
+#sms-management-container .twofa-section-card #twofa-configs-list .regex-item {
+  margin: 0 !important;
+  padding: 0.42rem 0.45rem !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  background-color: #fff !important;
+}
+
+#sms-management-container .twofa-section-card #twofa-configs-list .regex-item:nth-child(even) {
+  background: #e4e7ee !important;
+  background-color: #e4e7ee !important;
+}
+
 #sms-management-container .twofa-list-row-actions {
   display: inline-flex !important;
   align-items: center !important;
@@ -616,7 +630,8 @@
   margin-bottom: 0.5rem;
 }
 
-#android-sms-body[hidden] {
+#android-sms-body[hidden],
+#sms-configs-body[hidden] {
   display: none !important;
 }
 
@@ -669,8 +684,19 @@
 }
 
 #sms-management-container .sms-controls-row #btn-cleanup-sms.btn-imap-small:has(> i.fa-trash) {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   align-self: center;
   vertical-align: middle;
+  width: 2.55rem !important;
+  min-width: 2.55rem !important;
+  max-width: 2.55rem !important;
+  height: 1.45rem !important;
+  min-height: 1.45rem !important;
+  max-height: 1.45rem !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
 }
 
 .sms-controls-row {

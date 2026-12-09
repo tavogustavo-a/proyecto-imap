@@ -567,6 +567,48 @@ def historial_compras_usuario():
                     }
     from app.store.proveedor_daily_summaries import PROVEEDOR_METRICS_COHERENCE_NOTE
 
+    def _parse_historial_fecha(raw):
+        text = str(raw or '').strip()
+        for fmt in ('%y/%m/%d %I:%M:%S %p', '%Y-%m-%d %H:%M', '%Y-%m-%d %H:%M:%S'):
+            try:
+                return datetime.strptime(text, fmt)
+            except ValueError:
+                continue
+        return datetime.min
+
+    for row in compras_info:
+        row['_sort'] = _parse_historial_fecha(row.get('fecha'))
+    for index, row in enumerate(license_timeline_rows or []):
+        tipo = str(row.get('tipo_label') or '').strip()
+        summary = str(row.get('summary') or '').strip()
+        detail = str(row.get('detail') or '').strip()
+        if detail and detail != '.' and detail not in summary:
+            summary = f'{summary} · {detail}'.strip(' ·')
+        if tipo and summary:
+            resumen = f'{tipo}: {summary}'
+        else:
+            resumen = tipo or summary or '—'
+        fecha_src = str(row.get('fecha_col') or '').strip()
+        cuando = _parse_historial_fecha(fecha_src)
+        fecha = cuando.strftime('%y/%m/%d %I:%M:%S %p') if cuando != datetime.min else fecha_src
+        compras_info.append({
+            'id': f'lic-act-{index}',
+            'fecha': fecha,
+            '_sort': cuando,
+            'producto': '—',
+            'cantidad': '—',
+            'total': 0,
+            'total_display': '—',
+            'usuario': row.get('usuario') or '',
+            'is_license_activity': True,
+            'license_resumen': resumen,
+            'has_licencias': False,
+            'licencias': [],
+        })
+    compras_info.sort(key=lambda item: item.get('_sort') or datetime.min, reverse=True)
+    for row in compras_info:
+        row.pop('_sort', None)
+
     return render_template(
         'purchase_history_user.html',
         compras=compras_info,
@@ -683,6 +725,16 @@ def api_purchase_history_cleanup_settings():
     })
 
 
+def _historial_purge_count(retention_days, user_id=None):
+    """Compras y actividad de licencias que entrarían en la misma limpieza."""
+    from app.store.license_history_cleanup import count_portal_entries_to_purge
+    from app.store.purchase_history_cleanup import count_sales_to_purge
+
+    return count_sales_to_purge(retention_days, user_id=user_id) + count_portal_entries_to_purge(
+        retention_days, user_id=user_id
+    )
+
+
 @store_bp.route('/api/purchase-history/purge', methods=['POST'])
 @csrf_exempt_route
 @admin_required
@@ -711,11 +763,11 @@ def api_purchase_history_purge():
 
     dry_run = bool(data.get('dry_run'))
     if dry_run:
-        count = count_sales_to_purge(retention_days, user_id=user_id)
+        count = _historial_purge_count(retention_days, user_id)
         return jsonify({'success': True, 'dry_run': True, 'count': count})
 
     if not data.get('confirm'):
-        count = count_sales_to_purge(retention_days, user_id=user_id)
+        count = _historial_purge_count(retention_days, user_id)
         return jsonify({
             'success': False,
             'error': 'Confirma la eliminación.',
@@ -723,7 +775,7 @@ def api_purchase_history_purge():
             'count': count,
         }), 400
 
-    pending_count = count_sales_to_purge(retention_days, user_id=user_id)
+    pending_count = _historial_purge_count(retention_days, user_id)
 
     if is_purge_running():
         return jsonify({
@@ -750,8 +802,8 @@ def api_purchase_history_purge():
         'background': True,
         'message': (
             f'Limpieza iniciada en segundo plano ({pending_count} registro(s) aprox.). '
-            'Solo se borra el historial de compras; las licencias quedan en inventario '
-            'sin vínculo a la venta. Recarga la página en unos momentos para ver el resultado.'
+            'Borra compras y la actividad de licencias que cumplan los días. '
+            'Las cuentas del inventario se quedan. Recarga en unos momentos para ver el resultado.'
         ),
     })
 
@@ -774,7 +826,7 @@ def api_purchase_history_purge_preview():
         if uid:
             user_id = int(uid)
 
-    count = count_sales_to_purge(retention_days, user_id=user_id)
+    count = _historial_purge_count(retention_days, user_id)
     return jsonify({'success': True, 'count': count})
 
 

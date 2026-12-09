@@ -106,6 +106,10 @@ document.addEventListener('DOMContentLoaded', function () {
             if (isChecked) {
                 checkbox.checked = true;
             }
+            if (user.role_locked) {
+                checkbox.disabled = true;
+                checkbox.title = 'Lo define el rol de este usuario';
+            }
             
             // Event listener para actualizar el estado guardado
             checkbox.addEventListener('change', function() {
@@ -239,6 +243,7 @@ document.addEventListener('DOMContentLoaded', function () {
     selectAllBtn.addEventListener('click', () => {
         const checkboxes = usersTableBody.querySelectorAll('input[type="checkbox"]');
         checkboxes.forEach(checkbox => {
+            if (checkbox.disabled) return;
             checkbox.checked = true;
             const userId = parseInt(checkbox.value);
             checkedUserIds.add(userId);
@@ -248,6 +253,7 @@ document.addEventListener('DOMContentLoaded', function () {
     deselectAllBtn.addEventListener('click', () => {
         const checkboxes = usersTableBody.querySelectorAll('input[type="checkbox"]');
         checkboxes.forEach(checkbox => {
+            if (checkbox.disabled) return;
             checkbox.checked = false;
             const userId = parseInt(checkbox.value);
             checkedUserIds.delete(userId);

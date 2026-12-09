@@ -367,10 +367,15 @@
   }
 
   function enhanceAdminMenu2CodigosRow() {
-    const menu2 = document.getElementById('mobileMenu2');
-    if (!menu2 || !document.getElementById('codigosServicesWrap')) return;
-
-    const links = menu2.querySelectorAll('a.mobile-menu-btn');
+    if (!document.getElementById('codigosServicesWrap')) return;
+    const menus = [document.getElementById('mobileMenu'), document.getElementById('mobileMenu2')];
+    const links = [];
+    menus.forEach(function (menu) {
+      if (!menu) return;
+      menu.querySelectorAll('a.mobile-menu-btn').forEach(function (link) {
+        links.push(link);
+      });
+    });
     for (let i = 0; i < links.length; i++) {
       const link = links[i];
       if (link.closest('.codigos-sidebar-codigos-row')) continue;

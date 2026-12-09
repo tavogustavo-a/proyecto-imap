@@ -1790,9 +1790,13 @@
     el.addEventListener(
       'beforeinput',
       function (e) {
-        if (notepadIsLocked(el)) {
+        if (!notepadIsLocked(el)) return;
+        var lid = String(el.dataset.licenseId || '');
+        if (!lid || lid === '0') {
           e.preventDefault();
+          return;
         }
+        unlockNotepadEditable(el);
       },
       true
     );

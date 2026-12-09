@@ -50,7 +50,6 @@ LIMIT_CART_LINES = 20          # líneas por pedido (igual que MP)
 LIMIT_CODES_PER_MIN = 60       # consultas de códigos por minuto
 LIMIT_CODES_HWID_PER_MIN = 6000  # Cambios plataformas: solo buzón BD, muchas conexiones
 LIMIT_GENERAL_PER_MIN = 120    # peticiones generales por minuto
-LIMIT_INBOX_PER_MIN = 12000    # avisos del buzón (sin leer el correo); muchas sesiones HWID
 LIMIT_AUTH_PER_MIN = 10        # intentos de login por IP y minuto
 
 _SALT_ACCESS = 'partner-api-access'
@@ -156,6 +155,8 @@ def upsert_partner_ip_for_user(user, ip_raw):
         if not existing or not existing.get('ip'):
             continue
         if existing['ip'] == bound['ip']:
+            bound['allow_codes'] = existing.get('allow_codes', True)
+            bound['allow_licenses'] = existing.get('allow_licenses', True)
             continue
         if existing['ip'] in seen:
             continue
@@ -194,8 +195,22 @@ def _entry_ip(entry):
     return str(entry or '').strip()
 
 
+def _scope_flag(raw, key):
+    """Sin la clave, el permiso queda activo (entradas viejas siguen sirviendo)."""
+    if not isinstance(raw, dict) or key not in raw:
+        return True
+    return bool(raw.get(key))
+
+
+def _entry_scopes(raw):
+    return {
+        'allow_codes': _scope_flag(raw, 'allow_codes'),
+        'allow_licenses': _scope_flag(raw, 'allow_licenses'),
+    }
+
+
 def _coerce_ip_bindings(raw_list):
-    """Normaliza la lista guardada a [{ip, user_id, username}, ...]."""
+    """Normaliza la lista guardada a IP, dueño y permisos de códigos/licencias."""
     out = []
     seen = set()
     for raw in raw_list or []:
@@ -207,13 +222,17 @@ def _coerce_ip_bindings(raw_list):
                 uid = int(uid) if uid not in (None, '', 0, '0') else None
             except (TypeError, ValueError):
                 uid = None
+            scopes = _entry_scopes(raw)
         else:
             ip = str(raw or '').strip()
             uid, uname = None, ''
+            scopes = _entry_scopes({})
         if not ip or ip in seen:
             continue
         seen.add(ip)
-        out.append({'ip': ip, 'user_id': uid, 'username': uname})
+        item = {'ip': ip, 'user_id': uid, 'username': uname}
+        item.update(scopes)
+        out.append(item)
     return out
 
 
@@ -240,9 +259,13 @@ def _bind_ip_entry(raw):
         parent = User.query.get(user.parent_id)
         if parent:
             user = parent
+    scopes = _entry_scopes(raw if isinstance(raw, dict) else {})
     if user:
-        return {'ip': ip, 'user_id': int(user.id), 'username': user.username}
-    return {'ip': ip, 'user_id': None, 'username': uname}
+        bound = {'ip': ip, 'user_id': int(user.id), 'username': user.username}
+    else:
+        bound = {'ip': ip, 'user_id': None, 'username': uname}
+    bound.update(scopes)
+    return bound
 
 
 def _partner_ip_bind_users():
@@ -450,6 +473,45 @@ def partner_external_ip_forbidden(user=None):
     return _allowlist_error_tuple(_allowlist_status(user))
 
 
+def user_ip_scope_allowed(user, scope):
+    """La IP del cliente debe estar vinculada a ese usuario y con ese permiso marcado."""
+    if user is None or scope not in ('codes', 'licenses'):
+        return False
+    key = 'allow_licenses' if scope == 'licenses' else 'allow_codes'
+    settings = get_partner_settings()
+    scoped = []
+    for entry in settings.get('ip_whitelist') or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get(key, True):
+            scoped.append(entry)
+    return _ip_allowed_for_user(
+        _client_ip(), scoped, user, hwid=verified_hwid_from_request()
+    )
+
+
+def partner_external_scope_forbidden(user, scope):
+    """403 si la IP no está, o está pero sin el permiso de códigos o de licencias."""
+    denied = partner_external_ip_forbidden(user)
+    if denied is not None:
+        return denied
+    if user_ip_scope_allowed(user, scope):
+        return None
+    label = 'licencias' if scope == 'licenses' else 'códigos'
+    return (
+        jsonify(
+            {
+                'error': (
+                    f'Esta IP no tiene permiso de {label} para ese usuario. '
+                    'Márcalo en IPs permitidas.'
+                ),
+                'code': 'scope_not_allowed',
+            }
+        ),
+        403,
+    )
+
+
 def _client_ip():
     from app.api import get_client_ip
 
@@ -594,22 +656,14 @@ def partner_auth_required(func=None, *, rate_bucket='gen', rate_limit=None):
 
 
 def _is_admin_session():
-    """Admin de la web o usuario principal id 1 (cuenta raíz de tienda)."""
+    """Solo el usuario admin configurado, y solo si no es sub-usuario."""
     if not session.get('logged_in'):
         return False
     user = _session_docs_user()
     if not user or getattr(user, 'parent_id', None) is not None:
         return False
     admin_name = (current_app.config.get('ADMIN_USER') or 'admin').strip()
-    if (user.username or '').strip() == admin_name:
-        return True
-    uname = (user.username or '').strip()
-    if uname == '1':
-        return True
-    try:
-        return int(user.id) == 1
-    except (TypeError, ValueError):
-        return False
+    return (user.username or '').strip() == admin_name
 
 
 def _is_store_subuser(user):
@@ -661,6 +715,74 @@ def _partner_saldo_payload(user, tipo=None, saldo_cop=None, saldo_usd=None):
     else:
         return None
     return {'currency': tipo, 'saldo': val}
+
+
+VINCULO_PRODUCT = 'vinculo'
+
+
+def user_by_master_token(token):
+    """Usuario dueño de ese token, sin revelar si el valor existe por tiempos distintos."""
+    import secrets
+
+    token = (token or '').strip()
+    if not token:
+        return None
+    found = None
+    for user in User.query.filter(User.master_token.isnot(None)).all():
+        stored = (user.master_token or '').strip()
+        if stored and secrets.compare_digest(stored, token):
+            found = user
+    return found
+
+
+def owner_scope_flags(user):
+    """Permisos de códigos y licencias marcados en las IPs de ese usuario."""
+    if not user:
+        return False, False, False
+    try:
+        uid = int(user.id)
+    except (TypeError, ValueError):
+        return False, False, False
+    allow_codes = False
+    allow_licenses = False
+    found = False
+    for entry in (get_partner_settings() or {}).get('ip_whitelist') or []:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            if int(entry.get('user_id') or 0) != uid:
+                continue
+        except (TypeError, ValueError):
+            continue
+        found = True
+        allow_codes = allow_codes or bool(entry.get('allow_codes', True))
+        allow_licenses = allow_licenses or bool(entry.get('allow_licenses', True))
+    return found, allow_codes, allow_licenses
+
+
+def _scope_label(allow_codes, allow_licenses):
+    if allow_codes and allow_licenses:
+        return 'Códigos · Licencias'
+    if allow_codes:
+        return 'Códigos'
+    if allow_licenses:
+        return 'Licencias'
+    return 'Sin permiso'
+
+
+def _vinculo_payload(project, *, include_token=False):
+    _found, allow_codes, allow_licenses = owner_scope_flags(user_by_master_token(project.token))
+    data = {
+        'id': project.id,
+        'name': project.name or '',
+        'allow_codes': allow_codes,
+        'allow_licenses': allow_licenses,
+        'access_label': _scope_label(allow_codes, allow_licenses),
+        'url': project.url or '',
+    }
+    if include_token:
+        data['token'] = project.token or ''
+    return data
 
 
 def _session_docs_user():
@@ -835,7 +957,7 @@ def _license_row_for_product(product_id):
     return License.query.filter_by(product_id=int(product_id), enabled=True).first()
 
 
-def _product_payload(product, tipo, with_stock=True):
+def _product_payload(product, tipo, with_stock=True, both_currencies=False):
     from app.store.routes_licencias import _compute_public_sellable_stock_for_product
 
     lic = _license_row_for_product(product.id)
@@ -861,6 +983,9 @@ def _product_payload(product, tipo, with_stock=True):
     if tipo in ('USD', 'COP'):
         item['currency'] = tipo
         item['price'] = round(price_usd if tipo == 'USD' else price_cop, 2)
+    if both_currencies:
+        item['price_cop'] = round(price_cop, 2)
+        item['price_usd'] = round(price_usd, 2)
     if with_stock:
         try:
             item['stock'] = int(_compute_public_sellable_stock_for_product(product) or 0)
@@ -1384,6 +1509,7 @@ def partner_codes_search(user):
             service_id=service.id,
             user=user,
             mailbox_only=from_cambios,
+            api_buttons_only=True,
         )
     except Exception:
         current_app.logger.exception('partner codes search %s/%s', service.id, email)
@@ -1419,70 +1545,6 @@ def partner_codes_search(user):
             'email': email,
             'found': False,
             'result': None,
-        }
-    )
-
-
-def _inbox_match_addresses(email):
-    """Solo el correo que se está consultando, con su +alias. No el buzón completo."""
-    raw = (email or '').strip().lower()
-    if raw and '@' in raw:
-        return [raw]
-    return []
-
-
-@partner_api_bp.route('/codes/inbox/', methods=['POST'])
-@_csrf_exempt
-@partner_auth_required(rate_bucket='inbox', rate_limit=LIMIT_INBOX_PER_MIN)
-def partner_codes_inbox(user):
-    """Aviso del buzón: si llegó un correo nuevo. No devuelve asunto ni cuerpo."""
-    from sqlalchemy import func, or_
-
-    from app.api import EMAIL_REGEX, _email_reserved_for_other_user, _is_support_user, _user_has_allowed_email
-    from app.models.email_buzon import ReceivedEmail
-
-    data = request.get_json(silent=True) or {}
-    email = str(data.get('email') or '').strip().lower()
-    if not email or not EMAIL_REGEX.match(email):
-        return _err('bad_request', 'Envía un email válido a consultar.', 400)
-    if not _is_support_user(user) and _email_reserved_for_other_user(user, email):
-        return _err('forbidden', 'No tienes permiso para consultar este correo.', 403)
-    if not getattr(user, 'can_search_any', False) and not _user_has_allowed_email(user, email):
-        return _err('forbidden', 'No tienes permiso para consultar este correo.', 403)
-
-    addrs = _inbox_match_addresses(email)
-    row = None
-    if addrs:
-        try:
-            row = (
-                ReceivedEmail.query.filter(
-                    ReceivedEmail.deleted.is_(False),
-                    or_(
-                        func.lower(func.trim(ReceivedEmail.to_email)).in_(addrs),
-                        func.lower(func.trim(ReceivedEmail.original_to_email)).in_(addrs),
-                    ),
-                )
-                .order_by(ReceivedEmail.id.desc())
-                .first()
-            )
-        except Exception:
-            current_app.logger.exception('partner codes inbox %s', email)
-            row = None
-
-    latest_id = int(row.id) if row is not None else 0
-    age_sec = None
-    fresh = False
-    if row is not None and row.received_at is not None:
-        age_sec = int((datetime.utcnow() - row.received_at).total_seconds())
-        if age_sec < 0:
-            age_sec = 0
-        fresh = age_sec <= 180
-    return _ok(
-        {
-            'email': email,
-            'latest_id': latest_id,
-            'fresh': fresh,
-            'age_sec': age_sec,
         }
     )
 
@@ -2201,6 +2263,17 @@ def _annotate_whitelist_owner_status(wl):
             continue
         item = dict(entry)
         item['owner_enabled'] = _whitelist_owner_is_enabled(item, cache)
+        item['allow_codes'] = bool(entry.get('allow_codes', True))
+        item['allow_licenses'] = bool(entry.get('allow_licenses', True))
+        token = ''
+        uid = entry.get('user_id')
+        try:
+            owner = User.query.get(int(uid)) if uid not in (None, '', 0, '0') else None
+        except (TypeError, ValueError):
+            owner = None
+        if owner:
+            token = (owner.master_token or '').strip()
+        item['token'] = token
         out.append(item)
     return out
 
@@ -2295,8 +2368,12 @@ def partner_admin_codes_token():
     if err:
         return err
     if request.method == 'POST':
+        posted = data.get('token')
         previous = (owner.master_token or '').strip()
-        owner.master_token = secrets.token_hex(32)
+        if isinstance(posted, str) and posted.strip():
+            owner.master_token = posted.strip()
+        else:
+            owner.master_token = secrets.token_hex(32)
         if previous:
             LinkedProject.query.filter_by(user_id=owner.id, token=previous).update(
                 {'token': owner.master_token},
@@ -2314,24 +2391,374 @@ def partner_admin_codes_token():
 # Documentación en vivo
 # ---------------------------------------------------------------------------
 
+def _require_logged_user():
+    if not session.get('logged_in'):
+        return None, _err('auth_required', 'Debes iniciar sesión.', 401)
+    user = _session_docs_user()
+    if not user:
+        return None, _err('auth_required', 'Debes iniciar sesión.', 401)
+    return user, None
+
+
+def _vinculo_account(user):
+    """Usuario principal del proyecto. Un hijo comparte el token de su padre."""
+    current = user
+    seen = set()
+    while current is not None and getattr(current, 'parent_id', None):
+        try:
+            current_id = int(current.id)
+            parent_id = int(current.parent_id)
+        except (TypeError, ValueError):
+            break
+        if current_id in seen or parent_id == current_id:
+            break
+        seen.add(current_id)
+        parent = User.query.get(parent_id)
+        if not parent:
+            break
+        current = parent
+    return current
+
+
+def _other_project_url(raw):
+    """Dirección del otro proyecto. La de este mismo responde incorrecto."""
+    url = (raw or '').strip()
+    if not url.startswith(('http://', 'https://')):
+        return None, 'Falta la URL del otro proyecto.'
+    if len(url) > 255:
+        url = url[:255]
+    try:
+        here = (request.url_root or '').rstrip('/').lower()
+    except RuntimeError:
+        here = ''
+    if here and url.rstrip('/').lower().startswith(here):
+        return None, 'incorrecto'
+    return url, None
+
+
+def _save_vinculo(owner, name, token, *, same_account=False, url=''):
+    """El token y la URL tienen que ser de otro proyecto. Los de este mismo responden incorrecto."""
+    token = (token or '').strip()
+    if not token or user_by_master_token(token):
+        return None, 'incorrecto'
+    clean_url, err = _other_project_url(url)
+    if err:
+        return None, err
+    return {
+        'name': name or 'Proyecto',
+        'token': token,
+        'url': clean_url,
+        'allow_codes': False,
+        'allow_licenses': False,
+    }, None
+
+
+def _listed_ip_for_scope(user, scope):
+    """Una IP concreta de ese usuario con el permiso pedido. Los rangos no se simulan."""
+    key = 'allow_licenses' if scope == 'licenses' else 'allow_codes'
+    try:
+        uid = int(user.id)
+    except (TypeError, ValueError):
+        return None
+    for entry in (get_partner_settings() or {}).get('ip_whitelist') or []:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            if int(entry.get('user_id') or 0) != uid:
+                continue
+        except (TypeError, ValueError):
+            continue
+        ip = str(entry.get('ip') or '').strip()
+        if not ip or '/' in ip:
+            continue
+        if entry.get(key, True):
+            return ip
+    return None
+
+
+def probe_linked_connection(token, account_user=None):
+    """Simula el otro proyecto: mismo usuario, su token y una IP ya permitida.
+
+    Si account_user viene, el token tiene que ser el de ese usuario (o el de su padre).
+    """
+    token_owner = user_by_master_token(token)
+    if account_user is not None:
+        account = _vinculo_account(account_user)
+        if not token_owner or not account or int(token_owner.id) != int(account.id):
+            return False, 'incorrecto'
+    elif not token_owner:
+        return False, 'incorrecto'
+    found, allow_codes, allow_licenses = owner_scope_flags(token_owner)
+    if not found or not (allow_codes or allow_licenses):
+        return False, 'incorrecto'
+    from app.api import external_licenses_search, external_search
+
+    checks = []
+    if allow_codes:
+        checks.append(('codes', external_search, 'linked-api-probe@example.com'))
+    if allow_licenses:
+        checks.append(('licenses', external_licenses_search, 'linked-licenses-api-probe@example.com'))
+    for scope, view, email in checks:
+        ip = _listed_ip_for_scope(token_owner, scope)
+        if not ip:
+            return False, 'incorrecto'
+        with current_app.test_request_context(
+            '/api/external/search',
+            method='POST',
+            base_url='http://127.0.0.1:5000/',
+            json={
+                'token': token,
+                'email_to_search': email,
+                'origin_user': token_owner.username,
+                'origin_domain': 'http://127.0.0.1:5000',
+            },
+            environ_base={'REMOTE_ADDR': ip},
+        ):
+            result = view()
+        status = result[1] if isinstance(result, tuple) else result.status_code
+        if status != 200:
+            return False, 'incorrecto'
+    parts = []
+    if allow_codes:
+        parts.append('códigos')
+    if allow_licenses:
+        parts.append('licencias')
+    return True, 'Conexión correcta. El proyecto quedó vinculado para ' + ' y '.join(parts) + '.'
+
+
+def _vinculos_for_account(user):
+    """Proyectos cuyo token es el de este usuario (o el de su padre)."""
+    account = _vinculo_account(user)
+    token = (account.master_token or '').strip() if account else ''
+    if not token:
+        return []
+    found = []
+    rows = LinkedProject.query.filter_by(product_code=VINCULO_PRODUCT, enabled=True).all()
+    for row in rows:
+        stored = (row.token or '').strip()
+        if stored and secrets.compare_digest(stored, token):
+            found.append(row)
+    return found
+
+
+@partner_api_bp.route('/admin/users/<int:user_id>/project-link-test', methods=['POST'])
+def test_admin_user_project_link(user_id):
+    """Probar en IPs: solo responde bien si ese usuario está vinculado a un proyecto."""
+    if not _is_admin_session():
+        return _err('forbidden', 'Solo el administrador.', 403)
+    user = User.query.get(user_id)
+    if not user:
+        return _err('not_found', 'Usuario no encontrado.', 404)
+    account = _vinculo_account(user) or user
+    name = account.username or 'Usuario'
+    rows = _vinculos_for_account(account)
+    if not rows:
+        return _err('bad_request', name + ': no está vinculado a ningún proyecto.', 400)
+    ok, message = probe_linked_connection((rows[0].token or ''), account_user=account)
+    if not ok:
+        return _err('bad_request', name + ': el proyecto no quedó vinculado.', 400)
+    return _ok({'message': name + ': conectado. ' + message})
+
+
+@partner_api_bp.route('/me/project-links/', methods=['GET', 'POST'])
+def my_project_links():
+    """El usuario normal solo guarda el token. El permiso lo marcó el admin en las IPs."""
+    user, err = _require_logged_user()
+    if err:
+        return err
+    if request.method == 'GET':
+        rows = (
+            user.linked_projects.filter_by(product_code=VINCULO_PRODUCT)
+            .order_by(LinkedProject.id.desc())
+            .all()
+        )
+        return _ok({'projects': [_vinculo_payload(p, include_token=True) for p in rows]})
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()[:120]
+    token = (data.get('token') or '').strip()
+    url = (data.get('url') or '').strip()
+    if not name or not token or not url:
+        return _err('bad_request', 'Faltan el nombre, la URL o el token.', 400)
+    checked, message = _save_vinculo(user, name, token, same_account=True, url=url)
+    if message:
+        return _err('bad_request', message, 400)
+    row = LinkedProject(
+        user_id=user.id,
+        name=name,
+        url=checked['url'],
+        token=checked['token'],
+        product_code=VINCULO_PRODUCT,
+    )
+    db.session.add(row)
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return _err('error', 'No se pudo guardar el token.', 500)
+    return _ok({'project': _vinculo_payload(row, include_token=True)})
+
+
+@partner_api_bp.route('/me/project-links/<int:project_id>', methods=['PUT', 'DELETE'])
+def my_project_link_one(project_id):
+    user, err = _require_logged_user()
+    if err:
+        return err
+    row = LinkedProject.query.get_or_404(project_id)
+    if row.user_id != user.id or (row.product_code or '') != VINCULO_PRODUCT:
+        return _err('forbidden', 'No puedes quitar ese proyecto.', 403)
+    if request.method == 'DELETE':
+        db.session.delete(row)
+        db.session.commit()
+        return _ok({})
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()[:120]
+    token = (data.get('token') or '').strip()
+    url = (data.get('url') or '').strip()
+    if not name or not token or not url:
+        return _err('bad_request', 'Faltan el nombre, la URL o el token.', 400)
+    checked, message = _save_vinculo(user, name, token, same_account=True, url=url)
+    if message:
+        return _err('bad_request', message, 400)
+    row.name = name
+    row.token = checked['token']
+    row.url = checked['url']
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return _err('error', 'No se pudo guardar el proyecto.', 500)
+    return _ok({'project': _vinculo_payload(row, include_token=True)})
+
+
+@partner_api_bp.route('/me/project-links/<int:project_id>/test', methods=['POST'])
+def test_my_project_link(project_id):
+    """Probar: el otro proyecto entra con el mismo usuario y este token."""
+    user, err = _require_logged_user()
+    if err:
+        return err
+    row = LinkedProject.query.get_or_404(project_id)
+    if row.user_id != user.id or (row.product_code or '') != VINCULO_PRODUCT:
+        return _err('forbidden', 'No puedes probar ese proyecto.', 403)
+    ok, message = probe_linked_connection(row.token, account_user=user)
+    if not ok:
+        return _err('bad_request', message, 400)
+    return _ok({'message': message})
+
+
+@partner_api_bp.route('/admin/project-links/', methods=['GET', 'POST'])
+def admin_project_links():
+    if not _is_admin_session():
+        return _err('forbidden', 'Solo el administrador.', 403)
+    admin = _session_docs_user()
+    if request.method == 'GET':
+        rows = (
+            LinkedProject.query.filter_by(user_id=admin.id, product_code=VINCULO_PRODUCT)
+            .order_by(LinkedProject.id.desc())
+            .all()
+        )
+        return _ok({'projects': [_vinculo_payload(p, include_token=True) for p in rows]})
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or '').strip()
+    token = (data.get('token') or '').strip()
+    url = (data.get('url') or '').strip()
+    if not name or not token or not url:
+        return _err('bad_request', 'Faltan el nombre, la URL o el token.', 400)
+    checked, message = _save_vinculo(admin, name, token, url=url)
+    if message:
+        return _err('bad_request', message, 400)
+    row = LinkedProject(
+        user_id=admin.id,
+        name=name,
+        url=checked['url'],
+        token=checked['token'],
+        product_code=VINCULO_PRODUCT,
+    )
+    db.session.add(row)
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return _err('error', 'No se pudo guardar el proyecto.', 500)
+    return _ok({'project': _vinculo_payload(row, include_token=True)})
+
+
+@partner_api_bp.route('/admin/project-links/<int:project_id>', methods=['PUT', 'DELETE'])
+def admin_project_link_one(project_id):
+    if not _is_admin_session():
+        return _err('forbidden', 'Solo el administrador.', 403)
+    admin = _session_docs_user()
+    row = LinkedProject.query.get_or_404(project_id)
+    if row.user_id != admin.id or (row.product_code or '') != VINCULO_PRODUCT:
+        return _err('forbidden', 'Ese proyecto no es de esta lista.', 403)
+    if request.method == 'DELETE':
+        db.session.delete(row)
+        db.session.commit()
+        return _ok({})
+    data = request.get_json(silent=True) or {}
+    name = (data.get('name') or row.name or '').strip()
+    token = (data.get('token') or row.token or '').strip()
+    url = (data.get('url') or row.url or '').strip()
+    if not name or not token or not url:
+        return _err('bad_request', 'Faltan el nombre, la URL o el token.', 400)
+    checked, message = _save_vinculo(admin, name, token, url=url)
+    if message:
+        return _err('bad_request', message, 400)
+    row.name = name
+    row.token = checked['token']
+    row.url = checked['url']
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return _err('error', 'No se pudo guardar el proyecto.', 500)
+    return _ok({'project': _vinculo_payload(row, include_token=True)})
+
+
+@partner_api_bp.route('/admin/project-links/<int:project_id>/test', methods=['POST'])
+def test_admin_project_link(project_id):
+    """Probar: ese token entra en este proyecto con el mismo usuario dueño."""
+    if not _is_admin_session():
+        return _err('forbidden', 'Solo el administrador.', 403)
+    admin = _session_docs_user()
+    row = LinkedProject.query.get_or_404(project_id)
+    if row.user_id != admin.id or (row.product_code or '') != VINCULO_PRODUCT:
+        return _err('forbidden', 'Ese proyecto no es de esta lista.', 403)
+    ok, message = probe_linked_connection(row.token)
+    if not ok:
+        return _err('bad_request', message, 400)
+    return _ok({'message': message})
+
+
+def _public_docs_products():
+    """Catálogo de lista para quien no ha iniciado sesión: las dos monedas, sin stock."""
+    from app.store.models import Product
+    from app.store.routes import _drop_products_hidden_in_global_store, public_store_products_query
+
+    try:
+        products = public_store_products_query().order_by(Product.name.asc()).all()
+    except Exception:
+        products = Product.query.filter_by(enabled=True).order_by(Product.name.asc()).all()
+    products = _drop_products_hidden_in_global_store(products)
+    return [_product_payload(p, None, with_stock=False, both_currencies=True) for p in products]
+
+
 @partner_api_bp.route('/docs/', methods=['GET'])
 def partner_api_docs():
-    """Documentación generada desde la BD: solo con sesión de la web (admin o usuario)."""
+    """Documentación en vivo. Sin sesión: precios de lista en las dos monedas, sin stock."""
     from app.models.service import ServiceModel  # noqa: F401 (aseguramos import temprano)
     from app.store.routes import catalog_products_for_store_user
 
-    if not session.get('logged_in'):
-        flash('Debes iniciar sesión para ver la documentación de la API.', 'warning')
-        return redirect(url_for('user_auth_bp.login'))
-
-    docs_user = _session_docs_user()
-    viewer_currency = _partner_currency_or_none(docs_user) if docs_user else None
+    docs_public = not session.get('logged_in')
+    docs_user = None if docs_public else _session_docs_user()
+    viewer_currency = None if docs_public else (_partner_currency_or_none(docs_user) if docs_user else None)
     can_see_prices = viewer_currency in ('USD', 'COP')
-    admin_docs = _is_admin_session()
+    admin_docs = False if docs_public else _is_admin_session()
 
     products_docs = []
     try:
-        if can_see_prices:
+        if docs_public:
+            products_docs = _public_docs_products()
+        elif can_see_prices:
             products, tipo = catalog_products_for_store_user(docs_user)
             products_docs = [_product_payload(p, tipo) for p in products]
         elif admin_docs:
@@ -2355,11 +2782,16 @@ def partner_api_docs():
     settings = get_partner_settings()
     base_url = request.url_root.rstrip('/') + '/api/partner/v1'
     example_currency = viewer_currency or 'COP'
-    example_product = products_docs[0] if products_docs else {
-        'id': 1,
-        'name': 'Producto ejemplo',
-        'renewal': {'customer_account': True, 'inventory_search': True},
-    }
+    if docs_public and products_docs:
+        example_product = secrets.choice(products_docs)
+    else:
+        example_product = products_docs[0] if products_docs else {
+            'id': 1,
+            'name': 'Producto ejemplo',
+            'price_cop': 12000.0,
+            'price_usd': 3.5,
+            'renewal': {'customer_account': True, 'inventory_search': True},
+        }
     if can_see_prices:
         example_price = example_product.get('price', 12000.0 if example_currency == 'COP' else 3.5)
     else:
@@ -2391,4 +2823,5 @@ def partner_api_docs():
         },
         generated_at=datetime.utcnow(),
         show_partner_admin=admin_docs,
+        docs_public=docs_public,
     )

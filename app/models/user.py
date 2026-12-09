@@ -147,6 +147,9 @@ class User(db.Model):
     # Campo para indicar si el usuario puede gestionar configuraciones 2FA por correo
     can_manage_2fa_emails = db.Column(db.Boolean, default=False, nullable=False)
 
+    # Rol de precios de la tienda. Vacío = sin rol.
+    global_role_id = db.Column(db.Integer, nullable=True)
+
     # Campo para nombre completo
     full_name = db.Column(db.String(120), nullable=True)
     # Campo para teléfono
@@ -355,6 +358,7 @@ class User(db.Model):
             # Incluir correos permitidos (si can_search_any es False)
             'allowed_emails': [ae.email for ae in self.allowed_email_entries] if not self.can_search_any else [],
             'can_access_store': self.can_access_store,
+            'master_token': self.master_token,
         }
 
 
@@ -413,6 +417,7 @@ class LinkedProject(db.Model):
     url = db.Column(db.String(255), nullable=False)
     token = db.Column(db.String(255), nullable=False)
     product_code = db.Column(db.String(40), nullable=True)
+    linked_ip = db.Column(db.String(64), nullable=True)
     balance = db.Column(db.Float, nullable=False, default=0)
     enabled = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)

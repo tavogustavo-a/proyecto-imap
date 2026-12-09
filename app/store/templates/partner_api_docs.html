@@ -41,11 +41,22 @@
       max-width: 1080px;
       margin: 0 auto;
       padding: .85rem 1.2rem 0;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
       background: transparent !important;
       border: none !important;
       box-shadow: none !important;
       border-radius: 0 !important;
       color: inherit !important;
+    }
+    .partner-docs-page .partner-docs-nav .menu-toggle-btn {
+      min-width: 7.2rem;
+      height: 2.15rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
     }
     .partner-docs {
       max-width: 1080px;
@@ -213,7 +224,8 @@
       border: 1px solid #f0c48a;
       color: #fff;
     }
-    .partner-docs .ip-add-row #ipAddBtn {
+    .partner-docs .ip-add-row #ipAddBtn,
+    .partner-docs .ip-add-row #userLinkAdd {
       flex: 0 0 auto;
       white-space: nowrap;
       padding: 0 .8rem !important;
@@ -225,6 +237,27 @@
       background: linear-gradient(180deg, #2f73bc, #1d5696);
       border: 1px solid #9ac8f6;
       color: #fff;
+    }
+    .partner-docs .ip-add-row #userLinkName,
+    .partner-docs .ip-add-row #userLinkUrl,
+    .partner-docs .ip-add-row #userLinkToken,
+    .partner-docs .ip-add-row #userLinkAdd {
+      box-sizing: border-box;
+      height: 2.15rem;
+      min-height: 2.15rem;
+      max-height: 2.15rem;
+      margin: 0 !important;
+      font-size: .9rem;
+      line-height: 1.25;
+      border-radius: 5px;
+    }
+    .partner-docs .ip-add-row #userLinkName,
+    .partner-docs .ip-add-row #userLinkUrl,
+    .partner-docs .ip-add-row #userLinkToken {
+      flex: 1 1 8rem;
+      min-width: 0 !important;
+      width: auto !important;
+      padding: 0 .55rem !important;
     }
     .partner-docs .api-add-row {
       display: flex;
@@ -336,9 +369,25 @@
       max-height: 2.15rem;
       box-sizing: border-box;
     }
+    .partner-docs h2.vincular-proyecto-title {
+      margin: .85rem 0 .55rem;
+      border-radius: 8px;
+    }
     .partner-docs h2.proyectos-propios-title {
       margin: .85rem 0 .55rem;
       border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .partner-docs h2.proyectos-propios-title::after {
+      content: ' ▾';
+      font-size: 0.8em;
+    }
+    .partner-docs h2.proyectos-propios-title.is-collapsed::after {
+      content: ' ▸';
+    }
+    #proyectos-propios-body[hidden] {
+      display: none !important;
     }
     .partner-docs select.api-input {
       background: #0a0f1c !important;
@@ -546,12 +595,11 @@
       color: #7b93b8;
     }
     .partner-docs .ip-item .ip-owner {
+      display: block;
       color: #93c5fd;
       font-family: inherit;
-      font-size: .8rem;
-      flex: 0 1 auto;
+      font-size: .85rem;
       min-width: 0;
-      max-width: 42%;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -612,6 +660,20 @@
       border: 1px solid rgba(96, 165, 250, .45) !important;
       color: #e8f1ff !important;
     }
+    .partner-docs-page #ipEditToken {
+      display: block !important;
+      width: 15rem !important;
+      max-width: 15rem !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+      text-align: center !important;
+      font-size: 0.78rem !important;
+    }
+    .partner-docs-page #ipTokenCopyBtn.is-copied {
+      background: #16a34a !important;
+      border-color: #16a34a !important;
+      color: #fff !important;
+    }
     .partner-docs-page .alert-info {
       background: rgba(59, 130, 246, .16) !important;
       color: #bfdbfe !important;
@@ -627,11 +689,65 @@
       cursor: pointer;
       font-weight: 600;
     }
-    .partner-docs .ip-item button {
-      padding: 0 .4rem;
+    .partner-docs .ip-item .ip-act {
+      padding: 0 !important;
+      width: 2.55rem;
+      min-width: 2.55rem;
+      height: 1.45rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px !important;
       font-size: .8rem;
-      background: rgba(239, 68, 68, .2);
-      border: 1px solid rgba(239, 68, 68, .5);
+    }
+    .partner-docs .ip-item .ip-act-test {
+      background: #2f73bc !important;
+      border: 1px solid #9ac8f6 !important;
+      color: #fff !important;
+    }
+    .partner-docs .ip-item .ip-act-edit {
+      background: #f39c12 !important;
+      border: 1px solid #f39c12 !important;
+      color: #fff !important;
+    }
+    .partner-docs .ip-item .ip-act-del {
+      background: #e10600 !important;
+      border: 1px solid #e10600 !important;
+      color: #fff !important;
+    }
+    .partner-docs .ip-item-main {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .partner-docs .ip-item-main small {
+      display: block;
+      color: #94a3b8;
+    }
+    .partner-docs .ip-scope-checks {
+      display: flex;
+      justify-content: center;
+      gap: 1.2rem;
+      margin: .6rem 0 1rem;
+    }
+    .partner-docs .ip-scope-checks label {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      cursor: pointer;
+    }
+    .partner-docs .ip-token-actions {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      flex-wrap: wrap;
+    }
+    .partner-docs .ip-token-actions input {
+      flex: 1 1 12rem;
+      min-width: 0;
+    }
+    .partner-docs .ip-token-actions button {
+      flex: 0 0 auto;
+      white-space: nowrap;
     }
     .partner-docs #ipList {
       display: flex;
@@ -642,7 +758,7 @@
       min-width: 0;
     }
     .partner-docs .ip-item {
-      display: flex; align-items: flex-start; gap: .4rem;
+      display: flex; align-items: center; gap: .4rem;
       background: #0a0f1c; border: 1px solid var(--pd-line);
       border-radius: 5px; padding: .35rem .5rem; margin: 0;
       font-family: ui-monospace, Consolas, monospace; font-size: .82rem;
@@ -659,7 +775,15 @@
     }
     .partner-docs .ip-item button {
       flex: 0 0 auto;
-      margin-top: .05rem;
+      margin-top: 0;
+      align-self: center;
+    }
+    .partner-docs .linked-api-item {
+      align-items: center !important;
+    }
+    .partner-docs .linked-api-item .d-flex {
+      align-self: center;
+      margin-top: 0;
     }
     .partner-docs .ip-item.is-off {
       opacity: .55;
@@ -747,10 +871,60 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .partner-docs .pd-confirm__cancel {
-      background: #0a0f1c;
-      color: #e8f1ff;
-      border: 1px solid rgba(96, 165, 250, .45);
+    .partner-docs .pd-confirm__cancel,
+    .partner-docs #ipScopeCancel,
+    .partner-docs #vinculoEditCancel,
+    .partner-docs #userLinkEditCancel {
+      background: #e10600 !important;
+      color: #fff !important;
+      border: 1px solid #e10600 !important;
+    }
+    .partner-docs .popup-base .btn-close,
+    .partner-docs .popup-base .btn-close i {
+      color: #e10600 !important;
+    }
+    .partner-docs-page #userLinkEditModal {
+      position: fixed;
+    }
+    .partner-docs-page #userLinkEditClose {
+      position: absolute;
+      top: 0.05rem;
+      right: 0.4rem;
+      z-index: 2;
+      width: 1.5rem;
+      height: 1.5rem;
+      margin: 0;
+      padding: 0;
+      background: transparent !important;
+    }
+    .partner-docs-page #userLinkEditModal .popup-modal-header {
+      position: relative;
+      justify-content: center;
+    }
+    .partner-docs .pd-edit-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9990;
+      background: transparent;
+    }
+    .partner-docs .pd-edit-backdrop[hidden] {
+      display: none !important;
+    }
+    .partner-docs .api-connect-notice {
+      margin: 0 0 .65rem;
+      padding: .5rem .75rem;
+      border-radius: 8px;
+      background: rgba(22, 163, 74, .18);
+      color: #86efac;
+      text-align: center;
+      font-weight: 600;
+    }
+    .partner-docs .api-connect-notice.is-bad {
+      background: rgba(225, 6, 0, .16);
+      color: #fca5a5;
+    }
+    .partner-docs .api-connect-notice[hidden] {
+      display: none !important;
     }
     .partner-docs .pd-confirm__ok {
       background: linear-gradient(180deg, #2f73bc, #1d5696);
@@ -815,11 +989,14 @@
   <p class="mut">
     Base: <code id="baseUrl">{{ base_url }}</code>
   </p>
+  {% if docs_public %}
+  <p class="mut">Vista pública. Los precios son de lista, en {{ cop_label }} y en USD. No se muestra el stock ni Vincular proyecto. Con sesión ves tu moneda, tus descuentos y el stock.</p>
+  {% endif %}
   <p class="toc">
     <a href="#auth">Autenticación</a><a href="#limites">Límites y seguridad</a><a href="#perfil">Perfil</a>
     <a href="#productos">Productos</a><a href="#compras">Compras</a><a href="#renovaciones">Renovaciones</a>
     <a href="#reportes">Reportes</a><a href="#codigos">Códigos</a>
-    <a href="#errores">Errores</a>{% if show_partner_admin %}<a href="#apiLicenciasAdmin">API licencias</a>{% endif %}
+    <a href="#errores">Errores</a>{% if show_partner_admin %}<a href="#apiLicenciasAdmin">Proyectos propios</a>{% endif %}
   </p>
 
   {% if show_partner_admin %}
@@ -836,9 +1013,10 @@
         </div>
       </div>
       <div class="admin-box">
+        <p id="apiConnectNotice" class="api-connect-notice" hidden></p>
         <p style="margin-top:0"><strong>IPs permitidas</strong> — cada IP o rango CIDR (<code>190.85.10.20</code> / <code>190.85.10.0/24</code>) debe tener un usuario dueño.
-          Sin entradas vinculadas la API no acepta ninguna conexión. Puedes quitar la última: nadie podrá conectar hasta que añadas otra.
-          Esta misma lista vale para la API Partner, para <strong>Mi API</strong> de Códigos (APIs Vinculadas proyectos, más abajo) y para <strong>Mi API</strong> de licencias.
+          Al añadirla eliges si esa IP usa <strong>códigos</strong>, <strong>licencias</strong> o las dos.
+          El token de ese usuario se copia o se cambia ahí mismo, y es el que se pasa al otro proyecto. Sin entradas no entra nadie.
           Tu IP actual: <code id="clientIp">…</code></p>
         <div id="ipList"></div>
         <div class="ip-add-row">
@@ -855,30 +1033,58 @@
         </div>
         <p class="status-msg" id="saveMsg" role="status"></p>
       </div>
-      <div class="admin-box">
-        <p style="margin-top:0"><strong>Token de códigos por usuario</strong> — busca el usuario y copia el token que es <em>solo de él</em>.
-          Otros proyectos lo usan para consultar esta API cuando el usuario se llama igual en ambos lados.
-          <strong>Cambiar token</strong> genera uno nuevo y el anterior deja de servir.</p>
-        <div class="ip-add-row ip-add-row--token">
-          <div class="pd-owner-picker" data-owner-picker>
-            <input type="hidden" id="codesTokenUserId" value="">
-            <button type="button" id="codesTokenUserSearch" class="pd-owner-picker-btn" data-placeholder="Buscar usuario…" aria-haspopup="dialog" aria-label="Buscar usuario del token">
-              <i class="fas fa-user" aria-hidden="true"></i>
-              <span class="pd-owner-picker-btn-label">Buscar usuario…</span>
-              <i class="fas fa-chevron-down" aria-hidden="true"></i>
-            </button>
-          </div>
-          <input type="text" id="codesTokenValue" placeholder="Elige un usuario para ver su token" autocomplete="off" readonly>
-          <button type="button" id="codesTokenCopyBtn">Copiar token</button>
-          <button type="button" id="codesTokenRegenBtn" title="Generar un token nuevo">Cambiar token</button>
-        </div>
-        <p class="status-msg" id="codesTokenMsg" role="status"></p>
-      </div>
       {% if is_admin %}
       {% include 'includes/admin_api_licencias_panels.html' %}
       {% endif %}
     </div>
   </section>
+  {% endif %}
+
+  {% if session.get('logged_in') and not show_partner_admin %}
+  <h2>Vincular proyecto</h2>
+  <div class="admin-box">
+    <p class="mut" style="margin-top:0">El token y la URL tienen que ser de otro proyecto. Los de este mismo responden incorrecto.</p>
+      <div class="ip-add-row">
+        <input type="text" id="userLinkName" class="api-input" placeholder="Nombre" autocomplete="off">
+        <input type="text" id="userLinkUrl" class="api-input" placeholder="URL del otro proyecto" autocomplete="off">
+        <input type="text" id="userLinkToken" class="api-input" placeholder="Token de acceso" autocomplete="off">
+        <button type="button" id="userLinkAdd">Añadir</button>
+      </div>
+    <div id="userLinkList" class="mb-1"></div>
+    <p class="status-msg" id="userLinkMsg" role="status"></p>
+  </div>
+  <div id="userLinkDeleteModal" class="pd-confirm" hidden>
+    <div class="pd-confirm__card" role="dialog" aria-modal="true" aria-labelledby="userLinkDeleteTitle">
+      <h3 id="userLinkDeleteTitle">Quitar token</h3>
+      <p>Se quita este token de tus proyectos vinculados.</p>
+      <div class="pd-confirm__actions">
+        <button type="button" id="userLinkDeleteCancel" class="pd-confirm__cancel">Cancelar</button>
+        <button type="button" id="userLinkDeleteOk" class="pd-confirm__ok is-off">Quitar</button>
+      </div>
+    </div>
+  </div>
+  <div id="userLinkEditBackdrop" class="pd-edit-backdrop" hidden></div>
+  <div id="userLinkEditModal" class="popup-base popup-small popup-hide" role="dialog" aria-modal="true" hidden>
+    <div class="popup-modal-header">
+      <h4 class="mt-0 mb-0 flex-grow-1 text-center">Editar proyecto</h4>
+      <button type="button" class="btn-close" id="userLinkEditClose" aria-label="Cerrar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <input type="hidden" id="userLinkEditId">
+    <div class="mb-1 text-center">
+      <label for="userLinkEditName" class="d-block mb-03">Nombre</label>
+      <input type="text" id="userLinkEditName" class="w-100 mb-05 text-center api-input" autocomplete="off">
+      <label for="userLinkEditUrl" class="d-block mb-03">URL del otro proyecto</label>
+      <input type="text" id="userLinkEditUrl" class="w-100 mb-05 text-center api-input" autocomplete="off" placeholder="https://otroproyecto.com">
+      <label for="userLinkEditToken" class="d-block mb-03">Token de acceso</label>
+      <input type="text" id="userLinkEditToken" class="w-100 mb-05 text-center api-input" autocomplete="off">
+    </div>
+    <div class="d-flex justify-content-center gap-05">
+      <button type="button" id="userLinkEditCancel" class="btn-panel">Cancelar</button>
+      <button type="button" id="userLinkEditSave" class="btn-panel btn-green">Guardar</button>
+    </div>
+  </div>
   {% endif %}
 
   <section id="auth">
@@ -931,9 +1137,13 @@
         <tr><td>Vida del token access</td><td>{{ limits.access_minutes }} min</td><td><code>401 token_expired</code></td></tr>
         <tr><td>Vida del token refresh</td><td>{{ limits.refresh_days }} días</td><td>volver a hacer login</td></tr>
       </table>
-      <p class="mut">Además el administrador restringe por IP: cada IP va vinculada a un usuario. Si la lista está vacía, la API no acepta conexiones. También puede apagar la API por completo.
+      <p class="mut">Además el administrador restringe por IP: cada IP va vinculada a un usuario y marca si esa IP consulta <strong>códigos</strong>, <strong>licencias</strong> o las dos.
+        Si la lista está vacía, la API no acepta conexiones. También puede apagar la API por completo.
         Con lista activa, una IP fuera de ella recibe <code>403 ip_not_allowed</code>.
+        Si la IP está, pero sin el permiso del recurso, responde <code>403 scope_not_allowed</code>.
         Sin tipo de precio {{ cop_label }}/USD el login responde <code>403 forbidden</code>.</p>
+      <p><strong>Códigos entre proyectos.</strong> El otro proyecto llama a <code>POST /api/external/search</code> con el token del usuario, el correo y <code>origin_user</code> (el mismo usuario, o el usuario que se llama como el dominio sin extensión). La IP de quien llama tiene que tener códigos marcado. La respuesta trae el código o el enlace que saca el regex de ese botón, igual que la página de Códigos.</p>
+      <p><strong>Licencias entre proyectos.</strong> El mismo token, en <code>POST /api/external/licenses/search</code>. La IP tiene que tener licencias marcado. Puedes filtrar con <code>email</code>. Devuelve las cuentas asignadas a ese usuario (producto, correo, estado y vencimiento), sin la contraseña.</p>
     </div>
   </section>
 
@@ -955,10 +1165,43 @@
   </section>
 
   <section id="productos">
-    <h2>4 · Productos y stock <span class="live">EN VIVO</span></h2>
+    <h2>4 · Productos{% if not docs_public %} y stock{% endif %} <span class="live">EN VIVO</span></h2>
     <div class="sec-body">
       <p><span class="verb get">GET</span><span class="ep">/store/products/</span>
         <span class="mut">(opcional <code>?q=texto</code> para filtrar por nombre)</span></p>
+{% if docs_public %}
+<pre>curl "{{ base_url }}/store/products/" -H "Authorization: Bearer &lt;access&gt;"
+
+→ {"data": {"products": [
+     {"id": {{ example_product.id }}, "name": "{{ example_product.name }}",
+      "price_cop": {{ example_product.price_cop }}, "price_usd": {{ example_product.price_usd }},
+      "term_days": 30, "month_to_month": false,
+      "renewal": {"customer_account": {{ 'true' if example_product.renewal.customer_account else 'false' }}, "inventory_search": true}} ]}}</pre>
+      <p>Sin sesión esta página lista los precios de catálogo en <strong>{{ cop_label }}</strong> y <strong>USD</strong>.
+        El nombre {{ cop_label }} es el que está escrito en pagos. No aparece el stock.
+        Con sesión, la API responde un solo <code>price</code> en la moneda del usuario, con sus descuentos y el stock.</p>
+      <p>Catálogo de lista ({{ products|length }} producto{{ 's' if products|length != 1 }}). El ejemplo de arriba sale al azar.</p>
+      <table>
+        <tr>
+          <th>ID</th>
+          <th>Producto</th>
+          <th>Precio {{ cop_label }}</th>
+          <th>Precio USD</th>
+          <th>Renueva cuenta del cliente</th>
+        </tr>
+        {% for p in products %}
+        <tr>
+          <td>{{ p.id }}</td>
+          <td>{{ p.name }}</td>
+          <td>{{ p.price_cop|money_amount }}</td>
+          <td>{{ p.price_usd|money_amount }}</td>
+          <td>{{ 'Sí' if p.renewal.customer_account else 'No' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="mut">Sin productos públicos ahora mismo.</td></tr>
+        {% endfor %}
+      </table>
+{% else %}
 <pre>curl "{{ base_url }}/store/products/" -H "Authorization: Bearer &lt;access&gt;"
 
 → {"data": {"currency": "{{ example_currency }}", "products": [
@@ -1020,6 +1263,7 @@
       <p class="mut">Inicia sesión con un usuario que tenga tipo de precio {{ cop_label }} o USD para ver tu catálogo y tus precios.
         Sin ese cuadrado la API no entrega productos ni saldo.</p>
       {% endif %}
+{% endif %}
     </div>
   </section>
 
@@ -1121,15 +1365,6 @@
                "text": "...", "html": "..." }}}
 
 // found = false → aún no llega el correo; reintenta después.</pre>
-
-      <p><span class="verb post">POST</span><span class="ep">/codes/inbox/</span> —
-        aviso del buzón. Mismo acceso que la búsqueda. No devuelve el correo, solo si llegó uno nuevo.</p>
-<pre>curl -X POST "{{ base_url }}/codes/inbox/" \
-  -H "Authorization: Bearer &lt;access&gt;" -H "Content-Type: application/json" \
-  -d '{"email": "cliente@mail.com"}'
-
-→ {"data": {"email": "cliente@mail.com", "latest_id": 1204, "fresh": true, "age_sec": 3}}</pre>
-      <p class="mut">Si <code>fresh</code> es true o <code>latest_id</code> sube, ahí sí se llama a <code>/codes/search/</code>.</p>
     </div>
   </section>
 
@@ -1149,6 +1384,71 @@
       <p class="mut">Generada: {{ generated_at.strftime('%Y-%m-%d %H:%M') }} UTC · Los datos de productos y botones se leen de la base de datos en cada visita.</p>
     </div>
   </section>
+  <div id="ipScopeModal" class="popup-base popup-small popup-hide" role="dialog" aria-modal="true" aria-labelledby="ipScopeTitle" hidden>
+    <div class="popup-modal-header">
+      <h4 id="ipScopeTitle" class="mt-0 mb-0 flex-grow-1 text-center">Permisos de la IP</h4>
+      <button type="button" class="btn-close" id="ipScopeClose" aria-label="Cerrar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <p id="ipScopeSummary" class="text-center text-small mb-05"></p>
+    <div class="ip-scope-checks">
+      <label for="ipAllowCodes"><input type="checkbox" id="ipAllowCodes"> Códigos</label>
+      <label for="ipAllowLicenses"><input type="checkbox" id="ipAllowLicenses"> Licencias</label>
+    </div>
+    <div id="ipScopeEditFields" class="mb-1 text-center" hidden>
+      <label for="ipEditOwnerSearch" class="d-block mb-03">Usuario dueño</label>
+      <div class="pd-owner-picker pd-owner-picker--modal" data-owner-picker>
+        <input type="hidden" id="ipEditOwner" value="">
+        <button type="button" id="ipEditOwnerSearch" class="pd-owner-picker-btn" data-placeholder="Buscar usuario dueño…" aria-haspopup="dialog" aria-label="Usuario dueño">
+          <i class="fas fa-user" aria-hidden="true"></i>
+          <span class="pd-owner-picker-btn-label">Buscar usuario dueño…</span>
+          <i class="fas fa-chevron-down" aria-hidden="true"></i>
+        </button>
+      </div>
+      <label for="ipEditIp" class="d-block mb-03">IP o rango CIDR</label>
+      <input type="text" id="ipEditIp" class="w-100 mb-05 text-center api-input" autocomplete="off">
+    </div>
+    <label for="ipEditToken" class="d-block mb-03 text-center">Token de acceso</label>
+    <input type="text" id="ipEditToken" class="w-100 mb-05 text-center api-input" autocomplete="off">
+    <div class="d-flex justify-content-center gap-05 mb-1">
+      <button type="button" id="ipTokenRegenBtn" class="btn-panel btn-blue" title="Generar un token nuevo">Cambiar token</button>
+      <button type="button" id="ipTokenCopyBtn" class="btn-panel btn-blue">Copiar token</button>
+    </div>
+    <div class="d-flex justify-content-center gap-05">
+      <button type="button" id="ipScopeCancel" class="btn-panel">Cancelar</button>
+      <button type="button" id="ipScopeSave" class="btn-panel btn-green">Guardar</button>
+    </div>
+  </div>
+  <div id="ipDeleteModal" class="pd-confirm" hidden>
+    <div class="pd-confirm__card" role="dialog" aria-modal="true" aria-labelledby="ipDeleteTitle">
+      <h3 id="ipDeleteTitle">Quitar IP</h3>
+      <p id="ipDeleteText"></p>
+      <div class="pd-confirm__actions">
+        <button type="button" id="ipDeleteCancel" class="pd-confirm__cancel">Cancelar</button>
+        <button type="button" id="ipDeleteOk" class="pd-confirm__ok is-off">Quitar</button>
+      </div>
+    </div>
+  </div>
+  <div id="apiNoticeModal" class="pd-confirm" hidden>
+    <div class="pd-confirm__card" role="dialog" aria-modal="true" aria-labelledby="apiNoticeTitle">
+      <h3 id="apiNoticeTitle">Probar</h3>
+      <p id="apiNoticeText"></p>
+      <div class="pd-confirm__actions">
+        <button type="button" id="apiNoticeOk" class="pd-confirm__ok">Entendido</button>
+      </div>
+    </div>
+  </div>
+  <div id="linkedDeleteModal" class="pd-confirm" hidden>
+    <div class="pd-confirm__card" role="dialog" aria-modal="true" aria-labelledby="linkedDeleteTitle">
+      <h3 id="linkedDeleteTitle">Quitar proyecto</h3>
+      <p id="linkedDeleteText">Se quita este proyecto vinculado. El token no se muestra aquí.</p>
+      <div class="pd-confirm__actions">
+        <button type="button" id="linkedDeleteCancel" class="pd-confirm__cancel">Cancelar</button>
+        <button type="button" id="linkedDeleteOk" class="pd-confirm__ok is-off">Quitar</button>
+      </div>
+    </div>
+  </div>
   <div id="apiEnabledModal" class="pd-confirm" hidden>
     <div class="pd-confirm__card" role="dialog" aria-modal="true" aria-labelledby="apiEnabledModalTitle">
       <h3 id="apiEnabledModalTitle">API</h3>
@@ -1160,7 +1460,6 @@
     </div>
   </div>
 </div>
-</div>
 {% endblock %}
 
 {% block scripts %}
@@ -1171,9 +1470,9 @@
   {% if is_admin %}
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_dashboard.js') }}?v={{ licencias_static_version }}-apidocs10" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_dashboard.js') }}?v={{ licencias_static_version }}-url-vinculo" defer></script>
   {% endif %}
-  {% if show_partner_admin %}
-  <script src="{{ url_for('store_bp.static', filename='js/partner_api_docs.js') }}?v={{ licencias_static_version }}-api-confirm" defer></script>
+  {% if session.get('logged_in') %}
+  <script src="{{ url_for('store_bp.static', filename='js/partner_api_docs.js') }}?v={{ licencias_static_version }}-sin-403-usuario2" defer></script>
   {% endif %}
 {% endblock %}

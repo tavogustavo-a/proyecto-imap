@@ -58,27 +58,21 @@ def _money(value) -> float:
 
 
 def parent_unit_price(parent: User | None, product, tipo: str) -> float:
-    """Precio real del padre (lista menos descuentos)."""
+    """Precio del padre: el de Roles si existe; si no, el de lista."""
     if not product:
         return 0.0
     tipo_u = (tipo or '').strip().upper()
-    disc_map: Dict[str, Any] = {}
-    up = getattr(parent, 'user_prices', None) if parent else None
-    if isinstance(up, dict):
-        disc_map = up.get('descuentos_productos') or {}
     try:
-        pid = int(product.id)
-    except (TypeError, ValueError, AttributeError):
-        pid = None
-    d: Dict[str, Any] = {}
-    if pid is not None:
-        d = disc_map.get(str(pid)) or disc_map.get(pid) or {}
-    if not isinstance(d, dict):
-        d = {}
+        from app.store.global_roles import role_unit_price
+        role_price = role_unit_price(product, tipo_u)
+        if role_price is not None:
+            return _money(role_price)
+    except Exception:
+        pass
     if tipo_u == 'USD':
-        raw = _as_float(getattr(product, 'price_usd', 0)) - _as_float(d.get('usd', 0))
+        raw = _as_float(getattr(product, 'price_usd', 0))
     else:
-        raw = _as_float(getattr(product, 'price_cop', 0)) - _as_float(d.get('cop', 0))
+        raw = _as_float(getattr(product, 'price_cop', 0))
     return _money(max(0.0, raw))
 
 

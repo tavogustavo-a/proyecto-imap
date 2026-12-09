@@ -32,7 +32,8 @@
   
   <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
-  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}?v=20261107-chat-text">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261207-voz-dentro">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_soporte.css') }}?v=20261207-voz-dentro">
   
   <!-- ✅ NUEVO: Estilos para reconexión y sincronización -->
   <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/chat_reconnection.css') }}">
@@ -97,7 +98,7 @@
                   <i class="fas fa-user"></i>
                 </div>
                 <div class="chat-user-details">
-                  <h6 class="mb-0" id="chatTitle">Selecciona un usuario para chatear</h6>
+                  <h6 class="mb-0" id="chatTitle">Selecciona un usuario</h6>
                   <small class="text-muted" id="chatStatus">Selecciona un chat para comenzar</small>
                 </div>
               </div>
@@ -220,6 +221,10 @@
       </div> <!-- Cierre chat-container-professional -->
     </div>
   {% endif %}
+  <div class="chatbot-respuestas-wrap">
+  <div class="admin-card chatbot-respuestas-shell">
+    {% include 'includes/chatbot_respuestas_usuario.html' %}
+  </div>
 </div>
 
 <!-- MENÚ LATERAL MÓVIL PARA USUARIOS NORMALES -->
@@ -242,10 +247,10 @@
 {% if current_user and current_user.is_support %}
   <!-- JavaScript unificado para usuarios soporte -->
   <script src="{{ url_for('store_bp.static', filename='js/support_users.js') }}" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/chat_dashboard_integrated.js') }}?v=20261107-chat-text" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/chat_dashboard_integrated.js') }}?v=20261207-selecciona-usuario" defer></script>
 {% else %}
   <!-- JavaScript para usuarios normales - Solo chat_unified.js que ya incluye SocketIO -->
-  <script src="{{ url_for('store_bp.static', filename='js/chat_unified.js') }}?v=20261107-chat-text" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/chat_unified.js') }}?v=20261207-selecciona-usuario" defer></script>
 {% endif %}
 
 <!-- JavaScript común para todos los usuarios -->
@@ -253,4 +258,5 @@
 
 <!-- ✅ NUEVO: Chat Enhancements - Funcionalidades mejoradas compartidas -->
 <script src="{{ url_for('store_bp.static', filename='js/chat_enhancements.js') }}?v=20260710-chat-xss" defer></script>
+<script src="{{ url_for('store_bp.static', filename='js/chatbot_respuestas.js') }}?v=20261207-chatbot-usuario" defer></script>
 {% endblock %}

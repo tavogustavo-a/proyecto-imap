@@ -472,56 +472,6 @@ document.addEventListener("DOMContentLoaded", function() {
   }
   // ======= FIN AÑADIR CORREOS =======
 
-  // ======= CORREOS ÚNICOS PARA ESTE USUARIO =======
-  const uniqueAllowedEmailsCheckbox = document.getElementById("uniqueAllowedEmailsCheckbox");
-  const uniqueAllowedEmailsMsg = document.getElementById("uniqueAllowedEmailsMsg");
-  const uniqueAllowedEmailsInfoBtn = document.getElementById("uniqueAllowedEmailsInfoBtn");
-  const uniqueAllowedEmailsInfoModal = document.getElementById("uniqueAllowedEmailsInfoModal");
-  const closeUniqueAllowedEmailsInfoBtn = document.getElementById("closeUniqueAllowedEmailsInfoBtn");
-  const okUniqueAllowedEmailsInfoBtn = document.getElementById("okUniqueAllowedEmailsInfoBtn");
-
-  function setUniqueEmailsMsg(text, kind) {
-    if (!uniqueAllowedEmailsMsg) return;
-    if (!text) {
-      uniqueAllowedEmailsMsg.hidden = true;
-      uniqueAllowedEmailsMsg.textContent = "";
-      return;
-    }
-    uniqueAllowedEmailsMsg.hidden = false;
-    uniqueAllowedEmailsMsg.textContent = text;
-    uniqueAllowedEmailsMsg.classList.remove("text-color-green", "text-color-red", "text-color-orange");
-    if (kind === "ok") uniqueAllowedEmailsMsg.classList.add("text-color-green");
-    else if (kind === "err") uniqueAllowedEmailsMsg.classList.add("text-color-red");
-    else uniqueAllowedEmailsMsg.classList.add("text-color-orange");
-  }
-
-  function openUniqueEmailsInfoModal() {
-    if (!uniqueAllowedEmailsInfoModal) return;
-    uniqueAllowedEmailsInfoModal.removeAttribute("hidden");
-    uniqueAllowedEmailsInfoModal.classList.remove("popup-hide");
-    uniqueAllowedEmailsInfoModal.classList.add("popup-show");
-  }
-
-  function closeUniqueEmailsInfoModal() {
-    if (!uniqueAllowedEmailsInfoModal) return;
-    uniqueAllowedEmailsInfoModal.classList.remove("popup-show");
-    uniqueAllowedEmailsInfoModal.classList.add("popup-hide");
-    uniqueAllowedEmailsInfoModal.setAttribute("hidden", "");
-  }
-
-  if (uniqueAllowedEmailsInfoBtn) {
-    uniqueAllowedEmailsInfoBtn.addEventListener("click", function (e) {
-      e.preventDefault();
-      openUniqueEmailsInfoModal();
-    });
-  }
-  if (closeUniqueAllowedEmailsInfoBtn) {
-    closeUniqueAllowedEmailsInfoBtn.addEventListener("click", closeUniqueEmailsInfoModal);
-  }
-  if (okUniqueAllowedEmailsInfoBtn) {
-    okUniqueAllowedEmailsInfoBtn.addEventListener("click", closeUniqueEmailsInfoModal);
-  }
-
   const regexFiltersAccessInfoBtn = document.getElementById("regexFiltersAccessInfoBtn");
   const regexFiltersAccessInfoModal = document.getElementById("regexFiltersAccessInfoModal");
   const closeRegexFiltersAccessInfoBtn = document.getElementById("closeRegexFiltersAccessInfoBtn");
@@ -617,35 +567,6 @@ document.addEventListener("DOMContentLoaded", function() {
   if (okSubusersSectionInfoBtn) {
     okSubusersSectionInfoBtn.addEventListener("click", closeSubusersSectionInfo);
   }
-
-  if (uniqueAllowedEmailsCheckbox) {
-    uniqueAllowedEmailsCheckbox.addEventListener("change", function () {
-      const enabled = !!uniqueAllowedEmailsCheckbox.checked;
-      uniqueAllowedEmailsCheckbox.disabled = true;
-      setUniqueEmailsMsg("Guardando...", "wait");
-      fetch("/admin/toggle_unique_allowed_emails_ajax", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
-        body: JSON.stringify({ user_id: parseInt(userId, 10), enabled: enabled })
-      })
-        .then(handleFetchResponse)
-        .then(function (data) {
-          if (data.status !== "ok") {
-            throw new Error(data.message || "No se pudo guardar");
-          }
-          uniqueAllowedEmailsCheckbox.checked = !!data.unique_allowed_emails;
-          setUniqueEmailsMsg(data.message || "Guardado.", "ok");
-        })
-        .catch(function (err) {
-          uniqueAllowedEmailsCheckbox.checked = !enabled;
-          setUniqueEmailsMsg("Error: " + (err.message || err), "err");
-        })
-        .finally(function () {
-          uniqueAllowedEmailsCheckbox.disabled = false;
-        });
-    });
-  }
-  // ======= FIN CORREOS ÚNICOS =======
 
   // ======= ACCESO A REGEX (Usuario Principal) =======
   const openRegexModalBtn = document.getElementById("openRegexModalBtn");
@@ -915,9 +836,10 @@ document.addEventListener("DOMContentLoaded", function() {
 
   // ======= PERMISO SUB-USUARIOS =======
   const toggleCanCreateSubusers = document.getElementById("toggleCanCreateSubusers");
-  const saveCanCreateSubusersBtn = document.getElementById("saveCanCreateSubusersBtn");
+  const subusersPermConfirmModal = document.getElementById("subusersPermConfirmModal");
+  let subusersPermPending = null;
 
-  if(saveCanCreateSubusersBtn && toggleCanCreateSubusers){
+  if (toggleCanCreateSubusers && subusersPermConfirmModal) {
     let permMsgTimer = null;
 
     function showSubusersPermMsg(text, ok) {
@@ -938,8 +860,35 @@ document.addEventListener("DOMContentLoaded", function() {
       if (section) section.hidden = !on;
     }
 
-    function saveCanCreateSubusersNow() {
-      const newVal = toggleCanCreateSubusers.checked;
+    function closeSubusersPermConfirm(revert) {
+      if (revert && subusersPermPending !== null) {
+        toggleCanCreateSubusers.checked = !subusersPermPending;
+      }
+      subusersPermPending = null;
+      subusersPermConfirmModal.classList.remove("popup-show");
+      subusersPermConfirmModal.classList.add("popup-hide");
+      subusersPermConfirmModal.hidden = true;
+    }
+    window.__closeSubusersPermConfirm = closeSubusersPermConfirm;
+
+    function openSubusersPermConfirm(turningOn) {
+      subusersPermPending = !!turningOn;
+      const title = document.getElementById("subusersPermConfirmTitle");
+      const text = document.getElementById("subusersPermConfirmText");
+      const confirmBtn = document.getElementById("confirmSubusersPermBtn");
+      if (title) title.textContent = turningOn ? "¿Activar crear sub-usuarios?" : "¿Desactivar crear sub-usuarios?";
+      if (text) {
+        text.textContent = turningOn
+          ? "El usuario podrá crear sub-usuarios y gestionarlos."
+          : "Se borrarán todos sus sub-usuarios existentes.";
+      }
+      if (confirmBtn) confirmBtn.textContent = turningOn ? "Activar" : "Desactivar";
+      subusersPermConfirmModal.hidden = false;
+      subusersPermConfirmModal.classList.remove("popup-hide");
+      subusersPermConfirmModal.classList.add("popup-show");
+    }
+
+    function saveCanCreateSubusersNow(newVal) {
       const currentUsername = mainContainer.dataset.username;
       const currentColor = mainContainer.dataset.color || "#ffffff";
       const currentPosition = mainContainer.dataset.position;
@@ -955,12 +904,12 @@ document.addEventListener("DOMContentLoaded", function() {
         currentCanSearchAny === undefined ||
         currentEmail === undefined
       ) {
+          toggleCanCreateSubusers.checked = !newVal;
           showSubusersPermMsg("Error: faltan datos del usuario para guardar.", false);
           return;
       }
 
       toggleCanCreateSubusers.disabled = true;
-      saveCanCreateSubusersBtn.disabled = true;
 
       fetch("/admin/update_user_ajax", {
         method:"POST",
@@ -984,6 +933,7 @@ document.addEventListener("DOMContentLoaded", function() {
       .then(handleFetchResponse)
       .then(data=>{
         if(data.status==="ok"){
+          toggleCanCreateSubusers.checked = !!newVal;
           setSubusersToolsVisible(newVal);
           showSubusersPermMsg("Permiso de sub-usuarios guardado.", true);
         } else {
@@ -997,11 +947,25 @@ document.addEventListener("DOMContentLoaded", function() {
       })
       .finally(function () {
         toggleCanCreateSubusers.disabled = false;
-        saveCanCreateSubusersBtn.disabled = false;
       });
     }
 
-    saveCanCreateSubusersBtn.addEventListener("click", saveCanCreateSubusersNow);
+    toggleCanCreateSubusers.addEventListener("change", function () {
+      openSubusersPermConfirm(toggleCanCreateSubusers.checked);
+    });
+    const confirmSubusersPermBtn = document.getElementById("confirmSubusersPermBtn");
+    if (confirmSubusersPermBtn) {
+      confirmSubusersPermBtn.addEventListener("click", function () {
+        const turningOn = subusersPermPending;
+        closeSubusersPermConfirm(false);
+        if (turningOn === null) return;
+        saveCanCreateSubusersNow(turningOn);
+      });
+    }
+    ["closeSubusersPermConfirmBtn", "cancelSubusersPermConfirmBtn"].forEach(function (id) {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", function () { closeSubusersPermConfirm(true); });
+    });
   }
   // ======= FIN PERMISO SUB-USUARIOS =======
 
@@ -1454,17 +1418,21 @@ document.addEventListener("DOMContentLoaded", function() {
   const popups = [
     'regexModal', 'filtersModal', 'subusersModal', 
     'subusersRegexModal', 'subusersFiltersModal',
-    'uniqueAllowedEmailsInfoModal', 'regexFiltersAccessInfoModal', 'subusersPermInfoModal', 'subusersSectionInfoModal'
+    'regexFiltersAccessInfoModal', 'subusersPermConfirmModal', 'subusersPermInfoModal', 'subusersSectionInfoModal'
   ];
   popups.forEach(function(popupId) {
     const popup = document.getElementById(popupId);
     if (popup) {
       document.addEventListener('mousedown', function(e) {
         if (popup.classList.contains('popup-show') || popup.classList.contains('popup-visible')) {
-          if (!popup.contains(e.target) && !e.target.closest('.open-alias-popup') && !e.target.closest('#uniqueAllowedEmailsInfoBtn') && !e.target.closest('#regexFiltersAccessInfoBtn') && !e.target.closest('#subusersPermInfoBtn') && !e.target.closest('#subusersSectionInfoBtn')) {
+          if (!popup.contains(e.target) && !e.target.closest('.open-alias-popup') && !e.target.closest('#regexFiltersAccessInfoBtn') && !e.target.closest('.subusers-perm-row') && !e.target.closest('#subusersPermInfoBtn') && !e.target.closest('#subusersSectionInfoBtn')) {
+            if (popupId === 'subusersPermConfirmModal' && typeof window.__closeSubusersPermConfirm === 'function') {
+              window.__closeSubusersPermConfirm(true);
+              return;
+            }
             popup.classList.remove('popup-show', 'popup-visible');
             popup.classList.add('popup-hide');
-            if (popupId === 'uniqueAllowedEmailsInfoModal' || popupId === 'regexFiltersAccessInfoModal' || popupId === 'subusersPermInfoModal' || popupId === 'subusersSectionInfoModal') {
+            if (popupId === 'regexFiltersAccessInfoModal' || popupId === 'subusersPermInfoModal' || popupId === 'subusersSectionInfoModal') {
               popup.setAttribute('hidden', '');
             }
           }

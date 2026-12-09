@@ -2045,8 +2045,8 @@ function splitTextAcrossColumns(preservedSelection) {
     
     modal.innerHTML = `
         <div style='background:#fff;padding:15px 20px;border-radius:10px;max-width:600px;box-shadow:0 4px 20px rgba(0,0,0,0.15);position:relative;'>
-            <button id='btnCerrarDivision' style='position:absolute;top:8px;right:8px;background:none;border:none;font-size:20px;color:#666;cursor:pointer;padding:4px 8px;line-height:1;border-radius:4px;transition:all 0.2s;' 
-                    class='worksheet-action-btn' 
+            <button id='btnCerrarDivision' style='position:absolute;top:8px;right:8px;background:none;border:none;font-size:20px;color:#e10600;cursor:pointer;padding:4px 8px;line-height:1;border-radius:4px;transition:all 0.2s;' 
+                    class='worksheet-action-btn popup-close-red' 
                     title='Cerrar'>
                 <i class='fas fa-times'></i>
             </button>

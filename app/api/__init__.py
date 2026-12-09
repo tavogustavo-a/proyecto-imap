@@ -349,6 +349,17 @@ def _service_priority_key(s):
     return abs(s.position) * 2 + (1 if s.position > 0 else 0)
 
 
+PARTNER_API_BUTTON_MODES = frozenset({'on-usuarios', 'sms'})
+
+
+def service_allowed_in_partner_api(service) -> bool:
+    """Botones de no logueados no entran en la API ni entre proyectos."""
+    if not service or not getattr(service, 'enabled', True):
+        return False
+    mode = (getattr(service, 'visibility_mode', None) or 'off').strip()
+    return mode in PARTNER_API_BUTTON_MODES
+
+
 def _codigos_service_visible(srv, *, logged_in: bool, is_admin: bool) -> bool:
     """Misma lógica de visibilidad que search.html (botones mostrados)."""
     mode = (srv.visibility_mode or 'off').strip()
@@ -1259,9 +1270,9 @@ def external_search():
         secrets.compare_digest("dummy", "dummy")
         return jsonify({"error": "Invalid token"}), 401
 
-    from app.store.partner_api import partner_external_ip_forbidden
+    from app.store.partner_api import partner_external_scope_forbidden
 
-    ip_deny = partner_external_ip_forbidden(user)
+    ip_deny = partner_external_scope_forbidden(user, 'codes')
     if ip_deny is not None:
         return ip_deny
 
@@ -1321,6 +1332,10 @@ def external_search():
     resolved_sid = _resolve_external_service_id(
         ext_service_id, service_name_raw, match_key_raw
     )
+    if resolved_sid:
+        guest_button = ServiceModel.query.get(resolved_sid)
+        if not service_allowed_in_partner_api(guest_button):
+            return jsonify({"results": []}), 200
 
     # --- VALIDACIONES DE CORREOS (misma idea que search_mails: sin usar TwoFAConfig) ---
     # Aplicar las mismas validaciones que search_mails
@@ -1345,7 +1360,7 @@ def external_search():
     # IMPORTANTE: Pasamos el usuario REAL del proyecto B para que se respeten TODAS sus reglas
     # resolved_sid: servicio local tras resolver por nombre si vino desde otro proyecto
     mail_result = search_and_apply_filters(
-        email_to_search, service_id=resolved_sid, user=user
+        email_to_search, service_id=resolved_sid, user=user, api_buttons_only=True
     )
     
     if mail_result:
@@ -1365,10 +1380,10 @@ def external_search():
 @csrf_exempt_api
 def external_licenses_search():
     """
-    API externa de licencias (probe / búsqueda futura).
+    API externa de licencias.
 
-    Autenticación con el token de «Mi API» de licencias (site_settings),
-    independiente del master_token de códigos.
+    Usa el token del usuario (el mismo de códigos). La IP tiene que tener
+    marcado el permiso de licencias en IPs permitidas.
     """
     client_ip = get_client_ip()
     if not check_rate_limit(client_ip):
@@ -1389,27 +1404,42 @@ def external_licenses_search():
     if not token:
         return jsonify({"error": "Missing token"}), 400
 
-    from app.admin.site_settings import get_site_setting
-
-    expected = (get_site_setting("licencias_api_master_token") or "").strip()
     user = None
-    if expected and secrets.compare_digest(expected, token):
-        user = None
-    else:
-        all_users = User.query.filter(User.master_token.isnot(None)).all()
-        for u in all_users:
-            if u.master_token and secrets.compare_digest(u.master_token, token):
-                user = u
-                break
-        if not user:
-            secrets.compare_digest("dummy", "dummy")
-            return jsonify({"error": "Invalid token"}), 401
+    all_users = User.query.filter(User.master_token.isnot(None)).all()
+    for u in all_users:
+        if u.master_token and secrets.compare_digest(u.master_token, token):
+            user = u
+            break
+    if not user:
+        secrets.compare_digest("dummy", "dummy")
+        return jsonify({"error": "Invalid token"}), 401
 
-    from app.store.partner_api import partner_external_ip_forbidden
+    from app.store.partner_api import partner_external_scope_forbidden
 
-    ip_deny = partner_external_ip_forbidden(user)
+    ip_deny = partner_external_scope_forbidden(user, 'licenses')
     if ip_deny is not None:
         return ip_deny
 
-    # Stub: la búsqueda real de licencias aún no está cableada; results[] vacío = OK.
-    return jsonify({"results": [], "scope": "licenses"}), 200
+    from app.store.models import LicenseAccount
+
+    email = (data.get('email') or data.get('email_to_search') or '').strip().lower()
+    query = LicenseAccount.query.filter(LicenseAccount.assigned_to_user_id == user.id)
+    if email:
+        query = query.filter(db.func.lower(LicenseAccount.email) == email)
+    accounts = query.order_by(LicenseAccount.id.desc()).limit(50).all()
+    results = []
+    for acc in accounts:
+        lic = getattr(acc, 'license', None)
+        product = ''
+        if lic is not None and getattr(lic, 'product', None) is not None:
+            product = lic.product.name or ''
+        expires = acc.expires_at.isoformat() if acc.expires_at else None
+        results.append({
+            'id': acc.id,
+            'product': product,
+            'email': acc.email or '',
+            'identifier': acc.account_identifier or '',
+            'status': acc.status or '',
+            'expires_at': expires,
+        })
+    return jsonify({'results': results, 'scope': 'licenses'}), 200

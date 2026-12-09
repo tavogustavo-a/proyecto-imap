@@ -36,6 +36,79 @@ def csrf_exempt_route(func):
     func._csrf_exempt = True
     return func
 
+
+def _restore_partner_api_from_import(config_data, old_to_new_user_ids, admin_username):
+    """IPs, token del admin y proyectos vinculados. Los archivos viejos no traen esta clave."""
+    import json
+
+    payload = config_data.get("partner_api")
+    if not isinstance(payload, dict):
+        return
+    from app.models.user import LinkedProject
+    from app.store.models import StoreSetting
+    from app.store.partner_api import PARTNER_SETTING_KEY
+
+    admin_user = User.query.filter_by(username=admin_username).first()
+    if admin_user is not None:
+        old_to_new_user_ids.setdefault(int(admin_user.id), int(admin_user.id))
+        token = payload.get("admin_master_token")
+        if isinstance(token, str) and token.strip():
+            admin_user.master_token = token.strip()
+
+    new_whitelist = []
+    for entry in payload.get("ip_whitelist") or []:
+        if not isinstance(entry, dict):
+            continue
+        item = dict(entry)
+        raw_uid = item.get("user_id")
+        try:
+            old_uid = int(raw_uid)
+        except (TypeError, ValueError):
+            old_uid = None
+        if old_uid:
+            new_uid = old_to_new_user_ids.get(old_uid)
+            if not new_uid:
+                continue
+            owner = db.session.get(User, new_uid)
+            if owner is None:
+                continue
+            item["user_id"] = int(owner.id)
+            item["username"] = owner.username
+        new_whitelist.append(item)
+
+    stored = json.dumps(
+        {"enabled": bool(payload.get("enabled", True)), "ip_whitelist": new_whitelist},
+        ensure_ascii=False,
+    )
+    row = StoreSetting.query.filter_by(key=PARTNER_SETTING_KEY).first()
+    if row is None:
+        db.session.add(StoreSetting(key=PARTNER_SETTING_KEY, value=stored))
+    else:
+        row.value = stored
+
+    LinkedProject.query.delete()
+    db.session.flush()
+    for project in payload.get("linked_projects") or []:
+        if not isinstance(project, dict):
+            continue
+        try:
+            old_uid = int(project.get("user_original_id"))
+        except (TypeError, ValueError):
+            continue
+        new_uid = old_to_new_user_ids.get(old_uid)
+        if not new_uid:
+            continue
+        db.session.add(LinkedProject(
+            user_id=int(new_uid),
+            name=(project.get("name") or "Proyecto")[:100],
+            url=project.get("url") or "",
+            token=project.get("token") or "",
+            product_code=project.get("product_code"),
+            linked_ip=project.get("linked_ip"),
+            balance=float(project.get("balance") or 0),
+            enabled=bool(project.get("enabled", True)),
+        ))
+
 # Constantes de configuración interna
 _ADMIN_MODULE_SIG = 0x1B3E
 _ADMIN_MODULE_HASH = 0x4A2F
@@ -567,6 +640,29 @@ def export_config():
 
         from app.admin.ui_chrome import get_ui_chrome_colors
         config_data["ui_chrome"] = get_ui_chrome_colors()
+
+        from app.models.user import LinkedProject
+        from app.store.partner_api import get_partner_settings
+
+        admin_user = User.query.filter_by(username=admin_username).first()
+        config_data["partner_api"] = {
+            "enabled": bool(get_partner_settings().get("enabled", True)),
+            "ip_whitelist": get_partner_settings().get("ip_whitelist") or [],
+            "admin_master_token": (admin_user.master_token if admin_user else None),
+            "linked_projects": [
+                {
+                    "user_original_id": project.user_id,
+                    "name": project.name or "",
+                    "url": project.url or "",
+                    "token": project.token or "",
+                    "product_code": project.product_code,
+                    "linked_ip": project.linked_ip,
+                    "balance": float(project.balance or 0),
+                    "enabled": bool(project.enabled),
+                }
+                for project in LinkedProject.query.order_by(LinkedProject.id.asc()).all()
+            ],
+        }
 
         # 3. Convertir a JSON
         # Usar un serializador personalizado si hay tipos de datos complejos (como datetime)
@@ -1128,6 +1224,8 @@ def import_config():
                     db.session.add(new_twofa)
                 
                 db.session.add(imap2_to_update)
+
+            _restore_partner_api_from_import(config_data, old_to_new_user_ids, admin_username)
 
             db.session.commit()
 

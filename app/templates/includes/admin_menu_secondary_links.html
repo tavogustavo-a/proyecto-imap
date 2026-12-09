@@ -1,12 +1,36 @@
+{# Menú2 admin. Mismo orden en todas las plantillas. #}
+{% set _lic_inline = admin_lic_menu_inline | default(false) %}
+{% set _admin_lic_url = url_for('store_bp.admin_store') %}
 <a href="{{ url_for('store_bp.admin_store') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-store"></i> Licencias</a>
+{% if _lic_inline %}
+<button id="btnArchivados" type="button" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-archive"></i> Archivados <span id="archivadosCount">({{ admin_archivados_count | default(0) }})</span></button>
+{% else %}
+<a href="{{ url_for('store_bp.admin_archivados') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-archive"></i> Archivados <span id="archivadosCount">({{ admin_archivados_count | default(0) }})</span></a>
+{% endif %}
+<a href="{{ url_for('store_bp.admin_productos') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-box"></i> Productos</a>
+<button id="btnGestionarProductos" type="button" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-list"></i> Gestionar Productos</button>
+<a href="{{ url_for('store_bp.store_front') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-store"></i> Tienda Pública</a>
+<a href="{{ url_for('store_bp.admin_recargas_saldo') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-wallet"></i> Recargas y pagos</a>
+<button id="btnSaldoClientes" type="button" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-balance-scale-right"></i> Saldo clientes</button>
+<a href="{{ url_for('store_bp.historial_compras_usuario') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-receipt"></i> Mi Historial de Compras</a>
+<a href="{{ url_for('store_bp.admin_tools') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-tools"></i> Herramientas Admin</a>
+<a href="{{ url_for('store_bp.tools_public') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-tools"></i> Herramientas Pública</a>
 <a href="{{ url_for('store_bp.admin_plex_emby_media') }}" class="btn-panel btn-blue mobile-menu-btn mb-04" title="Plex, Emby, Jellyfin, Dramas"><i class="fas fa-tv"></i> plex,emby,jellyfin,dramas</a>
 <a href="{{ url_for('store_bp.admin_proveedores_anadir_fuera') }}" class="btn-panel btn-blue mobile-menu-btn mb-04" title="Proveedores fuera"><i class="fas fa-truck"></i> proveedores fuera</a>
 <button id="btnAdminProveedorVentas" type="button" class="btn-panel btn-blue mobile-menu-btn mb-04" title="Proveedores internos" aria-haspopup="dialog" aria-controls="adminLicProveedorVentasModal"><i class="fas fa-truck-loading" aria-hidden="true"></i> proveedores internos</button>
-<a href="{{ url_for('store_bp.admin_productos') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-box"></i> Productos</a>
-<a href="{{ url_for('store_bp.admin_tools') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-tools"></i> Herramientas Admin</a>
-<a href="{{ url_for('store_bp.store_front') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-store"></i> Tienda Pública</a>
 <a href="{{ url_for('store_bp.admin_panel_bemovil') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-mobile-alt"></i> Panel Bemovil</a>
-<a href="{{ url_for('store_bp.tools_public') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-tools"></i> Herramientas Pública</a>
-<a href="{{ url_for('store_bp.historial_compras_usuario') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-receipt"></i> Mi Historial de Compras</a>
-{% include 'includes/store_user_menu_notificaciones_link.html' %}
-<a href="{{ url_for('store_bp.admin_recargas_saldo') }}" class="btn-panel btn-blue mobile-menu-btn mb-04"><i class="fas fa-wallet"></i> Recargas y pagos</a>
+{% if _lic_inline %}
+<button
+  id="btnEjecutarRenovacionDia"
+  type="button"
+  class="btn-panel btn-blue mobile-menu-btn mb-04"
+  data-renewal-url="{{ url_for('store_bp.api_admin_run_license_day_renewal') }}"
+  title="Cobra renovaciones del día (Colombia) y mueve vencidas a Cambios o Vencidas"
+>
+  <i class="fas fa-calendar-check" aria-hidden="true"></i> Renovar día (manual)
+</button>
+<button id="btnAdminLicenciasNotificaciones" type="button" class="btn-panel btn-blue mobile-menu-btn mb-04" title="Preferencias de avisos por tipo, vibrar y sonar" aria-haspopup="dialog" aria-controls="adminLicenciasNotificacionesModal"><i class="fas fa-bell" aria-hidden="true"></i> Notificaciones</button>
+{% else %}
+<a href="{{ _admin_lic_url }}?open=renovar-dia" class="btn-panel btn-blue mobile-menu-btn mb-04" title="Cobra renovaciones del día (Colombia) y mueve vencidas a Cambios o Vencidas"><i class="fas fa-calendar-check" aria-hidden="true"></i> Renovar día (manual)</a>
+<a href="{{ _admin_lic_url }}?open=notificaciones" class="btn-panel btn-blue mobile-menu-btn mb-04" title="Preferencias de avisos por tipo, vibrar y sonar"><i class="fas fa-bell" aria-hidden="true"></i> Notificaciones</a>
+{% endif %}

@@ -202,3 +202,121 @@ html body .regex-result-container .regex-result-copy-btn.copied-state {
   box-shadow: none !important;
   background: var(--ui-static-bg) !important;
 }
+
+html body button.btn-panel.btn-blue.chatbot-rp-mic:not(.row-test-btn),
+html body button.btn-panel.btn-blue.chatbot-rp-send:not(.row-test-btn),
+html body button.btn-panel.btn-blue.chatbot-rp-mic:not(.row-test-btn):hover,
+html body button.btn-panel.btn-blue.chatbot-rp-send:not(.row-test-btn):hover,
+html body button.btn-panel.btn-blue.chatbot-rp-mic:not(.row-test-btn):active,
+html body button.btn-panel.btn-blue.chatbot-rp-send:not(.row-test-btn):active,
+html body button.btn-panel.btn-blue.chatbot-rp-mic:not(.row-test-btn):focus-visible,
+html body button.btn-panel.btn-blue.chatbot-rp-send:not(.row-test-btn):focus-visible {
+  width: 2rem !important;
+  height: 2rem !important;
+  min-width: 2rem !important;
+  max-width: 2rem !important;
+  min-height: 2rem !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 50% !important;
+  background: var(--ui-static-bg) !important;
+  border-color: var(--ui-static-1) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-size: 0.85rem !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 2rem !important;
+}
+
+@media (max-width: 768px) {
+  html body button.btn-panel.btn-blue.chatbot-rp-mic:not(.row-test-btn),
+  html body button.btn-panel.btn-blue.chatbot-rp-send:not(.row-test-btn),
+  html body button.btn-panel.btn-blue.chatbot-rp-mic:not(.row-test-btn):hover,
+  html body button.btn-panel.btn-blue.chatbot-rp-send:not(.row-test-btn):hover {
+    width: 1.7rem !important;
+    height: 1.7rem !important;
+    min-width: 1.7rem !important;
+    max-width: 1.7rem !important;
+    min-height: 1.7rem !important;
+    flex: 0 0 1.7rem !important;
+    padding: 0 !important;
+  }
+}
+
+html body button.btn-panel.btn-blue.chatbot-rp-mic.listening:not(.row-test-btn),
+html body button.btn-panel.btn-blue.chatbot-rp-mic.listening:not(.row-test-btn):hover {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+}
+
+html body label.chatbot-rp-voice-field {
+  border: 2px solid #111 !important;
+  background: #fff !important;
+  color: #111 !important;
+  border-radius: 6px !important;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+html body select.chatbot-rp-voice-select {
+  border: none !important;
+  background: transparent !important;
+  color: #111 !important;
+  border-radius: 0 !important;
+  min-width: 0 !important;
+  max-width: 100%;
+}
+
+html body .user-roles-stack button.btn-panel.btn-blue.perm-support-chat-btn:not(.row-test-btn),
+html body .user-roles-stack button.btn-panel.btn-blue.perm-support-chat-btn:not(.row-test-btn):hover,
+html body .user-roles-stack button.btn-panel.btn-blue.perm-support-chat-btn:not(.row-test-btn):active,
+html body .user-roles-stack button.btn-panel.btn-blue.perm-support-chat-btn:not(.row-test-btn):focus-visible,
+html body .perm-config-stack button.btn-panel.btn-blue.perm-support-chat-btn:not(.row-test-btn),
+html body .perm-config-stack button.btn-panel.btn-blue.perm-support-chat-btn:not(.row-test-btn):hover,
+html body .perm-config-stack button.btn-panel.btn-blue.perm-support-chat-btn:not(.row-test-btn):active,
+html body .perm-config-stack button.btn-panel.btn-blue.perm-support-chat-btn:not(.row-test-btn):focus-visible {
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0.22rem 0.5rem !important;
+  border-radius: 4px !important;
+  border: 1px solid var(--ui-static-1) !important;
+  background: var(--ui-static-bg) !important;
+  border-color: var(--ui-static-1) !important;
+  color: #fff !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  box-shadow: none !important;
+}
+
+html body button.btn-panel.btn-blue.global-role-mini-btn.global-role-users-btn:not(.row-test-btn),
+html body button.btn-panel.btn-blue.global-role-mini-btn.global-role-users-btn:not(.row-test-btn):hover,
+html body button.btn-panel.btn-blue.global-role-mini-btn.global-role-users-btn:not(.row-test-btn):active {
+  height: 1.45rem !important;
+  min-height: 1.45rem !important;
+  max-height: 1.45rem !important;
+  min-width: 1.45rem !important;
+  width: auto !important;
+  padding: 0 0.4rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 0.95rem !important;
+  line-height: 1 !important;
+  border-radius: 4px !important;
+}
+html body button.global-role-users-btn i {
+  margin: 0 !important;
+  font-size: 0.95rem !important;
+  line-height: 1 !important;
+}
+
+html body select#chatbotRpVoiceRate.chatbot-rp-voice-select {
+  min-width: 6.2rem !important;
+  width: auto !important;
+}

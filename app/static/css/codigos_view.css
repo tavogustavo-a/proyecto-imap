@@ -35,11 +35,11 @@
 
 #codigosViewModal .desc-modal-content.store-config-modal-panel {
   position: relative;
-  width: min(100%, 22rem);
+  width: min(100%, 26rem);
   max-height: min(88vh, 32rem);
   overflow: auto;
   margin: 0;
-  padding: 1rem 1rem 1.1rem;
+  padding: 0.85rem 0.9rem 0.95rem;
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 12px 40px rgba(15, 23, 42, 0.28);
@@ -50,8 +50,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  margin: 0 0 0.85rem;
+  gap: 0.4rem;
+  margin: 0 0 0.7rem;
+  padding: 0 1.4rem;
   font-size: 1.05rem;
   font-weight: 700;
   color: #1e293b;
@@ -60,33 +61,78 @@
 
 #codigosViewModal .btn-close-desc-modal {
   position: absolute;
-  top: 2px;
-  right: 12px;
+  top: 0.45rem;
+  right: 0.55rem;
   background: none;
   border: none;
-  font-size: 1.7em;
-  color: #1976d2;
+  font-size: 1.45rem;
+  color: #dc2626;
   cursor: pointer;
   line-height: 1;
 }
 
 #codigosViewModal .store-config-fieldset {
-  margin: 0.85rem 0 0;
-  padding: 0.65rem 0.55rem 0.55rem;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  border-radius: 8px;
+  margin: 0;
+  padding: 0.4rem;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 10px;
   background: #f8fafc;
 }
 
-#codigosViewModal .store-config-fieldset__legend {
-  padding: 0 0.35rem;
-  font-size: 0.82rem;
+#codigosViewModal .store-config-fieldset__legend,
+#codigosViewModal legend {
+  display: none !important;
+}
+
+#codigosViewModal .store-config-view-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.32rem 0 0;
+  padding: 0.42rem 0.55rem;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  cursor: pointer;
+}
+
+#codigosViewModal .store-config-view-option:first-of-type {
+  margin-top: 0;
+}
+
+#codigosViewModal .store-config-view-option:has(input:checked) {
+  border-color: var(--ui-static-1, #1e3a8a);
+  background: #eef3ff;
+  box-shadow: inset 0 0 0 1px var(--ui-static-1, #1e3a8a);
+}
+
+#codigosViewModal .store-config-view-option__input {
+  margin: 0;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: 0 0 auto;
+  accent-color: var(--ui-static-1, #1e3a8a);
+  cursor: pointer;
+}
+
+#codigosViewModal .store-config-view-option__label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+#codigosViewModal .store-config-view-option__badge {
+  font-size: 0.72rem;
   font-weight: 700;
-  color: #334155;
-  display: block;
-  width: 100%;
-  text-align: center;
-  box-sizing: border-box;
+  color: var(--ui-static-1, #1e3a8a);
+  background: #e0e7ff;
+  border-radius: 999px;
+  padding: 0.08rem 0.4rem;
+  margin-left: 0.28rem;
+  vertical-align: middle;
 }
 
 #codigosViewModal .store-config-fieldset__legend-inner {
@@ -94,46 +140,6 @@
   align-items: center;
   justify-content: center;
   gap: 0.32rem;
-}
-
-#codigosViewModal .store-config-view-option {
-  display: flex;
-  flex-direction: column;
-  gap: 0.12rem;
-  margin: 0.45rem 0 0;
-  padding: 0.45rem 0.5rem;
-  border-radius: 7px;
-  background: #fff;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  cursor: pointer;
-}
-
-#codigosViewModal .store-config-view-option:first-of-type {
-  margin-top: 0.35rem;
-}
-
-#codigosViewModal .store-config-view-option__input {
-  margin: 0 0 0.12rem;
-  accent-color: #334155;
-  cursor: pointer;
-}
-
-#codigosViewModal .store-config-view-option__label {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #0f172a;
-  line-height: 1.25;
-}
-
-#codigosViewModal .store-config-view-option__badge {
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: #475569;
-  background: #e2e8f0;
-  border-radius: 4px;
-  padding: 0.06rem 0.32rem;
-  margin-left: 0.2rem;
-  vertical-align: middle;
 }
 
 #codigosViewModal .store-config-view-coming {

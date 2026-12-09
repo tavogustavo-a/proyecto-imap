@@ -126,50 +126,6 @@
   </div>
 
   <div class="admin-card">
-    <div class="user-config-options-stack mb-1">
-      <div class="d-flex align-items-center flex-wrap gap-05 subusers-perm-row">
-        <div class="d-flex align-items-center gap-03 subusers-perm-label-group">
-          <label class="d-flex align-items-center gap-03 mb-0">
-            <input
-              type="checkbox"
-              id="toggleCanCreateSubusers"
-              name="toggleCanCreateSubusers"
-              {% if user.can_create_subusers %}checked{% endif %}
-              autocomplete="off"
-            >
-            ¿Crear sub-usuarios?
-          </label>
-          <button type="button" id="subusersPermInfoBtn" class="btn-panel btn-blue admin-global-api-info-btn" title="Información sobre permiso de sub-usuarios" aria-label="Información sobre permiso de sub-usuarios" aria-controls="subusersPermInfoModal" aria-haspopup="dialog">
-            <i class="fas fa-info-circle" aria-hidden="true"></i>
-          </button>
-        </div>
-        <button id="saveCanCreateSubusersBtn" class="btn-green">
-          Guardar
-        </button>
-        <span id="subusersPermMsg" class="text-italic text-small" hidden></span>
-      </div>
-      <div class="d-flex align-items-center flex-wrap gap-05 unique-emails-toggle-row">
-        <div class="d-flex align-items-center gap-03 subusers-perm-label-group">
-          <label class="d-flex align-items-center gap-03 mb-0 unique-emails-toggle-label" for="uniqueAllowedEmailsCheckbox">
-            <input
-              type="checkbox"
-              id="uniqueAllowedEmailsCheckbox"
-              {% if user.unique_allowed_emails %}checked{% endif %}
-              autocomplete="off"
-            >
-            <span>Correos únicos para este usuario</span>
-          </label>
-          <button type="button" id="uniqueAllowedEmailsInfoBtn" class="btn-panel btn-blue admin-global-api-info-btn" title="Qué hace correos únicos" aria-label="Información sobre correos únicos" aria-controls="uniqueAllowedEmailsInfoModal" aria-haspopup="dialog">
-            <i class="fas fa-info-circle" aria-hidden="true"></i>
-          </button>
-        </div>
-      </div>
-      <div>
-        <span id="uniqueAllowedEmailsMsg" class="text-italic text-small" hidden></span>
-      </div>
-    </div>
-
-    <hr class="hr-margin-1">
     <h3 class="admin-api-section-title justify-content-center">
       <span>Configurar regex y filtros (Usuario)</span>
       <button type="button" id="regexFiltersAccessInfoBtn" class="btn-panel btn-blue admin-global-api-info-btn" title="Información sobre configurar regex y filtros" aria-label="Información sobre configurar regex y filtros" aria-controls="regexFiltersAccessInfoModal" aria-haspopup="dialog">
@@ -183,8 +139,21 @@
       </button>
     </div>
 
+    <hr class="hr-margin-1">
+    <div class="user-config-options-stack mb-1">
+      <div class="subusers-perm-row d-flex align-items-center flex-wrap">
+        <label class="d-flex align-items-center gap-03 mb-0">
+          <input type="checkbox" id="toggleCanCreateSubusers" {% if user.can_create_subusers %}checked{% endif %}>
+          <span>¿Crear sub-usuarios?</span>
+        </label>
+        <button type="button" id="subusersPermInfoBtn" class="btn-panel btn-blue admin-global-api-info-btn" title="Información sobre crear sub-usuarios" aria-label="Información sobre crear sub-usuarios" aria-controls="subusersPermInfoModal" aria-haspopup="dialog">
+          <i class="fas fa-info-circle" aria-hidden="true"></i>
+        </button>
+        <span id="subusersPermMsg" class="text-italic text-small" hidden></span>
+      </div>
+    </div>
+
     <div id="subusersToolsSection"{% if not user.can_create_subusers %} hidden{% endif %}>
-      <hr class="hr-margin-1">
       <h4 class="admin-api-section-title justify-content-center">
         <span>Configurar regex y filtro sub-usuarios</span>
         <button type="button" id="subusersSectionInfoBtn" class="btn-panel btn-blue admin-global-api-info-btn" title="Información sobre configurar regex y filtro sub-usuarios" aria-label="Información sobre configurar regex y filtro sub-usuarios" aria-controls="subusersSectionInfoModal" aria-haspopup="dialog">
@@ -283,40 +252,30 @@
 <div id="subusersPermInfoModal" class="popup-base popup-small popup-hide" role="dialog" aria-modal="true" aria-labelledby="subusersPermInfoTitle" hidden>
   <div class="popup-modal-header">
     <h4 id="subusersPermInfoTitle" class="mt-0 mb-0 flex-grow-1 text-center">
-      <i class="fas fa-info-circle" aria-hidden="true"></i> Permiso para Crear Sub-usuarios
+      <i class="fas fa-info-circle" aria-hidden="true"></i> ¿Crear sub-usuarios?
     </h4>
     <button type="button" class="btn-close" id="closeSubusersPermInfoBtn" aria-label="Cerrar información">
       <i class="fas fa-times" aria-hidden="true"></i>
     </button>
   </div>
   <div class="mb-1 text-left text-small" style="line-height:1.45; padding: 0 0.35rem;">
-    <p class="mb-05">Si activas esta opción, el usuario podrá crear "sub-usuarios" y gestionarlos.</p>
-    <p class="mb-0"><strong>Atención:</strong> si desactivas este permiso, se borrarán todos sus sub-usuarios existentes.</p>
+    <p class="mb-0">Si está activo, este usuario puede crear sus propios sub-usuarios. Si está apagado, no puede crearlos y los que ya tenga quedan suspendidos hasta que lo vuelvas a activar.</p>
   </div>
   <div class="d-flex justify-content-center">
-    <button type="button" class="popup-button-confirm" id="okSubusersPermInfoBtn">Entendido</button>
+    <button type="button" class="popup-button-confirm" id="okSubusersPermInfoBtn">Cancelar</button>
   </div>
 </div>
 
-<div id="uniqueAllowedEmailsInfoModal" class="popup-base popup-small popup-hide" role="dialog" aria-modal="true" aria-labelledby="uniqueAllowedEmailsInfoTitle" hidden>
-  <div class="popup-modal-header">
-    <h4 id="uniqueAllowedEmailsInfoTitle" class="mt-0 mb-0 flex-grow-1 text-center">
-      <i class="fas fa-info-circle" aria-hidden="true"></i> Correos únicos
-    </h4>
-    <button type="button" class="btn-close" id="closeUniqueAllowedEmailsInfoBtn" aria-label="Cerrar información">
-      <i class="fas fa-times" aria-hidden="true"></i>
-    </button>
-  </div>
-  <div class="mb-1 text-left text-small" style="line-height:1.45; padding: 0 0.35rem;">
-    <p class="mb-05"><strong>Qué hace:</strong> si está marcado, los correos que añadas <strong>manualmente</strong> a este usuario no pueden compartirse con otros clientes (usuarios principales).</p>
-    <p class="mb-05"><strong>Al añadir manualmente:</strong> si otro cliente ya tiene ese correo, se le quita de inmediato y queda solo en este usuario (el más reciente que lo toma).</p>
-    <p class="mb-05"><strong>Licencias:</strong> no aplica. Los correos que entran o salen por Licencias se gestionan aparte y no usan esta exclusividad.</p>
-    <p class="mb-0"><strong>Sub-usuarios:</strong> un sub-usuario sí puede tener el correo si su padre lo tiene.</p>
-  </div>
-  <div class="d-flex justify-content-center">
-    <button type="button" class="popup-button-confirm" id="okUniqueAllowedEmailsInfoBtn">Entendido</button>
+<div id="subusersPermConfirmModal" class="popup-base popup-small popup-hide" role="dialog" aria-modal="true" aria-labelledby="subusersPermConfirmTitle" hidden>
+  <button type="button" id="closeSubusersPermConfirmBtn" class="popup-close-red" aria-label="Cerrar">&times;</button>
+  <h4 id="subusersPermConfirmTitle" class="mt-0 mb-1 text-center">¿Activar crear sub-usuarios?</h4>
+  <p id="subusersPermConfirmText" class="text-center mb-1"></p>
+  <div class="d-flex justify-content-center gap-05">
+    <button type="button" id="cancelSubusersPermConfirmBtn" class="btn-panel btn-red">Cancelar</button>
+    <button type="button" id="confirmSubusersPermBtn" class="btn-panel btn-green">Activar</button>
   </div>
 </div>
+
 
 {% endblock content %}
 
@@ -325,5 +284,5 @@
 <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
-<script src="{{ url_for('static', filename='js/admin_user_emails.js') }}?v=20261020-delete-all-todo-count"></script>
+<script src="{{ url_for('static', filename='js/admin_user_emails.js') }}?v=20261207-subusuarios-modal"></script>
 {% endblock scripts %}

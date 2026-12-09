@@ -405,10 +405,10 @@ body.manage-subusers-page #menuToggleBtn {
 }
 
 .parrafos-descargas .backup-row-actions {
-  display: flex;
+  display: inline-flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.28rem;
+  gap: 0.12rem;
 }
 
 .parrafos-descargas .backup-row-actions > a,
@@ -419,14 +419,16 @@ body.manage-subusers-page #menuToggleBtn {
 }
 
 .parrafos-descargas .backup-download-btn,
-.parrafos-descargas .backup-restore-btn {
+.parrafos-descargas .backup-restore-btn,
+.parrafos-descargas .backup-row-actions .btn-imap-small {
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.55rem;
-  min-width: 2.55rem;
-  height: 1.45rem;
+  width: 1.45rem !important;
+  min-width: 1.45rem !important;
+  max-width: 1.45rem !important;
+  height: 1.45rem !important;
   padding: 0 !important;
 }
 

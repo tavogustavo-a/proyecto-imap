@@ -7,8 +7,14 @@
   var storeCss = self ? self.getAttribute('data-store-css') : '';
 
   function ensureCss() {
-    if (document.querySelector('link[href*="css/store.css"]')) return;
     if (!storeCss) return;
+    var wanted = storeCss.split('?')[0];
+    var already = false;
+    document.querySelectorAll('link[rel="stylesheet"]').forEach(function (link) {
+      var href = link.getAttribute('href') || '';
+      if (href.split('?')[0] === wanted) already = true;
+    });
+    if (already) return;
     var link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = storeCss;

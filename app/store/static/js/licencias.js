@@ -5257,7 +5257,7 @@ function renderLicensesGrid() {
                     </div>
                     <div class="admin-licencias-personal-body" style="display: none;">
                     <label for="adminLicenciasNotepadPersonal" class="sr-only">Notas de este producto (solo en este navegador).</label>
-                    <textarea id="adminLicenciasNotepadPersonal" name="admin_lic_personal_notes" class="admin-licencias-notepad-textarea" rows="4" spellcheck="true" autocomplete="off" readonly placeholder="Apuntes solo para este producto… se guardan en este dispositivo (sin conexión)."></textarea>
+                    <textarea id="adminLicenciasNotepadPersonal" name="admin_lic_personal_notes" class="admin-licencias-notepad-textarea" rows="4" spellcheck="true" autocomplete="off" readonly placeholder="Apuntes de este producto. Se guardan en el servidor."></textarea>
                     </div>
                 </section>
                 <section class="admin-licencias-bloc admin-licencias-bloc--license collapsed" id="adminLicenciasBlocLicense" aria-label="Licencias del producto">
@@ -17193,6 +17193,10 @@ function adminLicenseSplitApplyMergedText(text, opts) {
 async function adminLicenseSplitSellRowToDay(row, opts) {
     const quiet = opts && opts.quiet;
     const suppressScroll = opts && opts.suppressScroll;
+    if (window.IS_ARCHIVED_MODE) {
+        if (!quiet) showError('En archivados no se registran ventas.');
+        return false;
+    }
     if (!row || window.__adminLicenseSplitSellInFlight) {
         return false;
     }
@@ -25812,9 +25816,12 @@ function setupEditableDayAccountsOne(licenseId, root) {
     ta.addEventListener(
         'beforeinput',
         function (e) {
-            if (ta.readOnly) {
+            if (!ta.readOnly) return;
+            if (!Number.isFinite(licenseId) || licenseId === AGGREGATE_LICENSE_ID) {
                 e.preventDefault();
+                return;
             }
+            dayLicenseSplitUnlock(root);
         },
         true
     );

@@ -1,7 +1,7 @@
 ﻿<div class="perm-page usuarios-gestion-permisos">
-  <div class="admin-card mt-2">
+  <div class="admin-card">
     <div class="d-flex justify-content-center align-items-center mb-1">
-      <h3 class="m-0 text-center perm-section-toggle" data-section-key="precios" title="Clic para abrir o esconder" role="button" tabindex="0" aria-expanded="true">Gestión de Permisos</h3>
+      <h3 class="m-0 text-center" data-section-key="precios">Gestión de Permisos</h3>
     </div>
     <div class="perm-section-body">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1 search-stats-container usuarios-list-toolbar">
@@ -26,7 +26,7 @@
       </div>
       <div>
         <label for="showPermPricesCount" class="sr-only">Mostrar cantidad usuarios</label>
-        <select id="showPermPricesCount" class="form-select usuarios-per-page-select" autocomplete="off">
+        <select id="showPermPricesCount" name="showPermPricesCount" class="form-select usuarios-per-page-select" autocomplete="off">
           <option value="5" selected>5</option>
           <option value="10">10</option>
           <option value="20">20</option>
@@ -34,7 +34,6 @@
           <option value="all">Todos</option>
         </select>
       </div>
-      <button type="button" id="openGlobalRolesBtn" class="btn-panel btn-blue">Roles</button>
     </div>
     
     <div class="permissions-table-container">
@@ -53,14 +52,18 @@
                 aria-controls="user-prices-tipo-info-modal-overlay"
                 title="¿Qué significa cada opción?">i</button>
             </th>
-            <th>Saldo</th>
-            <th>Roles</th>
+            <th class="user-prices-th-roles">
+              Roles
+              <button type="button" class="roles-header-edit-btn open-global-roles-btn" aria-label="Editar roles" title="Editar roles">
+                <i class="fas fa-edit" aria-hidden="true"></i>
+              </button>
+            </th>
             <th title="Consultar sin restricciones, borrar masivamente, gestionar 2FA y crear sub-usuarios">Configurar usuario</th>
           </tr>
         </thead>
         <tbody id="userPricesTableBody">
           <tr>
-            <td colspan="5" class="text-center text-secondary">Cargando usuarios...</td>
+            <td colspan="4" class="text-center text-secondary">Cargando usuarios...</td>
           </tr>
         </tbody>
       </table>
@@ -181,7 +184,7 @@
       </li>
       <li class="user-prices-tipo-info-item">
         <span class="user-prices-tipo-info-term">Deuda</span>
-        <span class="user-prices-tipo-info-desc">Permite comprar aunque no tenga saldo suficiente, hasta el límite de deuda que configures en la columna Saldo. Las compras quedan registradas como pendientes de pago.</span>
+        <span class="user-prices-tipo-info-desc">Permite comprar aunque no tenga saldo suficiente, hasta el límite de deuda que configures en Tipo precio. Las compras quedan registradas como pendientes de pago.</span>
       </li>
       <li class="user-prices-tipo-info-item">
         <span class="user-prices-tipo-info-term">Recarga automática</span>
@@ -223,14 +226,14 @@
     <form id="modal-balance-form">
       <input type="hidden" id="modal-username" name="username">
       <p id="balance-modal-current" class="modal-balance-current text-center" aria-live="polite"></p>
-      <h4 id="balance-modal-title" class="text-center mb-3">Añadir saldo</h4>
+      <h4 id="balance-modal-title" class="d-none">Añadir saldo</h4>
       <div class="form-group" id="modal-group-usd">
         <input type="number" id="modal-balance-usd" name="usd" class="form-control" step="0.01" placeholder="Monto (negativo = deuda)" autocomplete="off" aria-label="Monto USD">
       </div>
       <div class="form-group" id="modal-group-cop">
         <input type="number" id="modal-balance-cop" name="cop" class="form-control" step="1" placeholder="Monto (negativo = deuda)" autocomplete="off" aria-label="Monto {{ cop_label }}">
       </div>
-      <div class="d-flex justify-content-between mt-1">
+      <div class="d-flex justify-content-center gap-05 mt-1">
         <button type="button" id="close-balance-modal-btn" name="cancel_balance" class="btn-panel btn-red close-balance-modal">Cancelar</button>
         <button type="submit" id="modal-balance-submit" class="btn-panel btn-green">Añadir saldo</button>
       </div>
@@ -238,33 +241,119 @@
   </div>
 </div>
 
+<div id="userProductsModal" class="modal-overlay global-products-overlay d-none" role="presentation">
+  <div class="modal-balance-content global-products-modal user-products-modal store-light" role="dialog" aria-modal="true" aria-labelledby="userProductsTitle">
+    <button type="button" id="userProductsClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
+    <h4 id="userProductsTitle" class="text-center m-0">Productos asociados</h4>
+    <div class="d-flex justify-content-center">
+      <input type="search" id="userProductsSearch" name="userProductsSearch" placeholder="Buscar producto..." autocomplete="off">
+    </div>
+    <div class="edit-role-table-wrapper">
+      <table class="edit-role-products-table">
+        <thead>
+          <tr>
+            <th class="edit-role-product-header">Producto</th>
+            <th class="edit-role-narrow-header">Ver en<br>tienda</th>
+          </tr>
+        </thead>
+        <tbody id="userProductsBody"></tbody>
+      </table>
+    </div>
+    <p id="userProductsStatus" class="text-center mb-0" role="status"></p>
+  </div>
+</div>
+
 <div id="globalRolesModal" class="modal-overlay admin-tools-modal-overlay d-none" role="presentation">
   <div class="modal-balance-content global-roles-modal" role="dialog" aria-modal="true" aria-labelledby="globalRolesTitle">
     <button type="button" id="globalRolesClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
-    <h4 id="globalRolesTitle" class="text-center m-0">Roles</h4>
+    <div class="global-roles-heading">
+      <h4 id="globalRolesTitle" class="m-0">Roles</h4>
+      <p id="globalRolesStatus" class="mb-0" role="status"></p>
+    </div>
     <form id="globalRoleCreateForm" class="global-roles-create">
       <label for="globalRoleName" class="sr-only">Nombre del rol</label>
       <input type="text" id="globalRoleName" name="globalRoleName" maxlength="80" placeholder="Nombre del rol" autocomplete="off">
       <button type="submit" class="btn-panel btn-blue">Crear</button>
     </form>
-    <p id="globalRolesStatus" class="text-center mb-0" role="status"></p>
     <div id="globalRolesList" class="global-roles-list"></div>
   </div>
 </div>
 
+<div id="globalRoleManageModal" class="modal-overlay role-manage-overlay d-none" role="presentation">
+  <div class="modal-balance-content videos-prod-modal role-manage-modal" role="dialog" aria-modal="true" aria-labelledby="globalRoleManageTitle">
+    <button type="button" id="globalRoleManageClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
+    <h4 id="globalRoleManageTitle" class="m-0 text-center">Gestion</h4>
+    <div class="role-manage-col">
+      <label class="role-manage-check"><input type="checkbox" id="roleCfgUsd" data-role-tipo="USD"> USD</label>
+      <label class="role-manage-check"><input type="checkbox" id="roleCfgCop" data-role-tipo="COP"> COP</label>
+      <label class="role-manage-check"><input type="checkbox" id="roleCfgSoporte"> Soporte licencias</label>
+      <label class="role-manage-check"><input type="checkbox" id="roleCfgRecarga"> Recarga en automático</label>
+      <label class="role-manage-check"><input type="checkbox" id="roleCfgProveedor"> Proveedor</label>
+      <label class="role-manage-check"><input type="checkbox" id="roleCfgReserva"> Reservar otro día</label>
+      <button type="button" id="roleCfgProductsBtn" class="btn-panel btn-blue">Productos asociados</button>
+      <button type="button" id="roleCfgToolsBtn" class="btn-panel btn-blue">Herramientas admin</button>
+      <label class="role-manage-check"><input type="checkbox" id="roleCfgSubusers"> Crear sub-usuarios</label>
+    </div>
+    <p id="globalRoleManageStatus" class="videos-prod-modal-status m-0" role="status"></p>
+    <div class="videos-prod-modal-actions">
+      <button type="button" id="globalRoleManageCancel" class="btn-panel btn-red">Cancelar</button>
+      <button type="button" id="globalRoleManageSave" class="btn-panel btn-green">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="globalRoleUsersModal" class="modal-overlay role-users-overlay d-none" role="presentation">
+  <div class="modal-balance-content videos-prod-modal role-users-modal" role="dialog" aria-modal="true" aria-labelledby="globalRoleUsersTitle">
+    <div class="videos-prod-modal-head">
+      <h4 id="globalRoleUsersTitle" class="m-0">Usuarios</h4>
+      <button type="button" id="globalRoleUsersClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="videos-prod-modal-table-wrap">
+      <table class="videos-prod-modal-table">
+        <tbody id="globalRoleUsersBody"></tbody>
+      </table>
+    </div>
+    <p id="globalRoleUsersStatus" class="videos-prod-modal-status m-0" role="status"></p>
+    <div class="videos-prod-modal-actions">
+      <button type="button" id="globalRoleUsersMarkAll" class="btn-panel btn-blue">Marcar Todos</button>
+      <button type="button" id="globalRoleUsersUnmarkAll" class="btn-panel btn-orange">Desmarcar Todos</button>
+      <button type="button" id="globalRoleUsersSave" class="btn-panel btn-green">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="globalRolePickModal" class="modal-overlay role-pick-overlay d-none" role="presentation">
+  <div class="modal-balance-content videos-prod-modal role-pick-modal" role="dialog" aria-modal="true" aria-labelledby="globalRolePickTitle">
+    <div class="videos-prod-modal-head">
+      <h4 id="globalRolePickTitle" class="m-0">Selección</h4>
+      <button type="button" id="globalRolePickClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="videos-prod-modal-table-wrap">
+      <table class="videos-prod-modal-table">
+        <tbody id="globalRolePickBody"></tbody>
+      </table>
+    </div>
+    <div class="videos-prod-modal-actions">
+      <button type="button" id="globalRolePickMarkAll" class="btn-panel btn-blue">Marcar Todos</button>
+      <button type="button" id="globalRolePickUnmarkAll" class="btn-panel btn-orange">Desmarcar Todos</button>
+      <button type="button" id="globalRolePickSave" class="btn-panel btn-green">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div id="globalProductsModal" class="modal-overlay global-products-overlay d-none" role="presentation">
-  <div class="modal-balance-content global-products-modal store-light" role="dialog" aria-modal="true" aria-labelledby="globalProductsTitle">
+  <div class="modal-balance-content global-products-modal user-products-modal store-light" role="dialog" aria-modal="true" aria-labelledby="globalProductsTitle">
     <button type="button" id="globalProductsClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
     <h4 id="globalProductsTitle" class="text-center m-0">Productos globales</h4>
     <div class="d-flex justify-content-center">
-      <input type="search" id="globalProductsSearch" placeholder="Buscar producto..." autocomplete="off">
+      <input type="search" id="globalProductsSearch" name="globalProductsSearch" placeholder="Buscar producto..." autocomplete="off">
     </div>
     <div class="edit-role-table-wrapper">
       <table class="edit-role-products-table" id="globalProductsTable">
         <thead>
           <tr>
             <th class="edit-role-product-header">Producto</th>
-            <th class="edit-role-narrow-header">Ver<br>en<br>tienda</th>
+            <th class="edit-role-narrow-header">Ver en<br>tienda</th>
             <th class="edit-role-price-header">Precio</th>
           </tr>
         </thead>
@@ -277,13 +366,13 @@
 
 <div id="globalPriceModal" class="modal-overlay global-price-overlay d-none" role="presentation">
   <div class="modal-balance-content global-price-modal" role="dialog" aria-modal="true" aria-labelledby="globalPriceTitle">
+    <button type="button" id="globalPriceClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
     <h4 id="globalPriceTitle" class="text-center m-0">Editar precio</h4>
-    <p id="globalPriceProduct" class="text-center mb-0"></p>
     <form id="globalPriceForm" class="global-price-form">
-      <label for="globalPriceCop">Precio</label>
-      <input type="number" id="globalPriceCop" min="0" step="1" inputmode="decimal" autocomplete="off">
-      <label for="globalPriceUsd">Precio USD</label>
-      <input type="number" id="globalPriceUsd" min="0" step="0.01" inputmode="decimal" autocomplete="off">
+      <label for="globalPriceCop">COP</label>
+      <input type="number" id="globalPriceCop" name="globalPriceCop" min="0" step="1" inputmode="decimal" autocomplete="off">
+      <label for="globalPriceUsd">USD</label>
+      <input type="number" id="globalPriceUsd" name="globalPriceUsd" min="0" step="0.01" inputmode="decimal" autocomplete="off">
       <div class="user-proveedor-modal-actions">
         <button type="button" id="globalPriceCancel" class="btn-panel btn-red">Cancelar</button>
         <button type="submit" class="btn-panel btn-green">Guardar</button>

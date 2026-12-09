@@ -4,11 +4,15 @@
  */
 
 document.addEventListener('DOMContentLoaded', function() {
-    (function wireAndroidSmsCollapse() {
-        const toggle = document.getElementById('androidSmsToggle');
-        const body = document.getElementById('android-sms-body');
+    function getCsrfToken(){
+        const meta = document.querySelector('meta[name="csrf_token"]');
+        return meta ? meta.getAttribute('content') : '';
+    }
+
+    function wireSmsSectionCollapse(toggleId, bodyId, section) {
+        const toggle = document.getElementById(toggleId);
+        const body = document.getElementById(bodyId);
         if (!toggle || !body) return;
-        const key = 'sms_android_section_collapsed';
 
         function applyState(collapsed) {
             body.hidden = collapsed;
@@ -16,34 +20,42 @@ document.addEventListener('DOMContentLoaded', function() {
             toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         }
 
-        let saved = null;
-        try {
-            saved = localStorage.getItem(key);
-        } catch (e) {}
-        applyState(saved === '1');
+        function saveState(collapsed) {
+            fetch('/tienda/admin/sms-section-state', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken()
+                },
+                body: JSON.stringify({ section: section, collapsed: collapsed })
+            }).catch(function () {});
+        }
+
+        fetch('/tienda/admin/sms-section-state', { method: 'GET' })
+            .then(function (response) { return response.json(); })
+            .then(function (data) {
+                const collapsed = data && data.sections && data.sections[section] === '1';
+                applyState(!!collapsed);
+            })
+            .catch(function () {});
 
         function toggleState() {
             const collapsed = toggle.getAttribute('aria-expanded') !== 'false';
             applyState(collapsed);
-            try {
-                localStorage.setItem(key, collapsed ? '1' : '0');
-            } catch (e) {}
+            saveState(collapsed);
         }
 
         toggle.addEventListener('click', toggleState);
-        toggle.addEventListener('keydown', function(ev) {
+        toggle.addEventListener('keydown', function (ev) {
             if (ev.key === 'Enter' || ev.key === ' ') {
                 ev.preventDefault();
                 toggleState();
             }
         });
-    })();
-
-    // --- Funciones Auxiliares ---
-    function getCsrfToken(){
-        const meta = document.querySelector('meta[name="csrf_token"]');
-        return meta ? meta.getAttribute('content') : '';
     }
+
+    wireSmsSectionCollapse('androidSmsToggle', 'android-sms-body', 'android');
+    wireSmsSectionCollapse('smsConfigsToggle', 'sms-configs-body', 'twilio');
 
     function escapeHtml(unsafe) {
         if (!unsafe) return '';
@@ -596,6 +608,65 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(() => updateFormState())
                 .catch(() => {});
             }
+        });
+    }
+
+    const bulkDeleteSmsEmailsForm = document.getElementById("bulkDeleteSmsEmailsForm");
+    const bulkDeleteSmsEmailsInput = document.getElementById("bulkDeleteSmsEmailsInput");
+    const bulkDeleteSmsEmailsBtn = document.getElementById("bulkDeleteSmsEmailsBtn");
+    const bulkDeleteSmsEmailsMessage = document.getElementById("bulkDeleteSmsEmailsMessage");
+
+    function showBulkDeleteSmsMessage(message, isError) {
+        if (!bulkDeleteSmsEmailsMessage) return;
+        bulkDeleteSmsEmailsMessage.textContent = message;
+        bulkDeleteSmsEmailsMessage.className = "mt-05 text-center " + (isError ? "text-danger" : "text-success");
+    }
+
+    if (bulkDeleteSmsEmailsForm && bulkDeleteSmsEmailsInput && bulkDeleteSmsEmailsBtn) {
+        bulkDeleteSmsEmailsForm.addEventListener("submit", function(e) {
+            e.preventDefault();
+            const rawText = bulkDeleteSmsEmailsInput.value.trim();
+            if (!rawText) {
+                showBulkDeleteSmsMessage("Por favor ingresa al menos un correo.", true);
+                return;
+            }
+            const numbers = rawText.split(/[,\n\r\s]+/).map(function(n) { return n.trim(); }).filter(function(n) { return n.length > 0; });
+            if (numbers.length === 0) {
+                showBulkDeleteSmsMessage("No se encontraron correos válidos.", true);
+                return;
+            }
+            if (!confirm("¿Eliminar " + numbers.length + " correo(s) de todos los números SMS?\n\n" + numbers.join("\n"))) {
+                return;
+            }
+            bulkDeleteSmsEmailsBtn.disabled = true;
+            bulkDeleteSmsEmailsBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Eliminando...';
+            fetch("/tienda/admin/sms/allowed-numbers/delete-from-all", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": getCsrfToken()
+                },
+                body: JSON.stringify({ phone_numbers: numbers })
+            })
+            .then(handleFetchResponse)
+            .then(function(data) {
+                if (data.success) {
+                    showBulkDeleteSmsMessage(data.message || "Correos eliminados.", false);
+                    bulkDeleteSmsEmailsInput.value = "";
+                    if (getSelectedSMSConfigId()) {
+                        fetchAllowedNumbers(currentPageNumbers, currentPerPageNumbers);
+                    }
+                } else {
+                    showBulkDeleteSmsMessage(data.message || "No se pudieron eliminar los correos.", true);
+                }
+            })
+            .catch(function(err) {
+                showBulkDeleteSmsMessage(err.message || "Error al eliminar los correos.", true);
+            })
+            .finally(function() {
+                bulkDeleteSmsEmailsBtn.disabled = false;
+                bulkDeleteSmsEmailsBtn.innerHTML = '<i class="fas fa-trash bulk-delete-all-emails-btn__icon" aria-hidden="true"></i> Borrar correos de todos';
+            });
         });
     }
 

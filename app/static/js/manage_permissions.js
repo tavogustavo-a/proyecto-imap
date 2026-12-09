@@ -112,6 +112,40 @@ document.addEventListener("DOMContentLoaded", function() {
     container.appendChild(nextButton);
   }
 
+  function openUniqueEmailsInfo() {
+    const modal = document.getElementById('uniqueAllowedEmailsInfoModal');
+    if (!modal) return;
+    modal.hidden = false;
+    modal.classList.remove('popup-hide');
+    modal.classList.add('popup-show');
+  }
+
+  function closeUniqueEmailsInfo() {
+    const modal = document.getElementById('uniqueAllowedEmailsInfoModal');
+    if (!modal) return;
+    modal.classList.remove('popup-show');
+    modal.classList.add('popup-hide');
+    modal.hidden = true;
+  }
+
+  document.addEventListener('click', function (event) {
+    const modal = document.getElementById('uniqueAllowedEmailsInfoModal');
+    if (event.target.closest('.unique-emails-info-btn')) {
+      event.preventDefault();
+      event.stopPropagation();
+      openUniqueEmailsInfo();
+      return;
+    }
+    if (event.target.closest('#closeUniqueAllowedEmailsInfoBtn, #okUniqueAllowedEmailsInfoBtn')) {
+      event.preventDefault();
+      closeUniqueEmailsInfo();
+      return;
+    }
+    if (modal && modal.classList.contains('popup-show') && !modal.contains(event.target)) {
+      closeUniqueEmailsInfo();
+    }
+  });
+
   if (showPermUsersCount) {
     showPermUsersCount.addEventListener('change', function () {
       permUsersPage = 1;
@@ -124,7 +158,8 @@ document.addEventListener("DOMContentLoaded", function() {
     { key: 'can_search_any', label: 'Consultar Sin Restricciones', group: 'emails' },
     { key: 'can_bulk_delete_emails', label: 'Borrar Masivamente', group: 'emails' },
     { key: 'can_manage_2fa_emails', label: 'Gestionar 2FA', group: 'emails' },
-    { key: 'can_create_subusers', label: 'Crear Sub-usuarios', group: 'emails' }
+    { key: 'can_create_subusers', label: 'Crear Sub-usuarios', group: 'emails' },
+    { key: 'unique_allowed_emails', label: 'Correos únicos', group: 'emails' }
   ];
 
   function supportChatValue(user, pending) {
@@ -293,12 +328,13 @@ document.addEventListener("DOMContentLoaded", function() {
       const supportSelect = document.createElement('select');
       supportSelect.className = 'perm-support-chat-select';
       supportSelect.id = 'perm-' + user.id + '-support-chat';
+      supportSelect.name = 'perm_' + user.id + '_support_chat';
       supportSelect.setAttribute('data-user-id', user.id);
       [
         ['', '------------'],
-        ['soporte', 'soporte'],
-        ['chat', 'chat'],
-        ['chat-sub', 'chat y sub-usuarios']
+        ['soporte', 'chat soporte'],
+        ['chat', 'chat usuario'],
+        ['chat-sub', 'chat con sub-usuarios']
       ].forEach(function (pair) {
         const opt = document.createElement('option');
         opt.value = pair[0];
@@ -452,7 +488,15 @@ document.addEventListener("DOMContentLoaded", function() {
         const payload = {};
         payload[perm.key] = value;
         saveUserPermissionsNow(user.id, payload).then(function (ok) {
-          if (!ok) box.checked = !value;
+          if (!ok) {
+            box.checked = !value;
+            return;
+          }
+          user[perm.key] = value;
+          if (perm.key === 'unique_allowed_emails') {
+            const editBtn = document.querySelector('.edit-user-btn[data-id="' + user.id + '"]');
+            if (editBtn) editBtn.dataset.uniqueemails = value ? 'true' : 'false';
+          }
         });
       });
       const label = document.createElement('label');
@@ -461,74 +505,176 @@ document.addEventListener("DOMContentLoaded", function() {
       label.textContent = perm.label;
       line.appendChild(checkbox);
       line.appendChild(label);
+      if (perm.key === 'can_create_subusers' && user.global_role_id) {
+        checkbox.disabled = true;
+        line.classList.add('role-locked');
+      }
+      if (perm.key === 'unique_allowed_emails') {
+        const infoBtn = document.createElement('button');
+        infoBtn.type = 'button';
+        infoBtn.className = 'btn-panel btn-blue admin-global-api-info-btn unique-emails-info-btn';
+        infoBtn.title = 'Qué hace correos únicos';
+        infoBtn.setAttribute('aria-label', 'Información sobre correos únicos');
+        infoBtn.setAttribute('aria-controls', 'uniqueAllowedEmailsInfoModal');
+        infoBtn.setAttribute('aria-haspopup', 'dialog');
+        infoBtn.innerHTML = '<i class="fas fa-info-circle" aria-hidden="true"></i>';
+        line.appendChild(infoBtn);
+      }
       configStack.appendChild(line);
     });
-    appendRoleSupportRow(configStack, user);
     configCell.appendChild(configStack);
     row.appendChild(configCell);
   }
 
+  const supportChatChoices = [
+    ['', '------------'],
+    ['soporte', 'chat soporte'],
+    ['chat', 'chat usuario'],
+    ['chat-sub', 'chat con sub-usuarios']
+  ];
+
+  function supportChatRest(value) {
+    const found = supportChatChoices.find(function (pair) { return pair[0] === value; });
+    return found ? found[1] : '------------';
+  }
+
+  function closeSupportChatMenus(except) {
+    document.querySelectorAll('.perm-support-chat-menu').forEach(function (menu) {
+      if (menu !== except) menu.hidden = true;
+    });
+  }
+
+  if (!window.__permSupportChatMenuBound) {
+    window.__permSupportChatMenuBound = true;
+    document.addEventListener('click', function () {
+      closeSupportChatMenus(null);
+    });
+  }
+
+  let globalRoleChoices = [{ id: '', name: 'Opcional' }];
+
+  function loadGlobalRoleChoices() {
+    return fetch('/admin/api/global-roles', { credentials: 'same-origin' })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        const roles = (data && data.roles) || [];
+        globalRoleChoices = [{ id: '', name: 'Opcional', ready: true }].concat(roles.map(function (role) {
+          return {
+            id: String(role.id),
+            name: role.name,
+            ready: !!(role.ready || (role.tipo_ready && role.roles_ready))
+          };
+        }));
+        const editSelect = document.getElementById('editUserGlobalRole');
+        if (editSelect) fillRoleSelect(editSelect, editSelect.value);
+        const createSelect = document.getElementById('newUserGlobalRole');
+        if (createSelect) fillRoleSelect(createSelect, createSelect.value);
+      })
+      .catch(function () {});
+  }
+
+  function fillRoleSelect(select, selected) {
+    const value = selected == null ? '' : String(selected);
+    select.replaceChildren();
+    globalRoleChoices.forEach(function (role) {
+      if (role.id && !role.ready && role.id !== value) return;
+      const option = document.createElement('option');
+      option.value = role.id;
+      option.textContent = role.name;
+      select.appendChild(option);
+    });
+    select.value = globalRoleChoices.some(function (role) { return role.id === value; }) ? value : '';
+  }
+
+  loadGlobalRoleChoices();
+
   function appendRoleSupportRow(parent, user) {
     const line = document.createElement('div');
-    line.className = 'user-roles-productos';
-    const label = document.createElement('span');
-    label.className = 'user-roles-productos-label';
-    label.textContent = 'Soporte chat';
-    const supportSelect = document.createElement('select');
-    supportSelect.className = 'perm-support-chat-select';
-    supportSelect.id = 'perm-' + user.id + '-support-chat';
-    supportSelect.setAttribute('data-user-id', user.id);
-    [
-      ['', '------------'],
-      ['soporte', 'soporte'],
-      ['chat', 'chat'],
-      ['chat-sub', 'chat y sub-usuarios']
-    ].forEach(function (pair) {
-      const opt = document.createElement('option');
-      opt.value = pair[0];
-      opt.textContent = pair[1];
-      supportSelect.appendChild(opt);
-    });
-    supportSelect.value = supportChatValue(user, null);
-    let supportPrev = supportSelect.value;
-    supportSelect.addEventListener('focus', function () { supportPrev = this.value; });
-    supportSelect.addEventListener('change', function () {
-      const chosen = this.value;
-      const flags = supportChatFlags(chosen);
-      const select = this;
-      saveUserPermissionsNow(user.id, flags).then(function (ok) {
-        if (!ok) select.value = supportPrev;
-        else supportPrev = chosen;
+    line.className = 'perm-support-chat';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-panel btn-blue perm-support-chat-btn';
+    button.id = 'perm-' + user.id + '-support-chat';
+    button.setAttribute('data-user-id', user.id);
+    button.setAttribute('aria-haspopup', 'listbox');
+    const menu = document.createElement('div');
+    menu.className = 'perm-support-chat-menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'listbox');
+    let current = supportChatValue(user, null);
+    let supportPrev = current;
+
+    function paintButton() {
+      button.textContent = supportChatRest(current);
+    }
+
+    supportChatChoices.forEach(function (pair) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'perm-support-chat-option';
+      item.setAttribute('role', 'option');
+      item.textContent = pair[1];
+      item.addEventListener('click', function (event) {
+        event.stopPropagation();
+        const chosen = pair[0];
+        menu.hidden = true;
+        if (chosen === current) return;
+        current = chosen;
+        paintButton();
+        saveUserPermissionsNow(user.id, supportChatFlags(chosen)).then(function (ok) {
+          if (!ok) {
+            current = supportPrev;
+            paintButton();
+          } else {
+            supportPrev = chosen;
+          }
+        });
       });
+      menu.appendChild(item);
     });
-    line.appendChild(label);
-    line.appendChild(supportSelect);
+
+    function placeMenu() {
+      const rect = button.getBoundingClientRect();
+      menu.style.position = 'fixed';
+      menu.style.left = Math.max(8, rect.left) + 'px';
+      menu.style.minWidth = rect.width + 'px';
+      menu.style.zIndex = '13000';
+      const height = menu.offsetHeight || 150;
+      const top = rect.top - height - 4;
+      menu.style.top = Math.max(8, top) + 'px';
+    }
+
+    paintButton();
+    button.addEventListener('click', function (event) {
+      event.stopPropagation();
+      const willOpen = menu.hidden;
+      closeSupportChatMenus(null);
+      if (!willOpen) {
+        menu.hidden = true;
+        return;
+      }
+      document.body.appendChild(menu);
+      menu.hidden = false;
+      placeMenu();
+    });
+    line.appendChild(button);
+    line.appendChild(menu);
     parent.appendChild(line);
   }
 
   function appendRoleToolsRow(parent, user) {
-    const line = document.createElement('div');
-    line.className = 'user-roles-productos';
-    const label = document.createElement('span');
-    label.className = 'user-roles-productos-label';
-    label.textContent = 'Herramientas admin';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn-panel btn-blue videos-prod-open-btn';
+    button.textContent = 'Herramientas admin';
     button.title = 'Herramientas admin de ' + user.username;
     button.setAttribute('aria-label', 'Elegir herramientas admin de ' + user.username);
-    const icon = document.createElement('i');
-    icon.className = 'fas fa-list';
-    icon.setAttribute('aria-hidden', 'true');
-    button.appendChild(icon);
     button.addEventListener('click', function () {
       if (window.AdminToolsModal) {
         window.AdminToolsModal.open(user, { type: 'all', title: 'Herramientas admin' });
       }
     });
-    line.appendChild(label);
-    line.appendChild(button);
-    parent.appendChild(line);
+    parent.appendChild(button);
   }
   
   function updateSaveButton() {
@@ -1191,13 +1337,12 @@ document.addEventListener("DOMContentLoaded", function() {
 
   function syncUserDebtLimitButton(btn, userId, userData, tipoPrecioLower) {
     if (!btn) return;
-    const puede = !!(userData && userData.puede_tener_deuda);
     const tp = tipoPrecioLower ? String(tipoPrecioLower).toLowerCase() : null;
-    btn.disabled = !puede || !tp;
-    if (!puede || !tp) {
+    btn.disabled = !tp;
+    if (!tp) {
       btn.textContent = 'Límite deuda';
       btn.classList.remove('user-debt-limit-btn--set');
-      btn.setAttribute('title', 'Activa «Puede tener deuda» para configurar el límite');
+      btn.setAttribute('title', 'Activa USD o ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' para definir el límite');
       return;
     }
     const lim = debtLimitForUserData(userData, tp);
@@ -1229,12 +1374,10 @@ document.addEventListener("DOMContentLoaded", function() {
     const hasTipo = !!(userData && userData.tipo_precio);
     link.classList.toggle('user-proveedor-edit-btn--disabled', !hasTipo);
     if (hasTipo) {
-      link.href = `/admin/users/${userId}/edit_products`;
-      link.setAttribute('title', 'Editar productos asociados');
       link.removeAttribute('aria-disabled');
       link.removeAttribute('tabindex');
+      link.setAttribute('title', 'Editar productos asociados');
     } else {
-      link.removeAttribute('href');
       link.setAttribute('title', 'Activa USD o ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' para asociar productos');
       link.setAttribute('aria-disabled', 'true');
       link.setAttribute('tabindex', '-1');
@@ -1985,7 +2128,7 @@ document.addEventListener("DOMContentLoaded", function() {
       }
       const tr = document.createElement('tr');
       const td = document.createElement('td');
-      td.colSpan = 5;
+      td.colSpan = 4;
       td.className = 'text-center text-danger';
       td.textContent = 'Error al cargar usuarios';
       tr.appendChild(td);
@@ -2029,7 +2172,7 @@ document.addEventListener("DOMContentLoaded", function() {
     permPricesPage = sliced.page;
     if (!list.length) {
       userPricesTableBody.replaceChildren(
-        emptyPermRow(5, 'No hay usuarios', 'text-center text-secondary')
+        emptyPermRow(4, 'No hay usuarios', 'text-center text-secondary')
       );
       paintPermPagination(permPricesPagination, null);
       syncPermSearches();
@@ -2075,6 +2218,12 @@ document.addEventListener("DOMContentLoaded", function() {
       const tdUsuario = document.createElement('td');
       tdUsuario.className = 'edit-role-product-cell';
       tdUsuario.textContent = user.username;
+      if (user.global_role_id && user.global_role_name) {
+        const roleTag = document.createElement('span');
+        roleTag.className = 'user-role-tag';
+        roleTag.textContent = '-' + user.global_role_name;
+        tdUsuario.appendChild(roleTag);
+      }
       tr.appendChild(tdUsuario);
       
       // Tipo Precio (USD/COP checkboxes) - Vertical
@@ -2149,26 +2298,6 @@ document.addEventListener("DOMContentLoaded", function() {
 
       soporteContainer.appendChild(soporteCheckbox);
       soporteContainer.appendChild(soporteLabel);
-
-      const deudaContainer = document.createElement('div');
-      deudaContainer.className = 'user-prices-tipo-row';
-
-      const deudaCheckbox = document.createElement('input');
-      deudaCheckbox.type = 'checkbox';
-      deudaCheckbox.id = `puede_deuda_${userId}`;
-      deudaCheckbox.name = `puede_deuda_${userId}`;
-      deudaCheckbox.className = 'user-puede-deuda-checkbox';
-      deudaCheckbox.checked = !!userData.puede_tener_deuda;
-      deudaCheckbox.setAttribute('data-user-id', userId);
-
-      const deudaLabel = document.createElement('label');
-      deudaLabel.setAttribute('for', `puede_deuda_${userId}`);
-      deudaLabel.textContent = 'Puede tener deuda';
-      deudaLabel.className = 'user-price-label';
-      deudaLabel.style.setProperty('cursor', 'pointer');
-
-      deudaContainer.appendChild(deudaCheckbox);
-      deudaContainer.appendChild(deudaLabel);
 
       const autoRecargaContainer = document.createElement('div');
       autoRecargaContainer.className = 'user-prices-tipo-row';
@@ -2278,57 +2407,24 @@ document.addEventListener("DOMContentLoaded", function() {
       usdCopRow.appendChild(usdContainer);
       usdCopRow.appendChild(copContainer);
 
-      tipoPrecioContainer.appendChild(usdCopRow);
-      tipoPrecioContainer.appendChild(soporteContainer);
-      tipoPrecioContainer.appendChild(deudaContainer);
-      tipoPrecioContainer.appendChild(autoRecargaContainer);
-      tipoPrecioContainer.appendChild(proveedorContainer);
-      tipoPrecioContainer.appendChild(reservaOtroDiaContainer);
-      tdTipoPrecio.appendChild(tipoPrecioContainer);
-      tr.appendChild(tdTipoPrecio);
-      
-      // Saldo (mostrar saldo actual arriba y botón Editar abajo) - Vertical
-      const tdSaldo = document.createElement('td');
-      tdSaldo.className = 'text-center';
-      
-      const saldoContainer = document.createElement('div');
-      saldoContainer.className = 'd-flex flex-column align-items-center justify-content-center';
-      saldoContainer.style.setProperty('gap', '0.5rem');
-      
-      // Determinar tipo de precio: solo de user_prices (ya no depende de roles)
       let tipoPrecioSaldo = null;
       if (userData.tipo_precio) {
         tipoPrecioSaldo = userData.tipo_precio.toLowerCase();
       }
-      
-      // Mostrar saldo solo si el usuario tiene tipo_precio configurado (tiene acceso a la tienda) - Arriba
+      if (tipoPrecioSaldo === 'usd' || tipoPrecioSaldo === 'cop') {
+      const saldoBlock = document.createElement('div');
+      saldoBlock.className = 'user-tipo-saldo';
+      const saldoLine = document.createElement('div');
+      saldoLine.className = 'user-tipo-saldo-line';
       const saldoText = document.createElement('span');
       saldoText.className = 'user-saldo-principal';
-      if (tipoPrecioSaldo) {
-        // Usuario tiene tipo_precio configurado, mostrar saldo según tipo de precio
-        if (tipoPrecioSaldo === 'usd') {
-          saldoText.textContent = `${formatMoneyAmount(user.saldo_usd || 0)} USD`;
-        } else if (tipoPrecioSaldo === 'cop') {
-          saldoText.textContent = `${formatMoneyAmount(user.saldo_cop || 0)} ${((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP')}`;
-        } else {
-          saldoText.textContent = '-';
-        }
+      if (tipoPrecioSaldo === 'usd') {
+        saldoText.textContent = `${formatMoneyAmount(user.saldo_usd || 0)} USD`;
       } else {
-        // Usuario no tiene tipo_precio configurado, no puede tener saldo
-        saldoText.textContent = '-';
+        saldoText.textContent = `${formatMoneyAmount(user.saldo_cop || 0)} ${((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP')}`;
       }
-      saldoContainer.appendChild(saldoText);
-      if (tipoPrecioSaldo) {
-        syncSaldoInactivoLine(saldoContainer, tipoPrecioSaldo, user.saldo_usd, user.saldo_cop);
-      }
-      
-      const saldoActionsWrap = document.createElement('div');
-      saldoActionsWrap.className = 'saldo-actions-wrap';
-
-      const actionStack = document.createElement('div');
-      actionStack.className = 'action-stack action-stack--balance';
-
-      if (tipoPrecioSaldo) {
+      saldoLine.appendChild(saldoText);
+      {
         const addBalBtn = document.createElement('button');
         addBalBtn.type = 'button';
         addBalBtn.id = `balance_add_${userId}`;
@@ -2340,7 +2436,6 @@ document.addEventListener("DOMContentLoaded", function() {
         addBalBtn.setAttribute('data-tipo-precio', tipoPrecioSaldo);
         addBalBtn.setAttribute('data-user-id', String(userId));
         addBalBtn.innerHTML = '<i class="fas fa-plus"></i>';
-
         const subBalBtn = document.createElement('button');
         subBalBtn.type = 'button';
         subBalBtn.id = `balance_sub_${userId}`;
@@ -2352,10 +2447,26 @@ document.addEventListener("DOMContentLoaded", function() {
         subBalBtn.setAttribute('data-tipo-precio', tipoPrecioSaldo);
         subBalBtn.setAttribute('data-user-id', String(userId));
         subBalBtn.innerHTML = '<i class="fas fa-minus"></i>';
+        saldoLine.appendChild(addBalBtn);
+        saldoLine.appendChild(subBalBtn);
+      }
+      saldoBlock.appendChild(saldoLine);
+      syncSaldoInactivoLine(saldoBlock, tipoPrecioSaldo, user.saldo_usd, user.saldo_cop);
+      tipoPrecioContainer.appendChild(saldoBlock);
+      }
+      tipoPrecioContainer.appendChild(usdCopRow);
+      tipoPrecioContainer.appendChild(soporteContainer);
+      tipoPrecioContainer.appendChild(autoRecargaContainer);
+      tipoPrecioContainer.appendChild(proveedorContainer);
+      tipoPrecioContainer.appendChild(reservaOtroDiaContainer);
+      tdTipoPrecio.appendChild(tipoPrecioContainer);
+      tr.appendChild(tdTipoPrecio);
 
-        actionStack.appendChild(addBalBtn);
-        actionStack.appendChild(subBalBtn);
-
+      const tdRoles = document.createElement('td');
+      tdRoles.className = 'text-center';
+      const rolesStack = document.createElement('div');
+      rolesStack.className = 'user-roles-stack';
+      if (tipoPrecioSaldo === 'usd' || tipoPrecioSaldo === 'cop') {
         const debtLimitBtn = document.createElement('button');
         debtLimitBtn.type = 'button';
         debtLimitBtn.id = `debt_limit_btn_${userId}`;
@@ -2365,32 +2476,17 @@ document.addEventListener("DOMContentLoaded", function() {
         debtLimitBtn.setAttribute('data-username', user.username);
         debtLimitBtn.setAttribute('data-tipo-precio', tipoPrecioSaldo);
         syncUserDebtLimitButton(debtLimitBtn, userId, userData, tipoPrecioSaldo);
-        saldoActionsWrap.appendChild(actionStack);
-        saldoActionsWrap.appendChild(debtLimitBtn);
-      } else {
-        saldoActionsWrap.appendChild(actionStack);
+        rolesStack.appendChild(debtLimitBtn);
       }
-
-      saldoContainer.appendChild(saldoActionsWrap);
-      tdSaldo.appendChild(saldoContainer);
-      tr.appendChild(tdSaldo);
-
-      const tdRoles = document.createElement('td');
-      tdRoles.className = 'text-center';
-      const rolesStack = document.createElement('div');
-      rolesStack.className = 'user-roles-stack';
-      const productosAsociadosWrap = document.createElement('div');
-      productosAsociadosWrap.className = 'user-roles-productos';
-      const productosAsociadosLabel = document.createElement('span');
-      productosAsociadosLabel.className = 'user-roles-productos-label';
-      productosAsociadosLabel.textContent = 'Productos asociados';
-      const productosAsociadosEditLink = document.createElement('a');
+      const productosAsociadosEditLink = document.createElement('button');
+      productosAsociadosEditLink.type = 'button';
       productosAsociadosEditLink.id = `productos_asociados_edit_${userId}`;
-      productosAsociadosEditLink.className = 'user-proveedor-edit-btn user-productos-edit-link';
+      productosAsociadosEditLink.className = 'btn-panel btn-blue open-user-products-btn';
+      productosAsociadosEditLink.textContent = 'Productos asociados';
+      productosAsociadosEditLink.setAttribute('data-user-id', String(userId));
+      productosAsociadosEditLink.setAttribute('data-username', user.username || '');
       productosAsociadosEditLink.setAttribute('aria-label', 'Editar productos asociados del usuario');
-      productosAsociadosEditLink.innerHTML = '<i class="fas fa-edit" aria-hidden="true"></i>';
       if (userData.tipo_precio) {
-        productosAsociadosEditLink.href = `/admin/users/${userId}/edit_products`;
         productosAsociadosEditLink.setAttribute('title', 'Editar productos asociados');
       } else {
         productosAsociadosEditLink.classList.add('user-proveedor-edit-btn--disabled');
@@ -2398,10 +2494,9 @@ document.addEventListener("DOMContentLoaded", function() {
         productosAsociadosEditLink.setAttribute('aria-disabled', 'true');
         productosAsociadosEditLink.setAttribute('tabindex', '-1');
       }
-      productosAsociadosWrap.appendChild(productosAsociadosLabel);
-      productosAsociadosWrap.appendChild(productosAsociadosEditLink);
-      rolesStack.appendChild(productosAsociadosWrap);
+      rolesStack.appendChild(productosAsociadosEditLink);
       appendRoleToolsRow(rolesStack, user);
+      appendRoleSupportRow(rolesStack, user);
       tdRoles.appendChild(rolesStack);
       tr.appendChild(tdRoles);
       appendMergedPermCells(tr, user);
@@ -2419,9 +2514,30 @@ document.addEventListener("DOMContentLoaded", function() {
       }
       // Guardar datos iniciales
       userPricesData[userId] = userData;
+      if (user.global_role_id) lockRoleOwnedControls(tr);
 
       return tr;
   }
+
+  function lockRoleOwnedControls(row) {
+    row.querySelectorAll(
+      '.user-price-type-checkbox, .user-soporte-licencias-checkbox, .user-recarga-automatica-checkbox, .user-proveedor-checkbox, .user-reserva-otrodia-checkbox'
+    ).forEach(function (box) {
+      box.disabled = true;
+    });
+    row.querySelectorAll('.open-user-products-btn, .videos-prod-open-btn, .open-proveedor-modal, .open-reserva-otrodia-modal').forEach(function (button) {
+      button.disabled = true;
+      button.classList.add('role-locked');
+      button.setAttribute('aria-disabled', 'true');
+    });
+  }
+
+  window.refreshPermUsers = function () {
+    fetchAllUsers(true).then(function (users) {
+      allUsersForPrices = users;
+      filterUsersForPrices();
+    }).catch(function () {});
+  };
 
   function bindUserPriceControls() {
     document.querySelectorAll('.user-price-type-checkbox').forEach(checkbox => {
@@ -2459,15 +2575,13 @@ document.addEventListener("DOMContentLoaded", function() {
             userPricesData[userId].tipo_precio = null;
           }
         }
-        const debtBtnTp = document.getElementById(`debt_limit_btn_${userId}`);
-        const tpSync = userPricesData[userId] && userPricesData[userId].tipo_precio
-          ? userPricesData[userId].tipo_precio.toLowerCase()
-          : null;
-        if (debtBtnTp) {
-          if (tpSync) debtBtnTp.setAttribute('data-tipo-precio', tpSync);
-          syncUserDebtLimitButton(debtBtnTp, userId, userPricesData[userId], tpSync);
+        const uRow = allUsersForPrices.find(function (u) {
+          return String(u.id) === String(userId);
+        });
+        if (uRow && userPricesData[userId]) {
+          uRow.tipo_precio = userPricesData[userId].tipo_precio;
         }
-        syncUserProductosAsociadosEditLink(userId, userPricesData[userId]);
+        renderUserPricesTable(filteredUsersForPrices);
         saveUserPricesRow(userId);
       });
     });
@@ -2681,24 +2795,14 @@ document.addEventListener("DOMContentLoaded", function() {
   const modalBalanceSubmitBtn = document.getElementById('modal-balance-submit');
   let currentBalanceModalMode = 'add';
 
-  function balanceModalCurrencySuffix(tipoPrecio) {
-    const t = (tipoPrecio || '').toLowerCase();
-    if (t === 'usd') return ' USD';
-    if (t === 'cop') return ' ' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP');
-    return '';
-  }
-
   function setBalanceModalUi(mode, ctx) {
     currentBalanceModalMode = mode === 'subtract' ? 'subtract' : 'add';
     const isSub = currentBalanceModalMode === 'subtract';
     const tp = ctx && ctx.tipoPrecio
       ? String(ctx.tipoPrecio).toLowerCase()
       : null;
-    const suf = balanceModalCurrencySuffix(tp);
     if (balanceModalTitle) {
-      balanceModalTitle.textContent = isSub
-        ? (suf ? `Descontar saldo${suf}` : 'Descontar saldo')
-        : (suf ? `Añadir saldo${suf}` : 'Añadir saldo');
+      balanceModalTitle.textContent = isSub ? 'Descontar saldo' : 'Añadir saldo';
     }
     if (modalBalanceSubmitBtn) {
       modalBalanceSubmitBtn.textContent = isSub ? 'Descontar saldo' : 'Añadir saldo';
@@ -2852,8 +2956,7 @@ document.addEventListener("DOMContentLoaded", function() {
           }
           const userRow = userPricesTableBody.querySelector(`tr[data-user-id="${user.id}"]`);
           if (userRow) {
-            const saldoCell = userRow.children[2];
-            const saldoWrap = saldoCell && saldoCell.firstElementChild;
+            const saldoWrap = userRow.querySelector('.user-tipo-saldo');
             const tipoPrecio = (userPricesData[user.id]?.tipo_precio ? userPricesData[user.id].tipo_precio.toLowerCase() : null);
             const main = saldoWrap && saldoWrap.querySelector('.user-saldo-principal');
             if (main) {
@@ -2911,7 +3014,6 @@ document.addEventListener("DOMContentLoaded", function() {
     const username = btn.getAttribute('data-username') || '';
     if (!userId || (tp !== 'usd' && tp !== 'cop')) return;
     const ud = userPricesData[userId] || {};
-    if (!ud.puede_tener_deuda) return;
 
     if (modalDebtLimitUserId) modalDebtLimitUserId.value = userId;
     if (modalDebtLimitCurrency) modalDebtLimitCurrency.value = tp.toUpperCase();
@@ -3078,8 +3180,8 @@ document.addEventListener("DOMContentLoaded", function() {
     function patchUserPricesSaldoRow(user) {
       if (!user || user.id == null) return;
       var row = userPricesTableBody.querySelector('tr[data-user-id="' + user.id + '"]');
-      if (!row || !row.children[2]) return;
-      var saldoWrap = row.children[2].firstElementChild;
+      if (!row) return;
+      var saldoWrap = row.querySelector('.user-tipo-saldo');
       var tipoPrecio = userPricesData[user.id] && userPricesData[user.id].tipo_precio
         ? String(userPricesData[user.id].tipo_precio).toLowerCase()
         : (user.tipo_precio ? String(user.tipo_precio).toLowerCase() : null);

@@ -84,8 +84,8 @@
     <div class="menu-user-info-row menu-user-info-row--name-only menu-sidebar-heading-name">
       <span class="menu-user-name">Menú</span>
     </div>
-    {% include 'includes/admin_menu_secondary_links.html' %}
     {% with admin_lic_menu_inline=true %}
+      {% include 'includes/admin_menu_secondary_links.html' %}
       {% include 'includes/admin_menu_licencias_extra_links.html' %}
     {% endwith %}
   </div>

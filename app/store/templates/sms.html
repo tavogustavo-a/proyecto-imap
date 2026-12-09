@@ -5,7 +5,7 @@
 {% block head %}
   {{ super() }}
   <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}">
-  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}?v=20261021-sms-pagination-snug">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}?v=20261208-sms-basura">
 <meta name="csrf_token" content="{{ csrf_token() }}">
 {% endblock %}
 
@@ -41,30 +41,6 @@
         <button id="menu2ToggleBtn" type="button" class="btn-panel btn-blue menu-toggle-btn" title="Menú secundario" aria-label="Abrir segundo menú">&#9776; Menú2</button>
       </div>
     </div>
-    <h2 class="m-0 mb-1 text-center w-100">Búsqueda y Eliminación de Correos SMS</h2>
-    <form id="searchNumbersForm" name="searchNumbersForm">
-      <label for="searchNumbersInput" class="sr-only">Buscar y eliminar correos</label>
-      <div class="search-textarea-wrapper">
-        <textarea id="searchNumbersInput" rows="2" class="resize-vertical" placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea)." autocomplete="off"></textarea>
-        <button type="button" id="clearNumbersSearchBtn" class="search-textarea-clear-btn" aria-label="Limpiar búsqueda">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-    </form>
-    <div id="numbersSearchResults" class="search-results-container">
-        <!-- Resultados aquí -->
-    </div>
-    <div class="d-flex justify-content-between align-items-center min-height-2-5rem">
-      <div id="searchStatus" class="text-italic text-secondary"></div>
-      <div id="delete-displayed-container">
-          <button id="deleteDisplayedBtn" class="btn-red d-none">
-              Eliminar X Mostrados
-          </button>
-      </div>
-    </div>
-  </div>
-
-  <div class="admin-card">
     <div id="allowedNumbersContainer" class="mb-0">
       <div class="sms-allowed-toolbar d-flex justify-content-between align-items-center flex-wrap gap-1 mb-05">
         <label for="perPageSelectNumbers"><strong>Lista Correos permitidos:</strong></label>
@@ -101,6 +77,31 @@
           <span id="addNumbersMsg" class="text-italic text-success"></span>
         </div>
       </div>
+
+      <form id="bulkDeleteSmsEmailsForm" class="mt-1">
+        <label for="bulkDeleteSmsEmailsInput" class="sr-only">Correos a eliminar de todos</label>
+        <textarea
+          id="bulkDeleteSmsEmailsInput"
+          name="bulk_delete_sms_emails"
+          rows="2"
+          class="d-block w-100 resize-vertical mb-05"
+          placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@test.com, correo2@test.com..."
+          autocomplete="off"
+        ></textarea>
+        <div class="d-flex gap-05 justify-content-center">
+          <button
+            type="submit"
+            id="bulkDeleteSmsEmailsBtn"
+            class="btn-red bulk-delete-all-emails-btn"
+            title="Borrar correos de todos"
+            aria-label="Borrar correos de todos"
+          >
+            <i class="fas fa-trash bulk-delete-all-emails-btn__icon" aria-hidden="true"></i>
+            Borrar correos de todos
+          </button>
+        </div>
+        <div id="bulkDeleteSmsEmailsMessage" class="mt-05 text-center"></div>
+      </form>
     </div>
   </div>
 
@@ -206,8 +207,8 @@
     
     <!-- Sección de Gestión de Números SMS -->
     <div id="sms-configs-section" class="mb-2">
-      <h4 class="mb-1 text-center">Gestionar Números SMS</h4>
-      
+      <h4 id="smsConfigsToggle" class="mb-1 text-center android-sms-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="sms-configs-body">Gestionar Números SMS</h4>
+      <div id="sms-configs-body">
       <!-- Formulario para crear configuración -->
       <form id="sms-config-form" class="mb-2">
         
@@ -262,6 +263,7 @@
       <!-- Lista de configuraciones existentes -->
       <div id="sms-configs-list" class="mb-2">
         <p class="text-center">Cargando configuraciones...</p>
+      </div>
       </div>
     </div>
     
@@ -670,7 +672,7 @@
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/sms_configs.js') }}?v=20261021-sms-pagination-snug" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/sms_list.js') }}" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/sms_numbers.js') }}?v=20261015-sms-todo" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/sms_numbers.js') }}?v=20261208-sms-borrar-todos" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/twofa_configs.js') }}?v=20261028-qr-app-picker" defer></script>
 {% endblock %}
 

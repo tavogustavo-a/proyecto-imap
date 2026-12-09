@@ -2,7 +2,7 @@
 
 {% block title %}Mi Historial de Compras{% endblock %}
 
-{% block head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261020-historial-modal-centro">{% endblock %}
+{% block head %}{{ super() }}<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261208-historial-unido">{% endblock %}
 {% block content %}
 <div class="purchase-history-page{% if mostrar_usuario_comprador %} purchase-history-admin{% endif %}"
      data-show-user-column="{{ 'true' if mostrar_usuario_comprador else 'false' }}"
@@ -53,14 +53,14 @@
              data-preview-url="{{ url_for('store_bp.api_purchase_history_purge_preview') }}"
              data-search-users-url="{{ url_for('admin_bp.search_users_ajax') }}">
     <h4 class="text-center purchase-history-cleanup-heading">
-      <i class="fas fa-broom" aria-hidden="true"></i> Limpieza del historial de compra
+      <i class="fas fa-broom" aria-hidden="true"></i> Limpieza del historial
       <span class="purchase-history-cleanup-info-wrap">
         <button type="button" id="phCleanupInfoBtn" class="purchase-history-cleanup-info-btn" aria-expanded="false" aria-controls="phCleanupInfoBox" title="Más información">
           <i class="fas fa-info-circle" aria-hidden="true"></i>
-          <span class="sr-only">Más información sobre la limpieza del historial de compra</span>
+          <span class="sr-only">Más información sobre la limpieza del historial</span>
         </button>
         <div id="phCleanupInfoBox" class="purchase-history-cleanup-info-box" hidden>
-          Elimina ventas del historial. Las licencias en inventario no se borran; solo se desvincula la venta. Usa días calendario (Colombia): con <strong>0</strong> se incluyen todas las compras; con <strong>1</strong> las de ayer y anteriores.
+          Elimina ventas del historial y la actividad de licencias (lo nuevo y lo viejo que cumpla los días). Las cuentas del inventario no se borran. Usa días calendario (Colombia): con <strong>0</strong> se incluye todo; con <strong>1</strong> lo de ayer y anterior.
         </div>
       </span>
     </h4>
@@ -125,7 +125,7 @@
       <span class="purchase-history-page-title-row">
         <span class="purchase-history-page-title-main">
           <i class="fas fa-receipt" aria-hidden="true"></i>
-          <span>Historial de Compra</span>
+          <span>Historial de compra/licencias</span>
         </span>
         <button type="button" id="phComprasFilterBtn" class="purchase-history-filter-icon-btn" title="Filtro del historial" aria-label="Abrir filtro del historial" aria-haspopup="dialog" aria-controls="phComprasFilterModal">
           <i class="fas fa-filter" aria-hidden="true"></i>
@@ -146,7 +146,7 @@
       <span class="purchase-history-page-title-row">
         <span class="purchase-history-page-title-main">
           <i class="fas fa-receipt" aria-hidden="true"></i>
-          <span>Mi Historial de Compras</span>
+          <span>Historial de compra/licencias</span>
         </span>
         <button type="button" id="phComprasFilterBtn" class="purchase-history-filter-icon-btn" title="Filtro del historial" aria-label="Abrir filtro del historial" aria-haspopup="dialog" aria-controls="phComprasFilterModal">
           <i class="fas fa-filter" aria-hidden="true"></i>
@@ -182,7 +182,7 @@
             <th><i class="fas fa-ticket-alt"></i> Producto</th>
             <th scope="col" class="purchase-history-th-qty text-center" title="Cantidad" aria-label="Cantidad"><i class="fas fa-cubes" aria-hidden="true"></i><span class="sr-only"> Cantidad</span></th>
             <th>Total</th>
-            <th>Licencias</th>
+            <th>licencias/Resumen</th>
             {% if mostrar_usuario_comprador %}<th>Usuario</th>{% endif %}
           </tr>
         </thead>
@@ -313,7 +313,7 @@
   </div>
   {% endif %}
 
-  {% if mostrar_historial_licencias and historial_licencias_es_admin and lic_cleanup_settings is not none %}
+  {% if false and mostrar_historial_licencias and historial_licencias_es_admin and lic_cleanup_settings is not none %}
   <div class="store-light purchase-history-container mx-auto">
     <section class="purchase-history-cleanup-panel" id="purchaseHistoryLicenciasCleanupPanel"
              data-settings-url="{{ url_for('store_bp.api_license_history_cleanup_settings') }}"
@@ -389,7 +389,7 @@
   </div>
   {% endif %}
 
-  {% if mostrar_historial_licencias %}
+  {% if false and mostrar_historial_licencias %}
   <div class="store-light purchase-history-container purchase-history-licencias-wrap mx-auto{% if historial_licencias_es_admin %} purchase-history-licencias-wrap--admin{% endif %}" id="purchaseHistoryLicenciasSection">
     <h2 class="m-0 text-center w-100 purchase-history-page-title"><i class="fas fa-stream"></i> Historial · Licencias</h2>
     <div class="espaciado-responsive admin-lic-pages-historial-shell lic-historial-compact">
@@ -452,15 +452,25 @@
         <div>
           <h3 id="phComprasFilterModalTitle" class="purchase-licencias-modal-title">Filtro del historial</h3>
         </div>
-        <button type="button" id="phComprasFilterModalClose" class="purchase-licencias-modal-close" aria-label="Cerrar">&times;</button>
+        <button type="button" id="phComprasFilterModalClose" class="purchase-licencias-modal-close popup-close-red" aria-label="Cerrar"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
       <div class="purchase-licencias-modal-body-inner purchase-history-filter-modal-body">
         {% if mostrar_usuario_comprador %}
         <div class="purchase-history-filter-field">
-          <label for="phComprasFilterUser" class="form-label">Usuario</label>
-          <input type="search" id="phComprasFilterUser" class="form-control" placeholder="Escribe el usuario (ej. tavo)…" autocomplete="off" list="phComprasFilterUserList">
-          <datalist id="phComprasFilterUserList"></datalist>
-          <p class="purchase-history-filter-hint">Coincide con el nombre de la columna Usuario. Déjalo vacío para todos.</p>
+          <label for="phComprasFilterUserSearch" class="form-label">Usuario</label>
+          <div class="ph-filter-user-picker" id="phComprasFilterUserPicker">
+            <button type="button" id="phComprasFilterUserBtn" class="ph-filter-user-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+              <i class="fas fa-user" aria-hidden="true"></i>
+              <span id="phComprasFilterUserLabel">Buscar usuario…</span>
+              <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            </button>
+            <div id="phComprasFilterUserPanel" class="ph-filter-user-picker-panel" hidden>
+              <input type="search" id="phComprasFilterUserSearch" class="ph-filter-user-picker-search" placeholder="Buscar usuario…" autocomplete="off">
+              <div id="phComprasFilterUserResults" class="ph-filter-user-picker-results" role="listbox"></div>
+            </div>
+          </div>
+          <input type="hidden" id="phComprasFilterUser" value="">
+          <p class="purchase-history-filter-hint">Elige un usuario de la lista. Vacío muestra todos.</p>
         </div>
         {% endif %}
         <div class="purchase-history-filter-field">
@@ -475,6 +485,7 @@
             <button type="button" class="purchase-history-filter-preset" data-ph-filter-kind="proveedor_daily">Venta diaria proveedor</button>
             {% endif %}
             <button type="button" class="purchase-history-filter-preset" data-ph-filter-kind="accounts">Cuentas</button>
+            <button type="button" class="purchase-history-filter-preset" data-ph-filter-kind="licencias">Licencias</button>
             <button type="button" class="purchase-history-filter-preset" data-ph-filter-kind="reservation_cancelled">Reserva cancelada</button>
             <button type="button" class="purchase-history-filter-preset" data-ph-filter-kind="reservation_fulfilled">Compra reservada</button>
             <button type="button" class="purchase-history-filter-preset" data-ph-filter-kind="renewal">Renovaciones</button>
@@ -499,11 +510,12 @@
           <h3 id="purchaseLicenciasModalTitle" class="purchase-licencias-modal-title">Licencias de la compra</h3>
           <p id="purchaseLicenciasModalSub" class="purchase-licencias-modal-sub" hidden></p>
         </div>
-        <button type="button" id="purchaseLicenciasModalClose" class="purchase-licencias-modal-close" aria-label="Cerrar">&times;</button>
+        <button type="button" id="purchaseLicenciasModalClose" class="purchase-licencias-modal-close popup-close-red" aria-label="Cerrar"><i class="fas fa-times" aria-hidden="true"></i></button>
       </div>
       <div class="purchase-licencias-modal-body-inner">
         <div id="purchaseLicenciasModalBody"></div>
-        <div id="purchaseLicenciasCopyActions" class="purchase-licencias-modal-copy-actions" hidden>
+        <div id="purchaseLicenciasCopyActions" class="purchase-licencias-modal-copy-actions">
+          <button type="button" id="btnPurchaseLicenciasCancelar" class="btn-panel purchase-licencias-modal-cancel">Cancelar</button>
           <button type="button" id="btnPurchaseLicenciasCopiar" class="btn-pago-exito-copy">
             <i class="fas fa-copy" aria-hidden="true"></i> Copiar
           </button>
@@ -533,5 +545,5 @@
   {% if mostrar_historial_licencias and historial_licencias_es_admin %}
   <script src="{{ url_for('store_bp.static', filename='js/historial_licencias_cleanup.js') }}?v=20260604-scope-count" defer></script>
   {% endif %}
-  <script src="{{ url_for('store_bp.static', filename='js/historial_compras.js') }}?v=20261202-cupon-usado" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/historial_compras.js') }}?v=20261208-historial-unido" defer></script>
 {% endblock %} 

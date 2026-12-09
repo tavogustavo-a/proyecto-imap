@@ -194,25 +194,12 @@ def _user_tipo_precio(user):
 
 
 def _apply_user_discounts_to_product(user, product):
-    """Aplica discount_*_extra del user_prices al producto (sin cargar todo el catálogo)."""
+    """El precio de tienda es el de Roles. El descuento adicional del usuario no se usa."""
     if not product:
         return product
-    root = _pricing_root_user(user)
-    disc_map = {}
-    up = getattr(root, 'user_prices', None) if root else None
-    if isinstance(up, dict):
-        disc_map = up.get('descuentos_productos') or {}
-    try:
-        pid = int(product.id)
-    except (TypeError, ValueError, AttributeError):
-        pid = None
-    d = {}
-    if pid is not None:
-        d = disc_map.get(str(pid)) or disc_map.get(pid) or {}
-    if not isinstance(d, dict):
-        d = {}
-    product.discount_cop_extra = d.get('cop', 0)
-    product.discount_usd_extra = d.get('usd', 0)
+    from app.store.global_roles import apply_role_prices
+
+    apply_role_prices([product])
     return product
 
 
@@ -1723,14 +1710,16 @@ def process_pending_reservations_for_product(product_id):
     if not product_id:
         return 0
     fulfilled = 0
+    seen = set()
     while True:
-        row = (
-            ProductReservation.query.filter_by(
-                product_id=int(product_id), status='pending', kind='stock'
-            )
-            .order_by(ProductReservation.created_at.asc(), ProductReservation.id.asc())
-            .first()
+        query = ProductReservation.query.filter_by(
+            product_id=int(product_id), status='pending', kind='stock'
         )
+        if seen:
+            query = query.filter(~ProductReservation.id.in_(seen))
+        row = query.order_by(
+            ProductReservation.created_at.asc(), ProductReservation.id.asc()
+        ).first()
         if not row:
             break
         result = _process_one_stock_reservation(row)
@@ -1738,7 +1727,9 @@ def process_pending_reservations_for_product(product_id):
             fulfilled += 1
         elif result == 'stop':
             break
-        # partial / skip: continuar con la siguiente reserva pending
+        else:
+            # skip deja la reserva pending: no volver a tomarla en esta pasada
+            seen.add(int(row.id))
     return fulfilled
 
 

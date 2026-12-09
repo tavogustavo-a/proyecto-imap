@@ -288,6 +288,9 @@ def enqueue_purge_background(
         try:
             with app.app_context():
                 deleted = purge_sales_batched(retention_days, user_id=user_id)
+                from app.store.license_history_cleanup import purge_portal_logs_batched
+
+                deleted += purge_portal_logs_batched(retention_days, user_id=user_id)
                 append_cleanup_log(
                     kind,
                     deleted,

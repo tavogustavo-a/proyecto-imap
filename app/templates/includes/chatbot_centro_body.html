@@ -1,0 +1,82 @@
+<header class="chatbot-rp-header mt-2 mb-2">
+  <h1 class="chatbot-rp-title"><i class="fas fa-robot" aria-hidden="true"></i> Chat de respuestas o dudas</h1>
+</header>
+
+{% if is_admin %}
+<nav class="chatbot-rp-tabs" role="tablist" aria-label="Secciones del chatbot">
+  <button type="button" class="chatbot-rp-tab chatbot-rp-tab--active" role="tab" aria-selected="true" aria-controls="chatbotRpPanelAsistente" id="chatbotRpTabAsistente" data-chatbot-tab="asistente">Asistente</button>
+  <button type="button" class="chatbot-rp-tab" role="tab" aria-selected="false" aria-controls="chatbotRpPanelIntegraciones" id="chatbotRpTabIntegraciones" data-chatbot-tab="integraciones">Integraciones</button>
+</nav>
+{% endif %}
+
+<div id="chatbotRpPanelAsistente" class="chatbot-rp-panel" role="tabpanel" aria-labelledby="chatbotRpTabAsistente">
+  <div class="chatbot-rp-layout{% if not is_admin %} chatbot-rp-layout--solo-chat{% endif %}">
+    <section class="chatbot-rp-chat-card" aria-label="Conversación">
+      <div id="chatbotRpMessages" class="chatbot-rp-messages" role="log" aria-live="polite"></div>
+      <form id="chatbotRpForm" class="chatbot-rp-input-row">
+        <label for="chatbotRpInput" class="sr-only">Tu pregunta</label>
+        <textarea id="chatbotRpInput" class="form-control chatbot-rp-input" rows="2" placeholder="Escribe o pulsa el micrófono para hablar en vivo…" autocomplete="off"></textarea>
+        <button type="button" id="chatbotRpMicBtn" class="btn-panel btn-blue chatbot-rp-mic" title="Iniciar o detener voz (micrófono y respuesta)" aria-label="Iniciar o detener voz" aria-pressed="false">
+          <i class="fas fa-microphone" aria-hidden="true"></i>
+        </button>
+        <button type="submit" id="chatbotRpSendBtn" class="btn-panel btn-blue chatbot-rp-send">
+          <i class="fas fa-paper-plane" aria-hidden="true"></i>
+        </button>
+      </form>
+      <div class="chatbot-rp-options">
+        <label class="chatbot-rp-voice-field" for="chatbotRpVoiceSelect">Voz
+          <select id="chatbotRpVoiceSelect" class="chatbot-rp-voice-select" aria-label="Voz española"></select>
+        </label>
+        <label class="chatbot-rp-voice-field" for="chatbotRpVoiceRate" title="Velocidad"><i class="fas fa-tachometer-alt" aria-hidden="true"></i><span class="sr-only">Velocidad</span>
+          <select id="chatbotRpVoiceRate" class="chatbot-rp-voice-select" aria-label="Velocidad de voz">
+            <option value="0.9">Suave</option>
+            <option value="0.96" selected>Natural</option>
+            <option value="1.05">Rápida</option>
+          </select>
+        </label>
+        <span id="chatbotRpMicStatus" class="chatbot-rp-mic-status" aria-live="polite"></span>
+      </div>
+    </section>
+  </div>
+</div>
+
+{% if is_admin %}
+<div id="chatbotRpPanelIntegraciones" class="chatbot-rp-panel chatbot-rp-panel--hidden" role="tabpanel" aria-labelledby="chatbotRpTabIntegraciones" hidden>
+  {% include 'includes/chatbot_hub_modules_panel.html' %}
+  <aside id="chatbotRpKnowledgeBlock" class="chatbot-rp-knowledge-card mt-3" aria-labelledby="chatbotRpKnowledgeTitle">
+    <h2 id="chatbotRpKnowledgeTitle" class="chatbot-rp-section-title">Base de conocimiento</h2>
+    <p class="chatbot-rp-knowledge-hint">Pega resúmenes de NotebookLM, guías o notas. El bot los usará según la visibilidad elegida. No pegues contraseñas, tokens, correos privados ni datos de clientes.</p>
+    <form id="chatbotRpKnowledgeForm" class="chatbot-rp-knowledge-form">
+      <div class="chatbot-rp-field">
+        <label for="chatbotRpKnowTitle">Título</label>
+        <input type="text" id="chatbotRpKnowTitle" class="form-control" maxlength="120" placeholder="Ej. Video capacitación renovaciones">
+      </div>
+      <div class="chatbot-rp-field">
+        <label for="chatbotRpKnowYoutube">Enlace YouTube (opcional)</label>
+        <input type="url" id="chatbotRpKnowYoutube" class="form-control" placeholder="https://www.youtube.com/watch?v=…">
+      </div>
+      <div class="chatbot-rp-field">
+        <label for="chatbotRpKnowContent">Contenido / resumen</label>
+        <textarea id="chatbotRpKnowContent" class="form-control" rows="6" required placeholder="Pega aquí el texto extraído del video o tus apuntes…"></textarea>
+      </div>
+      <div class="chatbot-rp-field">
+        <label for="chatbotRpKnowVisibility">Quién puede usar este conocimiento</label>
+        <select id="chatbotRpKnowVisibility" class="form-control">
+          <option value="admin" selected>Solo administrador</option>
+          <option value="user">Usuarios autenticados y administrador</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-panel btn-blue w-100">Guardar en la base</button>
+    </form>
+    <ul id="chatbotRpSourcesList" class="chatbot-rp-sources-list">
+      {% for s in knowledge_sources|default([]) %}
+      <li><span class="chatbot-rp-src-type">{{ s.type }}</span><span class="chatbot-rp-src-scope">{{ s.visibility }}</span> {{ s.title }}</li>
+      {% endfor %}
+    </ul>
+  </aside>
+</div>
+{% endif %}
+<div id="chatbot-rp-meta" hidden
+     data-ask-url="{{ url_for('store_bp.api_chatbot_respuestas_ask') }}"
+     data-knowledge-url="{{ url_for('store_bp.api_chatbot_respuestas_knowledge') }}"
+     data-is-admin="{{ '1' if is_admin else '0' }}"></div>

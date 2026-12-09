@@ -540,6 +540,12 @@ def search_linked_projects_only(to_address, user, service_id=None):
     """
     if not user or not getattr(user, "enabled", False):
         return None
+    if service_id:
+        from app.api import service_allowed_in_partner_api
+        from app.models.service import ServiceModel
+        button = ServiceModel.query.get(service_id)
+        if not service_allowed_in_partner_api(button):
+            return None
     linked_projects = user.linked_projects.filter_by(enabled=True).all()
     if not linked_projects:
         return None
@@ -552,6 +558,22 @@ def search_linked_projects_only(to_address, user, service_id=None):
 
     for project in linked_projects:
         try:
+            if (getattr(project, 'product_code', None) or '') == 'vinculo':
+                from app.store.partner_api import owner_scope_flags, user_by_master_token
+
+                token_owner = user_by_master_token(project.token)
+                granted, allow_codes, _allow_licenses = owner_scope_flags(token_owner)
+                if token_owner and granted and allow_codes and token_owner.id != getattr(user, 'id', None):
+                    local = search_and_apply_filters(
+                        to_address,
+                        service_id,
+                        user=token_owner,
+                        skip_linked=True,
+                        api_buttons_only=True,
+                    )
+                    if local:
+                        return local
+                    continue
             if not project.url or not project.url.strip():
                 current_app.logger.warning(
                     f"Proyecto vinculado '{project.name}' tiene URL vacía, saltando..."
@@ -792,6 +814,8 @@ def search_and_apply_filters(
     origin_domain=None,
     public_access=False,
     mailbox_only=False,
+    skip_linked=False,
+    api_buttons_only=False,
 ):
     """
     Realiza la búsqueda de correos en servidores IMAP habilitados.
@@ -811,7 +835,30 @@ def search_and_apply_filters(
         service = ServiceModel.query.get(service_id)
         if not service or not service.enabled:
             return None
+        if api_buttons_only:
+            from app.api import service_allowed_in_partner_api
+            if not service_allowed_in_partner_api(service):
+                return None
         service_filters, service_regexes = _filters_and_regexes_for_service_id(service_id)
+    elif api_buttons_only:
+        api_ids = [
+            row.id for row in ServiceModel.query.filter(
+                ServiceModel.enabled.is_(True),
+                ServiceModel.visibility_mode.in_(('on-usuarios', 'sms')),
+            ).all()
+        ]
+        if not api_ids:
+            return None
+        service_filters = (
+            FilterModel.query.join(service_filter, service_filter.c.filter_id == FilterModel.id)
+            .filter(service_filter.c.service_id.in_(api_ids), FilterModel.enabled.is_(True))
+            .all()
+        )
+        service_regexes = (
+            RegexModel.query.join(service_regex, service_regex.c.regex_id == RegexModel.id)
+            .filter(service_regex.c.service_id.in_(api_ids), RegexModel.enabled.is_(True))
+            .all()
+        )
     else:
         # Sin service_id: obtener todos los filtros y regex habilitados globalmente
         service_filters = FilterModel.query.filter(FilterModel.enabled == True).all()
@@ -956,7 +1003,9 @@ def search_and_apply_filters(
         if found_mail:
             return found_mail
 
-    ext = search_linked_projects_only(to_address, user, service_id=service_id)
+    ext = None
+    if not skip_linked:
+        ext = search_linked_projects_only(to_address, user, service_id=service_id)
     if ext:
         return ext
 

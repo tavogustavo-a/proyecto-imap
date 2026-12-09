@@ -466,8 +466,13 @@ document.addEventListener("DOMContentLoaded", function() {
     overlay.className = "modal-overlay";
     const modal = document.createElement("div");
     modal.className = "admin-card";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "popup-close-red imap2-buzon-close";
+    closeBtn.setAttribute("aria-label", "Cerrar");
+    closeBtn.textContent = "×";
     const title = document.createElement("h3");
-    title.className = "text-center mb-1 imap2-buzon-heading";
+    title.className = "text-center imap2-buzon-heading";
     title.appendChild(document.createTextNode("Carpetas del buzón"));
     const infoBtn = document.createElement("button");
     infoBtn.type = "button";
@@ -482,6 +487,8 @@ document.addEventListener("DOMContentLoaded", function() {
     const search = document.createElement("input");
     search.type = "search";
     search.className = "imap2-buzon-folder-search";
+    search.id = "imap2BuzonFolderSearch";
+    search.name = "imap2_buzon_folder_search";
     search.placeholder = "Buscar carpeta...";
     search.setAttribute("aria-label", "Buscar carpeta");
     search.autocomplete = "off";
@@ -491,8 +498,11 @@ document.addEventListener("DOMContentLoaded", function() {
       const label = document.createElement("label");
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
+      checkbox.id = "imap2-buzon-folder-" + item.value;
+      checkbox.name = "imap2_buzon_folders";
       checkbox.value = item.value;
       checkbox.checked = selected.indexOf(item.value) !== -1;
+      label.htmlFor = checkbox.id;
       label.appendChild(checkbox);
       label.appendChild(document.createTextNode(" " + item.label));
       list.appendChild(label);
@@ -504,6 +514,7 @@ document.addEventListener("DOMContentLoaded", function() {
     saveBtn.className = "btn-green";
     saveBtn.textContent = "Guardar";
     actions.appendChild(saveBtn);
+    modal.appendChild(closeBtn);
     modal.appendChild(title);
     modal.appendChild(search);
     modal.appendChild(list);
@@ -514,6 +525,7 @@ document.addEventListener("DOMContentLoaded", function() {
     function closeModal() {
       overlay.remove();
     }
+    closeBtn.addEventListener("click", closeModal);
     overlay.addEventListener("click", function(ev) {
       if (ev.target === overlay) closeModal();
     });

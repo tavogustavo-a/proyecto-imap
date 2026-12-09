@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const modalSub = document.getElementById('purchaseLicenciasModalSub');
   const modalClose = document.getElementById('purchaseLicenciasModalClose');
   const copyBtn = document.getElementById('btnPurchaseLicenciasCopiar');
+  const cancelBtn = document.getElementById('btnPurchaseLicenciasCancelar');
   const copyBuf = document.getElementById('purchaseLicenciasCopyBuffer');
   const copyActions = document.getElementById('purchaseLicenciasCopyActions');
   const selectPageSize = document.getElementById('historialComprasPageSize');
@@ -203,10 +204,7 @@ document.addEventListener('DOMContentLoaded', function() {
     grid.appendChild(card);
     modalBody.appendChild(grid);
 
-    if (copyActions) {
-      if (copyLine) copyActions.removeAttribute('hidden');
-      else copyActions.setAttribute('hidden', '');
-    }
+    setCopyShown(!!copyLine);
     if (copyBuf) copyBuf.value = copyLine;
 
     modal.classList.remove('modal-hidden');
@@ -226,14 +224,12 @@ document.addEventListener('DOMContentLoaded', function() {
     if (compraRow.is_daily_summary || compraRow.is_proveedor_daily_summary) {
       modalTitle.textContent = compraRow.producto || 'Resumen diario';
       if (modalSub) {
-        modalSub.textContent = compraRow.is_proveedor_daily_summary
-          ? 'Resumen ventas proveedor'
-          : 'Resumen del día';
-        modalSub.hidden = false;
+        modalSub.textContent = '';
+        modalSub.hidden = true;
       }
       modalBody.innerHTML = '';
       const text = String(compraRow.daily_summary_text || '').trim();
-      if (copyActions) copyActions.removeAttribute('hidden');
+      setCopyShown(true);
       if (copyBuf) copyBuf.value = text;
       if (!text) {
         const p = document.createElement('p');
@@ -270,7 +266,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     if (!list.length) {
-      if (copyActions) copyActions.setAttribute('hidden', '');
+      setCopyShown(false);
       if (copyBuf) copyBuf.value = '';
       const p = document.createElement('p');
       p.className = 'purchase-licencias-empty';
@@ -278,7 +274,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'Para esta compra no hay credenciales enlazadas (suele ocurrir con compras anteriores a esta función). Tus cuentas asignadas siguen en Licencias.';
       modalBody.appendChild(p);
     } else {
-      if (copyActions) copyActions.removeAttribute('hidden');
+      setCopyShown(true);
       if (copyBuf) {
         copyBuf.value = list.map(historialLineaLicenciaCliente).join('\n');
       }
@@ -298,6 +294,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     modal.classList.remove('modal-hidden');
     modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function setCopyShown(on) {
+    if (copyActions) copyActions.removeAttribute('hidden');
+    if (!copyBtn) return;
+    if (on) copyBtn.removeAttribute('hidden');
+    else copyBtn.setAttribute('hidden', '');
   }
 
   function modalEstaAbierto() {
@@ -347,6 +350,7 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   if (modalClose) modalClose.addEventListener('click', closeModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
 
   if (copyBtn && copyBuf) {
     copyBtn.addEventListener('click', function () {
@@ -591,6 +595,8 @@ document.addEventListener('DOMContentLoaded', function() {
             row.reservation_kind === 'next_day'
               ? 'purchase-history-reservation-cancelled-row purchase-history-reservation-cancelled-row--next-day'
               : 'purchase-history-reservation-cancelled-row purchase-history-reservation-cancelled-row--stock';
+        } else if (row.is_license_activity) {
+          tr.className = 'purchase-history-license-activity-row';
         }
         const licBtnCell = document.createElement('td');
         if (row.is_balance_coupon) {
@@ -609,6 +615,11 @@ document.addEventListener('DOMContentLoaded', function() {
             span.textContent = row.coupon_status === 'used' ? 'Usado' : 'Inactivo';
             licBtnCell.appendChild(span);
           }
+        } else if (row.is_license_activity) {
+          const span = document.createElement('span');
+          span.className = 'purchase-history-license-activity-resumen';
+          span.textContent = row.license_resumen || '—';
+          licBtnCell.appendChild(span);
         } else if (row.is_cleanup_log) {
           const span = document.createElement('span');
           span.className = 'text-muted small';
@@ -670,7 +681,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const totalCell = totalCellHtml(row);
         const productoTexto = rechargeProductoDisplay(row);
         let productoCell;
-        if (row.is_cleanup_log) {
+        if (row.is_license_activity) {
+          productoCell = '—';
+        } else if (row.is_cleanup_log) {
           productoCell = escapeHtml(productoTexto);
         } else if (row.is_proveedor_daily_summary) {
           productoCell =
@@ -790,7 +803,9 @@ document.addEventListener('DOMContentLoaded', function() {
           '</td><td class="purchase-history-td-total text-nowrap">' +
           totalCell +
           '</td>';
-        licBtnCell.className = 'purchase-history-td-licencias text-nowrap';
+        licBtnCell.className = row.is_license_activity
+          ? 'purchase-history-td-licencias purchase-history-td-licencias--text'
+          : 'purchase-history-td-licencias text-nowrap';
         tr.appendChild(licBtnCell);
         if (showUserColumn) {
           const tdUser = document.createElement('td');
@@ -849,6 +864,7 @@ document.addEventListener('DOMContentLoaded', function() {
     daily_summary: 'Resumen diario',
     proveedor_daily: 'Venta diaria proveedor',
     accounts: 'Cuentas',
+    licencias: 'Licencias',
     reservation_cancelled: 'Reserva cancelada',
     reservation_fulfilled: 'Compra reservada',
     renewal: 'Renovaciones',
@@ -903,6 +919,7 @@ document.addEventListener('DOMContentLoaded', function() {
       });
     }
     if (row.daily_summary_text) hay.push(row.daily_summary_text);
+    if (row.license_resumen) hay.push(row.license_resumen);
     return hay;
   }
 
@@ -931,6 +948,8 @@ document.addEventListener('DOMContentLoaded', function() {
         return !!row.is_proveedor_daily_summary;
       case 'accounts':
         return rowHasAccounts(row);
+      case 'licencias':
+        return !!row.is_license_activity;
       case 'reservation_cancelled':
         return !!row.is_reservation_event;
       case 'reservation_fulfilled':
@@ -989,24 +1008,66 @@ document.addEventListener('DOMContentLoaded', function() {
     return true;
   }
 
-  function populateFilterUserDatalist() {
-    if (!phFilterUserList || !showUserColumn) return;
+  const phFilterUserBtn = document.getElementById('phComprasFilterUserBtn');
+  const phFilterUserPanel = document.getElementById('phComprasFilterUserPanel');
+  const phFilterUserSearch = document.getElementById('phComprasFilterUserSearch');
+  const phFilterUserResults = document.getElementById('phComprasFilterUserResults');
+  const phFilterUserLabel = document.getElementById('phComprasFilterUserLabel');
+
+  function filterUserNames() {
     const seen = {};
     const names = [];
     datos.forEach(function (row) {
       const u = String(row.usuario || '').trim();
-      if (!u || seen[u.toLowerCase()]) return;
+      if (!u || u === '—' || seen[u.toLowerCase()]) return;
       seen[u.toLowerCase()] = true;
       names.push(u);
     });
     names.sort(function (a, b) {
       return a.localeCompare(b, 'es', { sensitivity: 'base' });
     });
-    phFilterUserList.innerHTML = names
-      .map(function (n) {
-        return '<option value="' + escapeHtml(n) + '"></option>';
-      })
-      .join('');
+    return names;
+  }
+
+  function paintFilterUserLabel() {
+    if (!phFilterUserLabel) return;
+    const name = phFilterUserInput ? phFilterUserInput.value.trim() : '';
+    phFilterUserLabel.textContent = name || 'Buscar usuario…';
+    if (phFilterUserBtn) phFilterUserBtn.classList.toggle('has-value', !!name);
+  }
+
+  function renderFilterUserResults() {
+    if (!phFilterUserResults) return;
+    const q = (phFilterUserSearch ? phFilterUserSearch.value : '').trim().toLowerCase();
+    const names = filterUserNames().filter(function (n) {
+      return !q || n.toLowerCase().includes(q);
+    });
+    phFilterUserResults.innerHTML = '';
+    if (!names.length) {
+      const empty = document.createElement('p');
+      empty.className = 'ph-filter-user-picker-empty';
+      empty.textContent = 'Sin usuarios';
+      phFilterUserResults.appendChild(empty);
+      return;
+    }
+    names.forEach(function (name) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ph-filter-user-picker-row';
+      btn.setAttribute('role', 'option');
+      btn.textContent = name;
+      btn.addEventListener('click', function () {
+        if (phFilterUserInput) phFilterUserInput.value = name;
+        paintFilterUserLabel();
+        if (phFilterUserPanel) phFilterUserPanel.hidden = true;
+        if (phFilterUserBtn) phFilterUserBtn.setAttribute('aria-expanded', 'false');
+      });
+      phFilterUserResults.appendChild(btn);
+    });
+  }
+
+  function populateFilterUserDatalist() {
+    paintFilterUserLabel();
   }
 
   function syncFilterPresetButtons() {
@@ -1019,6 +1080,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function fillFilterModalFromState() {
     if (phFilterUserInput) phFilterUserInput.value = phAdvFilter.user || '';
+    if (phFilterUserSearch) phFilterUserSearch.value = '';
+    paintFilterUserLabel();
     if (phFilterTextInput) phFilterTextInput.value = phAdvFilter.text || '';
     syncFilterPresetButtons();
   }
@@ -1110,6 +1173,33 @@ document.addEventListener('DOMContentLoaded', function() {
     phFilterModal.addEventListener('click', function (ev) {
       if (ev.target === phFilterModal) closePhFilterModal();
     });
+  }
+  if (phFilterUserBtn && phFilterUserPanel) {
+    phFilterUserBtn.addEventListener('click', function () {
+      const open = phFilterUserPanel.hidden;
+      phFilterUserPanel.hidden = !open;
+      phFilterUserBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        if (phFilterUserSearch) phFilterUserSearch.value = '';
+        renderFilterUserResults();
+        if (phFilterUserSearch) phFilterUserSearch.focus();
+      }
+    });
+  }
+  if (phFilterUserSearch) {
+    phFilterUserSearch.addEventListener('input', renderFilterUserResults);
+  }
+  if (phFilterUserResults) {
+    const clearUser = document.createElement('button');
+    clearUser.type = 'button';
+    clearUser.className = 'ph-filter-user-picker-clear';
+    clearUser.textContent = 'Todos los usuarios';
+    clearUser.addEventListener('click', function () {
+      if (phFilterUserInput) phFilterUserInput.value = '';
+      paintFilterUserLabel();
+      if (phFilterUserPanel) phFilterUserPanel.hidden = true;
+    });
+    phFilterUserResults.parentNode.insertBefore(clearUser, phFilterUserResults);
   }
   phFilterPresetBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -1285,7 +1375,7 @@ document.addEventListener('DOMContentLoaded', function() {
         p.className = 'purchase-licencias-empty';
         p.textContent = 'No hay resúmenes guardados para este período.';
         modalBody.appendChild(p);
-        if (copyActions) copyActions.setAttribute('hidden', '');
+        setCopyShown(false);
         if (copyBuf) copyBuf.value = '';
         return;
       }
@@ -1323,10 +1413,7 @@ document.addEventListener('DOMContentLoaded', function() {
         modalBody.appendChild(wrap);
       });
       const text = buildCopyText(list);
-      if (copyActions) {
-        if (text) copyActions.removeAttribute('hidden');
-        else copyActions.setAttribute('hidden', '');
-      }
+      setCopyShown(!!text);
       if (copyBuf) copyBuf.value = text;
     }
 
@@ -1361,7 +1448,7 @@ document.addEventListener('DOMContentLoaded', function() {
     modalBody.innerHTML = '';
 
     if (!servicios.length) {
-      if (copyActions) copyActions.setAttribute('hidden', '');
+      setCopyShown(false);
       if (copyBuf) copyBuf.value = '';
       const p = document.createElement('p');
       p.className = 'purchase-licencias-empty';
@@ -1394,7 +1481,7 @@ document.addEventListener('DOMContentLoaded', function() {
       totalRow.innerHTML = '<strong>Total:</strong> ' + String(totalVentas);
       modalBody.appendChild(totalRow);
       const copyText = copyLines.join('\n') + '\nTotal: ' + String(totalVentas);
-      if (copyActions) copyActions.removeAttribute('hidden');
+      setCopyShown(true);
       if (copyBuf) copyBuf.value = copyText;
     }
 

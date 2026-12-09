@@ -6,7 +6,7 @@
 {% block head %}
 <meta name="csrf_token" content="{{ csrf_token() }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_permissions.css') }}?v=20261207-permisos-ancho">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_permissions.css') }}?v=20261208-rol-junto">
 <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
 {% endblock %}
 
@@ -156,6 +156,7 @@
         <input
           type="search"
           id="bulkAddEmailsUserSearch"
+          name="bulkAddEmailsUserSearch"
           placeholder="Buscar usuario o nombre..."
           class="d-block w-100 mb-05 search-users-input-flex"
           autocomplete="off"
@@ -168,6 +169,7 @@
       <label for="bulkAddEmailsInput" class="sr-only">Correos a añadir</label>
       <textarea
         id="bulkAddEmailsInput"
+        name="bulkAddEmailsInput"
         rows="4"
         placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@ejemplo.com, correo2@ejemplo.com..."
         class="d-block mb-05 w-100"
@@ -182,6 +184,7 @@
       <label for="bulkDeleteEmailsInput" class="sr-only">Correos a eliminar</label>
       <textarea
         id="bulkDeleteEmailsInput"
+        name="bulkDeleteEmailsInput"
         rows="4"
         placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@test.com, correo2@test.com..."
         class="d-block mb-05 w-100 usuarios-bulk-emails-field usuarios-bulk-delete-field"
@@ -210,6 +213,7 @@
         <input
           type="search"
           id="userSearchInput"
+          name="userSearchInput"
           placeholder="Buscar usuario..."
           class="flex-grow-1"
           autocomplete="off"
@@ -217,7 +221,7 @@
       </form>
       <div>
         <label for="showUserCount" class="sr-only">Mostrar cantidad usuarios</label>
-        <select id="showUserCount" class="form-select usuarios-per-page-select" autocomplete="off">
+        <select id="showUserCount" name="showUserCount" class="form-select usuarios-per-page-select" autocomplete="off">
           <option value="5">5</option>
           <option value="10">10</option>
           <option value="20">20</option>
@@ -242,6 +246,7 @@
           <input
             type="text"
             id="newUserFullName"
+            name="newUserFullName"
             placeholder="Nombre completo"
             class="flex-grow-1 create-user-field"
             autocomplete="name"
@@ -250,6 +255,7 @@
           <input
             type="tel"
             id="newUserPhone"
+            name="newUserPhone"
             placeholder="Teléfono (+57 xxx xxx xxxx)"
             pattern="\+\d{1,3} ?\d{6,14}"
             class="flex-grow-1 create-user-field"
@@ -263,6 +269,7 @@
           <input
             type="email"
             id="newUserEmail"
+            name="newUserEmail"
             placeholder="Correo electrónico"
             class="flex-grow-1 create-user-field"
             autocomplete="email"
@@ -284,6 +291,7 @@
           <input
             type="text"
             id="newUsername"
+            name="newUsername"
             placeholder="Usuario"
             class="flex-grow-1 create-user-field"
             autocomplete="username"
@@ -294,6 +302,7 @@
             <input
               type="password"
               id="newUserPassword"
+              name="newUserPassword"
               placeholder="Contraseña"
               class="input-password-short create-user-field"
               autocomplete="new-password"
@@ -309,13 +318,11 @@
 
         <!-- FILA 2: Checkbox + Color + Botón Crear -->
         <div class="d-flex align-items-center justify-content-center flex-wrap gap-05 mb-1 create-user-options-row">
-          <label class="create-user-option-item" for="newUserCanSearchAny">
-            <input
-              type="checkbox"
-              id="newUserCanSearchAny"
-              name="newUserCanSearchAny"
-            >
-            <span>Consultar Sin Restricciones</span>
+          <label class="create-user-option-item" for="newUserGlobalRole">
+            <span>Rol</span>
+            <select id="newUserGlobalRole" name="newUserGlobalRole" class="perm-user-role-select">
+              <option value="">Opcional</option>
+            </select>
           </label>
 
           <button type="submit" class="btn-blue" id="createUserBtn">Crear Usuario</button>
@@ -334,7 +341,7 @@
   class="popup-base popup-medium"
 >
   <form id="editUserForm">
-    <input type="hidden" id="editUserId">
+    <input type="hidden" id="editUserId" name="editUserId">
 
     <div class="edit-user-field">
       <label for="editUserFullName">Nombre</label>
@@ -441,13 +448,28 @@
       <label for="editUserCanManage2FAEmails">Puede gestionar 2FA por correo</label>
     </div>
 
+    <div class="mb-05">
+      <input type="checkbox" id="editUserUniqueAllowedEmails" name="editUserUniqueAllowedEmails">
+      <label for="editUserUniqueAllowedEmails">Correos únicos para este usuario</label>
+      <button type="button" class="btn-panel btn-blue admin-global-api-info-btn unique-emails-info-btn" title="Qué hace correos únicos" aria-label="Información sobre correos únicos" aria-controls="uniqueAllowedEmailsInfoModal" aria-haspopup="dialog">
+        <i class="fas fa-info-circle" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="edit-user-field">
+      <label for="editUserGlobalRole">Rol</label>
+      <select id="editUserGlobalRole" name="editUserGlobalRole">
+        <option value="">Opcional</option>
+      </select>
+    </div>
+
     <div class="edit-user-field">
       <label for="editUserSupportChat">Soporte chat</label>
       <select id="editUserSupportChat" name="editUserSupportChat">
         <option value="">------------</option>
-        <option value="soporte">soporte</option>
-        <option value="chat">chat</option>
-        <option value="chat-sub">chat y sub-usuarios</option>
+        <option value="soporte">chat soporte</option>
+        <option value="chat">chat usuario</option>
+        <option value="chat-sub">chat con sub-usuarios</option>
       </select>
     </div>
 
@@ -468,12 +490,28 @@
 <!-- Overlay para cerrar el popup al hacer clic fuera -->
 <div id="editUserOverlay" class="popup-overlay popup-overlay-hidden"></div>
 
+<div id="uniqueAllowedEmailsInfoModal" class="popup-base popup-small popup-hide" role="dialog" aria-modal="true" aria-labelledby="uniqueAllowedEmailsInfoTitle" hidden>
+  <button type="button" id="closeUniqueAllowedEmailsInfoBtn" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
+  <h4 id="uniqueAllowedEmailsInfoTitle" class="mt-0 mb-1 text-center">
+    <i class="fas fa-info-circle" aria-hidden="true"></i> Correos únicos
+  </h4>
+  <div class="mb-1 text-left text-small unique-emails-info-body">
+    <p class="mb-05"><strong>Qué hace:</strong> si está marcado, los correos que añadas <strong>manualmente</strong> a este usuario no pueden compartirse con otros clientes (usuarios principales).</p>
+    <p class="mb-05"><strong>Al añadir manualmente:</strong> si otro cliente ya tiene ese correo, se le quita de inmediato y queda solo en este usuario (el más reciente que lo toma).</p>
+    <p class="mb-05"><strong>Licencias:</strong> no aplica. Los correos que entran o salen por Licencias se gestionan aparte y no usan esta exclusividad.</p>
+    <p class="mb-0"><strong>Sub-usuarios:</strong> un sub-usuario sí puede tener el correo si su padre lo tiene.</p>
+  </div>
+  <div class="d-flex justify-content-center">
+    <button type="button" class="btn-panel btn-red" id="okUniqueAllowedEmailsInfoBtn">Cancelar</button>
+  </div>
+</div>
+
 {% include 'includes/admin_tools_modal.html' %}
 
 <script src="{{ url_for('static', filename='js/admin_tools_modal.js') }}?v=20261207-herramientas-editar"></script>
-<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261207-herramientas-editar"></script>
-<script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261207-soporte-boton" defer></script>
-<script src="{{ url_for('static', filename='js/admin_global_roles.js') }}?v=20261207-roles-globales" defer></script>
+<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261208-rol-junto"></script>
+<script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261208-rol-junto" defer></script>
+<script src="{{ url_for('static', filename='js/admin_global_roles.js') }}?v=20261207-icono-usuarios" defer></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>

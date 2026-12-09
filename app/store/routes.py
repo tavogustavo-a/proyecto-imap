@@ -108,6 +108,16 @@ def public_store_products_query():
     return q
 
 
+def _drop_products_hidden_in_global_store(products):
+    """Quita los que tienen Ver en tienda apagado en Productos globales."""
+    from app.store.global_roles import store_hidden_product_ids
+
+    hidden = store_hidden_product_ids()
+    if not hidden:
+        return list(products or [])
+    return [p for p in (products or []) if getattr(p, 'id', None) not in hidden]
+
+
 def _store_dt_iso_utc_z(dt):
     """Serializa datetime del ORM como ISO UTC acabado en Z (instante bien interpretado por JS).
 
@@ -1238,46 +1248,31 @@ def _save_proveedor_inventory_on_user(
 
 
 def _user_puede_tener_deuda_effective(user_obj):
-    """Puede comprar con saldo negativo. Los sub-usuarios solo gastan su propio saldo recargado."""
+    """Todos los usuarios principales pueden deber hasta su límite. Sin límite, el tope es 0."""
     if not user_obj:
         return False
     if getattr(user_obj, 'parent_id', None):
         return False
-    up_self = user_obj.user_prices if isinstance(user_obj.user_prices, dict) else {}
-    return bool(up_self.get('puede_tener_deuda'))
+    return True
 
 
 def _user_debt_limit_effective(user_obj, currency):
     """
-    Monto máximo de deuda (saldo negativo) en USD o COP.
-    None = sin tope configurado (comportamiento anterior).
+    Monto máximo de deuda en USD o COP.
+    Si no hay límite guardado, el tope es 0: no se puede pasar de saldo 0.
     """
-    if not user_obj or not _user_puede_tener_deuda_effective(user_obj):
+    if not user_obj or getattr(user_obj, 'parent_id', None):
         return None
     cur = str(currency or '').strip().lower()
     key = 'limite_deuda_usd' if cur == 'usd' else 'limite_deuda_cop'
-
-    def _limit_from_prices(up):
-        if not isinstance(up, dict) or not up.get('puede_tener_deuda'):
-            return None
-        raw = up.get(key)
-        if raw is None or raw == '':
-            return None
-        try:
-            return max(0.0, float(raw))
-        except (TypeError, ValueError):
-            return None
-
     up_self = user_obj.user_prices if isinstance(user_obj.user_prices, dict) else {}
-    lim = _limit_from_prices(up_self)
-    if lim is not None:
-        return lim
-    if getattr(user_obj, 'parent_id', None):
-        parent = User.query.get(user_obj.parent_id)
-        if parent:
-            up_p = parent.user_prices if isinstance(parent.user_prices, dict) else {}
-            return _limit_from_prices(up_p)
-    return None
+    raw = up_self.get(key)
+    if raw is None or raw == '':
+        return 0.0
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _store_prepaid_debt_limit_error(user_obj, total_cop, total_usd):
@@ -1349,7 +1344,10 @@ def _license_account_auto_renewal_charge_blocked(billing_user, lic, extra_pendin
     if tipo not in ('USD', 'COP'):
         # Sin moneda configurada no se puede saber de qué wallet cobrar.
         return True, 'sin_tipo_precio'
-    if not _user_puede_tener_deuda_effective(billing_user):
+    lim_gate = _user_debt_limit_effective(
+        billing_user, 'usd' if tipo == 'USD' else 'cop'
+    )
+    if lim_gate is None or lim_gate <= 1e-9:
         if tipo == 'USD':
             prepaid = float(getattr(billing_user, 'saldo_usd', 0) or 0)
         else:
@@ -1386,7 +1384,10 @@ def _apply_license_account_auto_renewal_charge(billing_user, lic):
     tipo = str(up.get('tipo_precio') or '').strip().upper()
     if tipo not in ('USD', 'COP'):
         return False, 'sin_tipo_precio'
-    if not _user_puede_tener_deuda_effective(billing_user):
+    lim_gate = _user_debt_limit_effective(
+        billing_user, 'usd' if tipo == 'USD' else 'cop'
+    )
+    if lim_gate is None or lim_gate <= 1e-9:
         if tipo == 'USD':
             billing_user.saldo_usd = float(getattr(billing_user, 'saldo_usd', 0) or 0) - unit
         else:
@@ -1491,7 +1492,7 @@ def _record_portal_renewal_blocked_activity(
 USER_LIC_CADUCIDAD_VIEW_MAX_DAYS = 5
 
 # Cache bust único: Admin Licencias + portal /licencias (evita CSS/JS mezclados en producción).
-LICENCIAS_STATIC_VERSION = '20261204-cop-label3'
+LICENCIAS_STATIC_VERSION = '20261208-archivados-notas'
 
 
 def _billing_user_for_store_debt_limit(user_obj):
@@ -2196,10 +2197,9 @@ def catalog_products_for_store_user(user):
                     products = []
             else:
                 products = public_store_products_query().order_by(Product.name).all()
-            for p in products:
-                d = parent_descuentos_productos.get(str(p.id)) or parent_descuentos_productos.get(int(p.id)) or {}
-                p.discount_cop_extra = d.get('cop', 0)
-                p.discount_usd_extra = d.get('usd', 0)
+            products = _drop_products_hidden_in_global_store(products)
+            from app.store.global_roles import apply_role_prices
+            apply_role_prices(products)
             from app.store.subuser_catalog import filter_and_price_catalog_for_subuser
 
             products = filter_and_price_catalog_for_subuser(
@@ -2230,10 +2230,9 @@ def catalog_products_for_store_user(user):
                 products = []
         else:
             products = public_store_products_query().order_by(Product.name).all()
-        for p in products:
-            d = descuentos_productos.get(str(p.id)) or descuentos_productos.get(int(p.id)) or {}
-            p.discount_cop_extra = d.get('cop', 0)
-            p.discount_usd_extra = d.get('usd', 0)
+        products = _drop_products_hidden_in_global_store(products)
+        from app.store.global_roles import apply_role_prices
+        apply_role_prices(products)
     return products, tipo_precio_effective
 
 
@@ -2326,7 +2325,9 @@ def store_front():
     # Filtrar productos según el tipo_precio del usuario o del padre si es sub-usuario
     tipo_precio_store = 'usd'
     if username == admin_user:
-        products = public_store_products_query().order_by(Product.name).all()
+        products = _drop_products_hidden_in_global_store(
+            public_store_products_query().order_by(Product.name).all()
+        )
     elif user:
         products, tipo_precio_store = catalog_products_for_store_user(user)
         tipo_precio_store = (tipo_precio_store or 'USD').lower()
@@ -2810,7 +2811,7 @@ def get_or_create_role_for_user(user_id):
     Redirige a la página de edición de productos del usuario.
     Los roles ya no se usan, ahora se gestionan productos directamente por usuario.
     """
-    return redirect(url_for('admin_bp.edit_user_products', user_id=user_id))
+    return redirect(url_for('admin_bp.usuarios_page'))
 
 
 @store_bp.route('/admin/herramientas')
@@ -3278,6 +3279,8 @@ def update_api(api_id):
     
     # Vincular usuarios
     user_ids = request.form.getlist('user_ids')
+    from app.store.global_roles import freeze_role_user_links
+    user_ids = freeze_role_user_links(user_ids, list(api.users))
     if user_ids:
         users_to_link = User.query.filter(User.id.in_(user_ids)).all()
         api.users = users_to_link
@@ -3320,6 +3323,7 @@ def get_api_users(api_id):
             'id': user.id,
             'username': user.username,
         'name': user.full_name or '',
+        'role_locked': user.global_role_id is not None,
     } for user in users_for_page]
     
     linked_user_ids = {user.id for user in api.users}
@@ -3445,6 +3449,8 @@ def edit_youtube_listing(listing_id):
         
         user_ids_str = request.form.getlist('user_ids')
         user_ids = [int(uid) for uid in user_ids_str if uid.isdigit()]
+        from app.store.global_roles import freeze_role_user_links
+        user_ids = freeze_role_user_links(user_ids, list(listing.users))
         
         listing.users = User.query.filter(User.id.in_(user_ids)).all() if user_ids else []
         listing.is_public = request.form.get('is_public') in ('1', 'on', 'true', 'yes')
@@ -3527,7 +3533,8 @@ def get_youtube_listing_users(listing_id):
         users_data = [{
             'id': user.id,
             'username': user.username,
-            'full_name': user.full_name or ''
+            'full_name': user.full_name or '',
+            'role_locked': user.global_role_id is not None
         } for user in users]
         
         linked_user_ids = [user.id for user in listing.users]
@@ -3551,7 +3558,8 @@ def get_youtube_listing_users(listing_id):
     users_data = [{
         'id': user.id,
         'username': user.username,
-        'full_name': user.full_name or ''
+        'full_name': user.full_name or '',
+        'role_locked': user.global_role_id is not None
     } for user in pagination.items]
     
     linked_user_ids = [user.id for user in listing.users]
@@ -3902,9 +3910,11 @@ def edit_tool(tool_id):
         tool.is_public = request.form.get('is_public') in ('1', 'on', 'true', 'yes')
         user_ids_str = request.form.getlist('user_ids')
         user_ids = [int(uid) for uid in user_ids_str]
+        from app.store.global_roles import freeze_role_user_links
+        current_linked_users = tool.usuarios_vinculados.all()
+        user_ids = freeze_role_user_links(user_ids, current_linked_users)
 
         # Desvincular usuarios que ya no están seleccionados
-        current_linked_users = tool.usuarios_vinculados.all()
         for user in current_linked_users:
             if user.id not in user_ids and user.username != admin_username:
                 tool.usuarios_vinculados.remove(user)
@@ -4017,7 +4027,8 @@ def get_tool_users(tool_id):
         users_data = [{
             'id': user.id,
             'username': user.username,
-            'full_name': user.full_name or ''
+            'full_name': user.full_name or '',
+            'role_locked': user.global_role_id is not None
         } for user in users]
         
         linked_user_ids = [user.id for user in tool.usuarios_vinculados.all()]
@@ -4044,7 +4055,8 @@ def get_tool_users(tool_id):
     users_data = [{
         'id': user.id,
         'username': user.username,
-        'full_name': user.full_name or ''
+        'full_name': user.full_name or '',
+        'role_locked': user.global_role_id is not None
     } for user in pagination.items]
     
     linked_user_ids = [user.id for user in tool.usuarios_vinculados.all()]
@@ -4167,6 +4179,8 @@ def edit_html(html_id):
         
         user_ids_str = request.form.getlist('user_ids')
         user_ids = [int(uid) for uid in user_ids_str]
+        from app.store.global_roles import freeze_role_user_links
+        user_ids = freeze_role_user_links(user_ids, list(html.users))
 
         # Desvincular y vincular usuarios
         if user_ids:
@@ -4259,7 +4273,8 @@ def get_html_users(html_id):
         users_data = [{
             'id': user.id,
             'username': user.username,
-            'full_name': user.full_name or ''
+            'full_name': user.full_name or '',
+            'role_locked': user.global_role_id is not None
         } for user in users]
         
         linked_user_ids = [user.id for user in html.users]
@@ -4286,7 +4301,8 @@ def get_html_users(html_id):
     users_data = [{
         'id': user.id,
         'username': user.username,
-        'full_name': user.full_name or ''
+        'full_name': user.full_name or '',
+        'role_locked': user.global_role_id is not None
     } for user in pagination.items]
     
     linked_user_ids = [user.id for user in html.users]
@@ -5412,6 +5428,16 @@ def admin_proveedores_anadir_fuera():
     )
 
 
+@store_bp.route('/admin/cambios-plataformas', endpoint='admin_cambios_plataformas')
+@admin_required
+def admin_cambios_plataformas():
+    """Plantilla admin: Cambios de plataformas (contenido pendiente)."""
+    return render_template(
+        'admin_cambios_plataformas.html',
+        title='Cambios de plataformas',
+    )
+
+
 @store_bp.route('/admin/panel-bemovil', endpoint='admin_panel_bemovil')
 @admin_required
 def admin_panel_bemovil():
@@ -5759,7 +5785,19 @@ def admin_support():
         User.username != admin_user,
         User.parent_id.is_(None)
     ).order_by(User.username).all()
-    return render_template('chatsoporte.html', title="Chat Soporte", users=users, current_user=current_user, user_has_worksheet_access=user_has_worksheet_access, ADMIN_USER=admin_user, User=User, is_support_user=False)
+    from app.store.chatbot_knowledge import ensure_default_knowledge, list_sources
+    ensure_default_knowledge(current_app)
+    return render_template(
+        'chatsoporte.html',
+        title="Chat Soporte",
+        users=users,
+        current_user=current_user,
+        user_has_worksheet_access=user_has_worksheet_access,
+        ADMIN_USER=admin_user,
+        User=User,
+        is_support_user=False,
+        knowledge_sources=list_sources(current_app),
+    )
 
 @store_bp.route('/support/dashboard')
 @chat_access_required
@@ -6171,7 +6209,9 @@ def _store_user_catalog_payload_for_session_user():
         return None, (jsonify({'success': False, 'error': 'Usuario no encontrado'}), 404)
     admin_username = current_app.config.get('ADMIN_USER', 'admin')
     if user.username == admin_username:
-        rows = public_store_products_query().order_by(Product.name).all()
+        rows = _drop_products_hidden_in_global_store(
+            public_store_products_query().order_by(Product.name).all()
+        )
         products_map = {}
         ids = []
         for p in rows:
@@ -6243,7 +6283,9 @@ def api_user_store_catalog_stream():
                     break
                 admin_username = current_app.config.get('ADMIN_USER', 'admin')
                 if user.username == admin_username:
-                    rows = public_store_products_query().order_by(Product.name).all()
+                    rows = _drop_products_hidden_in_global_store(
+                        public_store_products_query().order_by(Product.name).all()
+                    )
                     products_map = {}
                     ids = []
                     for p in rows:
@@ -6729,6 +6771,8 @@ def _procesar_pago_core():
 
     # --- Precio y moneda SIEMPRE del servidor: se ignora lo que mande el navegador ---
     productos_catalogo, tipo_catalogo = catalog_products_for_store_user(user)
+    from app.store.global_roles import store_hidden_product_ids
+    _hidden_store_ids = store_hidden_product_ids()
     catalogo_por_id = {}
     for _cp in productos_catalogo:
         try:
@@ -6775,8 +6819,13 @@ def _procesar_pago_core():
                     }
                 ), 400
             _prod_srv = Product.query.get(_pid)
-            if not _prod_srv:
-                return jsonify({'success': False, 'error': 'Producto no válido en el pedido'}), 400
+            if (
+                not _prod_srv
+                or not _prod_srv.enabled
+                or _pid in _hidden_store_ids
+                or _pid in _product_ids_with_archived_license()
+            ):
+                return jsonify({'success': False, 'error': 'Producto no disponible.'}), 400
         try:
             _final_cop = max(
                 0.0,
@@ -7703,6 +7752,9 @@ def api_product_reservar(product_id):
     archived = _product_ids_with_archived_license()
     if int(product_id) in archived:
         return jsonify({'success': False, 'error': 'Producto no disponible.'}), 404
+    from app.store.global_roles import store_hidden_product_ids
+    if int(product_id) in store_hidden_product_ids():
+        return jsonify({'success': False, 'error': 'Producto no disponible.'}), 404
 
     from app.store.product_reservations import _pricing_root_user
 
@@ -7833,6 +7885,9 @@ def api_product_reservar_otro_dia(product_id):
         return jsonify({'success': False, 'error': 'Producto no disponible.'}), 404
     archived = _product_ids_with_archived_license()
     if int(product_id) in archived:
+        return jsonify({'success': False, 'error': 'Producto no disponible.'}), 404
+    from app.store.global_roles import store_hidden_product_ids
+    if int(product_id) in store_hidden_product_ids():
         return jsonify({'success': False, 'error': 'Producto no disponible.'}), 404
 
     # Acceso al producto sin cargar todo el catálogo (precios/descuentos van en create_*).
@@ -8489,8 +8544,6 @@ def _renewal_release_all_reservations_for_user(user_id):
     for acc in rows:
         acc.renewal_reserved_user_id = None
         acc.renewal_reserved_at = None
-    if rows:
-        db.session.commit()
     return len(rows)
 
 
@@ -8537,7 +8590,23 @@ def _lookup_store_renewal_accounts(emails):
     _ensure_license_account_renewal_reserve_columns()
     viewer_uid = session.get('user_id')
     archived_pids = _product_ids_with_archived_license()
-    public_pids = {p.id for p in public_store_products_query().all()}
+    public_pids = {
+        p.id
+        for p in _drop_products_hidden_in_global_store(public_store_products_query().all())
+    }
+    viewer = User.query.get(viewer_uid) if viewer_uid else None
+    if viewer is not None:
+        from app.store.product_reservations import _pricing_root_user
+        root = _pricing_root_user(viewer)
+        up = getattr(root, 'user_prices', None) if root else None
+        if isinstance(up, dict) and 'productos_permitidos' in up:
+            allowed_ids = set()
+            for raw_pid in up.get('productos_permitidos') or []:
+                try:
+                    allowed_ids.add(int(raw_pid))
+                except (TypeError, ValueError):
+                    continue
+            public_pids &= allowed_ids
     renewable = []
     rejected = []
 
@@ -12509,33 +12578,16 @@ def _chatbot_respuestas_user_allowed(user_obj):
 
 @store_bp.route('/chatbot-respuestas')
 def chatbot_respuestas_page():
-    """Asistente para agentes: dudas sobre tienda, licencias, códigos (voz + texto)."""
+    """La pantalla quedó al final de Chat de Soporte."""
     if not session.get('logged_in'):
         flash('Debes iniciar sesión.', 'warning')
         return redirect(url_for('user_auth_bp.login'))
     user = User.query.get(session.get('user_id'))
-    if not user or not _chatbot_respuestas_user_allowed(user):
-        flash('No tienes acceso a esta herramienta.', 'warning')
-        return redirect(url_for('main_bp.home'))
-
-    from app.store.chatbot_context import build_identity
-    from app.store.chatbot_knowledge import ensure_default_knowledge, list_sources
-
-    ensure_default_knowledge(current_app)
-    identity = build_identity(current_app, user, session)
-    is_admin_user = bool(identity['is_admin'])
-    has_gemini = bool(os.getenv('GEMINI_API_KEY') or current_app.config.get('GEMINI_API_KEY'))
-    has_groq = bool(os.getenv('GROQ_API_KEY') or current_app.config.get('GROQ_API_KEY'))
-
-    return render_template(
-        'chatbot_respuestas.html',
-        current_user=user,
-        user_object=user,
-        is_admin=is_admin_user,
-        knowledge_sources=list_sources(current_app),
-        llm_gemini=has_gemini,
-        llm_groq=has_groq,
-    )
+    if user and getattr(user, 'is_support', False):
+        return redirect(url_for('store_bp.user_chat_soporte'))
+    if user and (user.username or '').lower() == (current_app.config.get('ADMIN_USER', 'admin') or '').lower():
+        return redirect(url_for('store_bp.admin_support'))
+    return redirect(url_for('store_bp.user_chat_soporte'))
 
 
 @store_bp.route('/api/chatbot-respuestas/ask', methods=['POST'])
@@ -16451,6 +16503,54 @@ def list_sms_configs():
         'last_selected_id': last_selected_id  # ID del último número seleccionado
     })
 
+@store_bp.route('/admin/sms-section-state', methods=['GET', 'POST'])
+@csrf_exempt_route
+@admin_required
+def sms_section_state():
+    """Estado abierto o cerrado de Números Android y Gestionar Números SMS."""
+    import json
+    from app.admin.site_settings import get_site_setting, set_site_setting
+
+    raw = get_site_setting('sms_section_collapsed', '') or ''
+    try:
+        state = json.loads(raw) if raw else {}
+    except Exception:
+        state = {}
+    if not isinstance(state, dict):
+        state = {}
+
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        section = data.get('section')
+        if section not in ('android', 'twilio'):
+            return jsonify({'success': False, 'message': 'Sección no válida'}), 400
+        state[section] = '1' if data.get('collapsed') else '0'
+        set_site_setting('sms_section_collapsed', json.dumps(state))
+
+    return jsonify({
+        'success': True,
+        'sections': {
+            'android': state.get('android', '0'),
+            'twilio': state.get('twilio', '0'),
+        },
+    })
+
+
+@store_bp.route('/admin/proyectos-propios-state', methods=['GET', 'POST'])
+@csrf_exempt_route
+@admin_required
+def proyectos_propios_state():
+    """Estado abierto o cerrado de Proyectos propios en la documentación de la API."""
+    from app.admin.site_settings import get_site_setting, set_site_setting
+
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        set_site_setting('proyectos_propios_collapsed', '1' if data.get('collapsed') else '0')
+
+    collapsed = (get_site_setting('proyectos_propios_collapsed', '') or '') == '1'
+    return jsonify({'success': True, 'collapsed': collapsed})
+
+
 @store_bp.route('/admin/android-sms-config', methods=['GET'])
 @admin_required
 def get_android_sms_config():
@@ -17364,6 +17464,45 @@ def delete_many_allowed_sms_numbers():
         db.session.commit()
         return jsonify({'success': True, 'message': f'{deleted_count} correo(s) eliminado(s).'})
     except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': 'Error al eliminar los correos.'}), 500
+
+@store_bp.route('/admin/sms/allowed-numbers/delete-from-all', methods=['POST'])
+@admin_required
+def delete_allowed_sms_numbers_from_all():
+    """Quita los correos indicados de todos los números SMS."""
+    import re
+    data = request.get_json() or {}
+    phone_numbers = data.get('phone_numbers', [])
+    if not phone_numbers:
+        return jsonify({'success': False, 'message': 'No se proporcionaron correos.'}), 400
+
+    email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+    all_numbers = []
+    for num in phone_numbers:
+        if not isinstance(num, str) or not num.strip():
+            continue
+        original = num.strip()
+        normalized = original.lower()
+        if not re.match(email_pattern, normalized):
+            if not normalized.startswith('+'):
+                normalized = '+' + normalized
+        all_numbers.extend([original, normalized])
+    all_numbers = list(set(all_numbers))
+    if not all_numbers:
+        return jsonify({'success': False, 'message': 'No hay correos válidos para eliminar.'}), 400
+
+    try:
+        deleted_count = AllowedSMSNumber.query.filter(
+            AllowedSMSNumber.phone_number.in_(all_numbers)
+        ).delete(synchronize_session=False)
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'deleted_count': deleted_count,
+            'message': f'Se eliminaron {deleted_count} correo(s) de todos los números SMS.',
+        })
+    except Exception:
         db.session.rollback()
         return jsonify({'success': False, 'message': 'Error al eliminar los correos.'}), 500
 

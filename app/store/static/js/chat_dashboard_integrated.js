@@ -1208,7 +1208,7 @@ async function deleteUserChat(userId) {
                 }
                 
                 if (chatTitle) {
-                    chatTitle.textContent = 'Selecciona un usuario para chatear';
+                    chatTitle.textContent = 'Selecciona un usuario';
                 }
                 // chatStatus no existe en el HTML
                 
@@ -3411,7 +3411,7 @@ function setupDashboardSocketIOEventListeners() {
             
             // Actualizar título
             if (chatTitle) {
-                chatTitle.textContent = 'Selecciona un usuario para chatear';
+                chatTitle.textContent = 'Selecciona un usuario';
             }
             
             // Limpiar estado del chat activo

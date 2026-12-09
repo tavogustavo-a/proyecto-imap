@@ -15,6 +15,62 @@ document.addEventListener('DOMContentLoaded', function() {
     let allUsers = [];
     let filteredUsers = [];
 
+    const supportUsersToggle = document.getElementById('supportUsersToggle');
+    const supportUsersBody = document.getElementById('supportUsersBody');
+    const supportUsersCollapsedKey = 'supportUsersCollapsed';
+
+    function supportUsersCsrf() {
+        const meta = document.querySelector('meta[name="csrf_token"]');
+        if (meta && meta.content) return meta.content;
+        const match = document.cookie.match(/(?:^|;\s*)_csrf=([^;]+)/);
+        return match ? decodeURIComponent(match[1]) : '';
+    }
+
+    function applySupportUsersCollapsed(collapsed) {
+        if (!supportUsersBody || !supportUsersToggle) return;
+        supportUsersBody.style.display = collapsed ? 'none' : '';
+        supportUsersToggle.classList.toggle('is-collapsed', collapsed);
+        supportUsersToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+
+    function saveSupportUsersCollapsed(collapsed) {
+        fetch('/api/list-page-sizes', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': supportUsersCsrf()
+            },
+            body: JSON.stringify({ key: supportUsersCollapsedKey, value: collapsed ? '1' : '0' })
+        }).catch(function () {});
+    }
+
+    if (supportUsersToggle && supportUsersBody) {
+        fetch('/api/list-page-sizes', {
+            credentials: 'same-origin',
+            headers: { 'X-CSRFToken': supportUsersCsrf() }
+        })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                const saved = data && data.sizes ? data.sizes[supportUsersCollapsedKey] : null;
+                applySupportUsersCollapsed(saved === '1');
+            })
+            .catch(function () {});
+
+        function toggleSupportUsers() {
+            const collapsed = supportUsersBody.style.display !== 'none';
+            applySupportUsersCollapsed(collapsed);
+            saveSupportUsersCollapsed(collapsed);
+        }
+        supportUsersToggle.addEventListener('click', toggleSupportUsers);
+        supportUsersToggle.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                toggleSupportUsers();
+            }
+        });
+    }
+
     // Inicio
     loadAllUsers();
 
@@ -169,9 +225,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const subusersCheckbox = document.querySelector(`.subusers-checkbox[data-user-id="${userId}"]`);
         if (subusersCheckbox) {
             subusersCheckbox.disabled = !chatEnabled;
-            if (!chatEnabled) {
-                subusersCheckbox.checked = false;
-            }
         }
     }
 

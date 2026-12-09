@@ -140,6 +140,7 @@ def _get_principal_users_data(admin_username):
             "color": usr.color, # Solo el color original
             "position": usr.position,
             "can_search_any": usr.can_search_any,
+            "global_role_id": usr.global_role_id,
             "can_create_subusers": usr.can_create_subusers,
             "can_add_own_emails": usr.can_add_own_emails if usr.can_add_own_emails is not None else False,
             "can_bulk_delete_emails": usr.can_bulk_delete_emails if usr.can_bulk_delete_emails is not None else False,
@@ -230,6 +231,16 @@ def search_users_ajax():
             "next_num": pagination.next_num,
         }
 
+    role_labels = {}
+    role_ids = {u.global_role_id for u in all_users if getattr(u, "global_role_id", None)}
+    if role_ids:
+        from app.store.global_roles import GlobalRole, ensure_global_roles_schema, read_role_settings
+        ensure_global_roles_schema()
+        for role in GlobalRole.query.filter(GlobalRole.id.in_(role_ids)).all():
+            settings = read_role_settings(role)
+            tipo = str(settings.get("tipo_precio") or "").strip().lower()
+            role_labels[role.id] = (role.name, tipo if tipo in ("usd", "cop") else "")
+
     data = []
     for u in all_users:
         # Los roles ya no se usan, ahora se gestiona directamente con tipo_precio en user_prices
@@ -248,6 +259,7 @@ def search_users_ajax():
             "color": u.color,
             "position": u.position,
             "can_search_any": u.can_search_any,
+            "global_role_id": u.global_role_id,
             "can_create_subusers": u.can_create_subusers,
             "can_add_own_emails": u.can_add_own_emails if u.can_add_own_emails is not None else False,
             "can_bulk_delete_emails": u.can_bulk_delete_emails if u.can_bulk_delete_emails is not None else False,
@@ -370,6 +382,17 @@ def create_user_ajax():
         )
         # Asignar can_search_any después de crear el objeto (como lo teníamos)
         new_user.can_search_any = bool(can_search_any)
+        raw_role = data.get("global_role_id")
+        if raw_role not in (None, "", 0, "0"):
+            from app.store.global_roles import GlobalRole, ensure_global_roles_schema
+            ensure_global_roles_schema()
+            try:
+                role_id = int(raw_role)
+            except (TypeError, ValueError):
+                return jsonify({"status": "error", "message": "El rol no es válido."}), 400
+            if GlobalRole.query.get(role_id) is None:
+                return jsonify({"status": "error", "message": "Ese rol no existe."}), 400
+            new_user.global_role_id = role_id
         
         db.session.add(new_user)
 
@@ -396,6 +419,13 @@ def create_user_ajax():
         for s in all_services:
             new_user.services_allowed.append(s)
 
+
+        if new_user.global_role_id:
+            from app.store.global_roles import GlobalRole
+            db.session.flush()
+            created_role = GlobalRole.query.get(new_user.global_role_id)
+            if created_role and created_role.tipo_ready and created_role.roles_ready:
+                _apply_global_role_settings(created_role, [new_user])
 
         # Commit único para todas las operaciones (crear usuario, añadir relaciones)
         db.session.commit()
@@ -688,6 +718,24 @@ def update_user_ajax():
         if "can_manage_2fa_emails" in data:
             user_to_update.can_manage_2fa_emails = bool(data.get("can_manage_2fa_emails"))
 
+        if "unique_allowed_emails" in data:
+            user_to_update.unique_allowed_emails = bool(data.get("unique_allowed_emails"))
+
+        if "global_role_id" in data:
+            from app.store.global_roles import GlobalRole, ensure_global_roles_schema
+            ensure_global_roles_schema()
+            raw_role = data.get("global_role_id")
+            if raw_role in (None, "", 0, "0"):
+                user_to_update.global_role_id = None
+            else:
+                try:
+                    role_id = int(raw_role)
+                except (TypeError, ValueError):
+                    return jsonify({"status": "error", "message": "El rol no es válido."}), 400
+                if GlobalRole.query.get(role_id) is None:
+                    return jsonify({"status": "error", "message": "Ese rol no existe."}), 400
+                user_to_update.global_role_id = role_id
+
         if "email_notify_enabled" in data and hasattr(user_to_update, 'email_notify_enabled'):
             user_to_update.email_notify_enabled = bool(data.get("email_notify_enabled"))
 
@@ -705,6 +753,14 @@ def update_user_ajax():
         from app.store.email_notify_prefs import user_has_valid_notify_email
         if hasattr(user_to_update, 'email_notify_enabled') and not user_has_valid_notify_email(user_to_update):
             user_to_update.email_notify_enabled = False
+
+        applied_role = None
+        if user_to_update.global_role_id:
+            from app.store.global_roles import GlobalRole
+            applied_role = GlobalRole.query.get(user_to_update.global_role_id)
+        role_owns_config = bool(applied_role and applied_role.tipo_ready and applied_role.roles_ready)
+        if role_owns_config:
+            new_can_sub = old_can_sub
 
         # --- INICIO: Lógica de Inicialización/Limpieza de Defaults ---
         if not old_can_sub and new_can_sub:
@@ -726,6 +782,8 @@ def update_user_ajax():
             for su in subusers:
                 db.session.delete(su)
         # --- FIN: Lógica de Inicialización/Limpieza --- 
+        if role_owns_config:
+            _apply_global_role_settings(applied_role, [user_to_update])
         db.session.commit()
         updated_users = _get_principal_users_data(admin_username)
         return jsonify({"status":"ok","users":updated_users}), 200
@@ -1415,11 +1473,95 @@ def update_user_rfs_ajax():
 
 # ============ FIN Manejo Regex/Filter Usuario Principal ============
 
+@admin_bp.route("/users/<int:user_id>/associated_products_ajax", methods=["GET", "POST"])
+@admin_required
+def associated_products_ajax(user_id):
+    """Ver en tienda por usuario. El precio lo pone Roles, sin descuento adicional."""
+    from app.store.models import Product
+    from sqlalchemy.orm.attributes import flag_modified
+
+    user = User.query.get(user_id)
+    if not user or user.parent_id is not None:
+        return jsonify({"status": "error", "message": "Usuario no encontrado."}), 404
+    prices = user.user_prices if isinstance(user.user_prices, dict) else {}
+    tipo = prices.get("tipo_precio")
+    if tipo not in ("USD", "COP"):
+        return jsonify({"status": "error", "message": "Activa USD o COP para asociar productos."}), 400
+    products = Product.query.filter_by(enabled=True).order_by(Product.name.asc()).all()
+    if "productos_permitidos" in prices:
+        allowed = set()
+        for pid in prices.get("productos_permitidos") or []:
+            try:
+                allowed.add(int(pid))
+            except (TypeError, ValueError):
+                continue
+    else:
+        allowed = {p.id for p in products}
+    if request.method == "GET":
+        return jsonify({
+            "status": "ok",
+            "username": user.username,
+            "products": [
+                {"id": p.id, "name": p.name, "visible": p.id in allowed}
+                for p in products
+            ],
+        })
+    if user.global_role_id:
+        return jsonify({"status": "error", "message": "Este usuario tiene rol. Los productos los define el rol."}), 400
+    data = request.get_json(silent=True) or {}
+    raw_ids = data.get("productos_permitidos") or []
+    valid_ids = {p.id for p in products}
+    chosen = []
+    for pid in raw_ids:
+        try:
+            ipid = int(pid)
+        except (TypeError, ValueError):
+            continue
+        if ipid in valid_ids:
+            chosen.append(ipid)
+    new_prices = dict(prices)
+    new_prices["productos_permitidos"] = chosen
+    try:
+        prev = int(new_prices.get("catalog_revision") or 0)
+    except (TypeError, ValueError):
+        prev = 0
+    new_prices["catalog_revision"] = prev + 1
+    user.user_prices = new_prices
+    flag_modified(user, "user_prices")
+    db.session.commit()
+    return jsonify({"status": "ok", "productos_permitidos": chosen})
+
+
 @admin_bp.route("/manage_permissions", methods=["GET"])
 @admin_required
 def manage_permissions_page():
     """La gestión quedó en Usuarios, siempre escondida hasta que se abre."""
     return redirect(url_for("admin_bp.usuarios_page"))
+
+
+@admin_bp.route("/api/user-global-role", methods=["POST"])
+@admin_required
+def set_user_global_role():
+    from app.store.global_roles import GlobalRole, ensure_global_roles_schema
+
+    ensure_global_roles_schema()
+    data = request.get_json(silent=True) or {}
+    user = User.query.get(data.get("user_id"))
+    if user is None:
+        return jsonify({"status": "error", "message": "Usuario no encontrado."}), 404
+    raw_role = data.get("global_role_id")
+    if raw_role in (None, "", 0, "0"):
+        user.global_role_id = None
+    else:
+        try:
+            role_id = int(raw_role)
+        except (TypeError, ValueError):
+            return jsonify({"status": "error", "message": "El rol no es válido."}), 400
+        if GlobalRole.query.get(role_id) is None:
+            return jsonify({"status": "error", "message": "Ese rol no existe."}), 400
+        user.global_role_id = role_id
+    db.session.commit()
+    return jsonify({"status": "ok", "global_role_id": user.global_role_id})
 
 
 @admin_bp.route("/api/global-roles", methods=["GET", "POST"])
@@ -1432,7 +1574,13 @@ def global_roles_api():
         roles = GlobalRole.query.order_by(GlobalRole.id.asc()).all()
         return jsonify({
             "status": "ok",
-            "roles": [{"id": role.id, "name": role.name} for role in roles],
+            "roles": [{
+                "id": role.id,
+                "name": role.name,
+                "tipo_ready": bool(role.tipo_ready),
+                "roles_ready": bool(role.roles_ready),
+                "ready": bool(role.tipo_ready) and bool(role.roles_ready),
+            } for role in roles],
         })
     data = request.get_json(silent=True) or {}
     name = (data.get("name") or "").strip()
@@ -1447,6 +1595,196 @@ def global_roles_api():
     db.session.add(role)
     db.session.commit()
     return jsonify({"status": "ok", "role": {"id": role.id, "name": role.name}})
+
+
+def _apply_global_role_settings(role, users):
+    """Copia la configuración del rol. Si cambia la moneda, liquida la deuda de licencias."""
+    import time
+    from flask import current_app
+    from sqlalchemy.orm.attributes import flag_modified
+    from app.store.global_roles import read_role_settings
+
+    settings = read_role_settings(role)
+    member_ids = []
+    for user in users:
+        if user is None or user.parent_id is not None:
+            continue
+        member_ids.append(user.id)
+        prices = dict(user.user_prices) if isinstance(user.user_prices, dict) else {}
+        old_tipo = str(prices.get('tipo_precio') or '').strip().upper()
+        if old_tipo not in ('USD', 'COP'):
+            old_tipo = ''
+        tipo = settings.get('tipo_precio')
+        if tipo in ('USD', 'COP') and old_tipo and tipo != old_tipo:
+            try:
+                saldo_lic = float(getattr(user, 'saldo', 0) or 0)
+            except (TypeError, ValueError):
+                saldo_lic = 0.0
+            if abs(saldo_lic) > 1e-9:
+                user.saldo = 0
+                current_app.logger.info(
+                    "rol %s cambia %s→%s usuario %s: saldo licencias %.2f liquidado a 0",
+                    getattr(role, 'name', role.id),
+                    old_tipo,
+                    tipo,
+                    user.username,
+                    saldo_lic,
+                )
+            if user.id:
+                from app.store.routes import _renewal_release_all_reservations_for_user
+                _renewal_release_all_reservations_for_user(user.id)
+            prices['tipo_precio_revision'] = int(time.time())
+        if tipo in ('USD', 'COP'):
+            prices['tipo_precio'] = tipo
+        for key in ('soporte_licencias', 'recarga_automatica', 'proveedor', 'reserva_otro_dia'):
+            if settings.get(key):
+                prices[key] = True
+            else:
+                prices.pop(key, None)
+        if settings.get('productos_permitidos') is not None:
+            prices['productos_permitidos'] = list(settings['productos_permitidos'])
+        user.user_prices = prices
+        flag_modified(user, 'user_prices')
+        old_sub = bool(user.can_create_subusers)
+        user.can_create_subusers = bool(settings.get('can_create_subusers'))
+        if not old_sub and user.can_create_subusers:
+            user.default_regexes_for_subusers = list(user.regexes_allowed or [])
+            user.default_filters_for_subusers = list(user.filters_allowed or [])
+    _sync_role_tool_access(settings, [user for user in users if user and user.id in set(member_ids)])
+
+
+def _sync_role_tool_access(settings, grant_users, revoke_users=None):
+    """Suma o quita usuarios en herramientas. La relación es dinámica: no se reemplaza la lista."""
+    if not settings or settings.get('tools') is None:
+        return
+    from app.store.models import ApiInfo, HtmlInfo, ToolInfo, YouTubeListing
+
+    selected = {(item['type'], int(item['id'])) for item in settings['tools']}
+    catalogs = (
+        ('tool', ToolInfo, 'usuarios_vinculados'),
+        ('html', HtmlInfo, 'users'),
+        ('youtube', YouTubeListing, 'users'),
+        ('api', ApiInfo, 'users'),
+    )
+    grant_users = [user for user in grant_users if user is not None]
+    revoke_users = [user for user in (revoke_users or []) if user is not None]
+    if not grant_users and not revoke_users:
+        return
+    for kind, model, attr in catalogs:
+        for resource in model.query.all():
+            rel = getattr(resource, attr)
+            linked = {user.id for user in rel.all()}
+            want = (kind, int(resource.id)) in selected
+            for user in grant_users:
+                if want and user.id not in linked:
+                    rel.append(user)
+                    linked.add(user.id)
+                elif not want and user.id in linked:
+                    rel.remove(user)
+                    linked.discard(user.id)
+            if want:
+                for user in revoke_users:
+                    if user.id in linked:
+                        rel.remove(user)
+                        linked.discard(user.id)
+
+
+@admin_bp.route("/api/global-roles/<int:role_id>/settings", methods=["GET", "POST"])
+@admin_required
+def global_role_settings_api(role_id):
+    import json
+    from app.store.global_roles import GlobalRole, ensure_global_roles_schema, read_role_settings
+
+    ensure_global_roles_schema()
+    role = GlobalRole.query.get(role_id)
+    if role is None:
+        return jsonify({"status": "error", "message": "Ese rol no existe."}), 404
+    if request.method == "GET":
+        return jsonify({"status": "ok", "settings": read_role_settings(role), "ready": bool(role.tipo_ready and role.roles_ready)})
+    data = request.get_json(silent=True) or {}
+    tipo = str(data.get("tipo_precio") or "").strip().upper()
+    if tipo not in ("USD", "COP"):
+        return jsonify({"status": "error", "message": "Elige USD o COP para guardar el rol."}), 400
+    settings = read_role_settings(role)
+    settings["tipo_precio"] = tipo
+    for key in ("soporte_licencias", "recarga_automatica", "proveedor", "reserva_otro_dia", "can_create_subusers"):
+        if key in data:
+            settings[key] = bool(data.get(key))
+    if data.get("productos_permitidos") is not None:
+        chosen = []
+        for pid in data.get("productos_permitidos") or []:
+            try:
+                chosen.append(int(pid))
+            except (TypeError, ValueError):
+                continue
+        settings["productos_permitidos"] = chosen
+    if data.get("tools") is not None:
+        tools = []
+        for item in data.get("tools") or []:
+            if not isinstance(item, dict):
+                continue
+            kind = str(item.get("type") or "").strip()
+            try:
+                rid = int(item.get("id"))
+            except (TypeError, ValueError):
+                continue
+            if kind:
+                tools.append({"id": rid, "type": kind})
+        settings["tools"] = tools
+    role.settings_json = json.dumps(settings)
+    role.tipo_ready = True
+    role.roles_ready = True
+    members = User.query.filter(User.global_role_id == role.id, User.parent_id.is_(None)).all()
+    _apply_global_role_settings(role, members)
+    db.session.commit()
+    return jsonify({"status": "ok", "settings": settings, "ready": True})
+
+
+@admin_bp.route("/api/global-roles/<int:role_id>/members", methods=["GET", "POST"])
+@admin_required
+def global_role_members_api(role_id):
+    from app.store.global_roles import GlobalRole, ensure_global_roles_schema
+
+    ensure_global_roles_schema()
+    role = GlobalRole.query.get(role_id)
+    if role is None:
+        return jsonify({"status": "error", "message": "Ese rol no existe."}), 404
+    admin_name = current_app.config.get("ADMIN_USER", "admin")
+    principals = (
+        User.query.filter(User.parent_id.is_(None), User.username != admin_name)
+        .order_by(User.username.asc())
+        .all()
+    )
+    if request.method == "GET":
+        return jsonify({
+            "status": "ok",
+            "users": [{
+                "id": user.id,
+                "username": user.username,
+                "checked": user.global_role_id == role.id,
+            } for user in principals],
+        })
+    data = request.get_json(silent=True) or {}
+    wanted = set()
+    for raw in data.get("user_ids") or []:
+        try:
+            wanted.add(int(raw))
+        except (TypeError, ValueError):
+            continue
+    allowed = {user.id: user for user in principals}
+    removed = [user for user in principals if user.global_role_id == role.id and user.id not in wanted]
+    for user in principals:
+        if user.id in wanted:
+            user.global_role_id = role.id
+        elif user.global_role_id == role.id:
+            user.global_role_id = None
+    chosen = [allowed[uid] for uid in wanted if uid in allowed]
+    if role.tipo_ready and role.roles_ready:
+        _apply_global_role_settings(role, chosen)
+        from app.store.global_roles import read_role_settings
+        _sync_role_tool_access(read_role_settings(role), [], removed)
+    db.session.commit()
+    return jsonify({"status": "ok", "count": len(chosen)})
 
 
 @admin_bp.route("/api/global-role-products", methods=["GET"])
@@ -1530,7 +1868,8 @@ def update_permissions_bulk_ajax():
             'can_manage_2fa_emails',
             'can_chat',
             'can_manage_subusers',
-            'is_support'
+            'is_support',
+            'unique_allowed_emails',
         ]
         
         updated_count = 0
@@ -1562,6 +1901,8 @@ def update_permissions_bulk_ajax():
             # Actualizar cada permiso válido
             for perm_key, perm_value in permissions.items():
                 if perm_key in valid_permissions:
+                    if perm_key == 'can_create_subusers' and user.global_role_id:
+                        continue
                     # Convertir a boolean
                     bool_value = bool(perm_value) if perm_value is not None else False
                     setattr(user, perm_key, bool_value)
@@ -1780,6 +2121,22 @@ def update_tools_resources_permissions_ajax():
             try:
                 # Obtener usuarios
                 users = User.query.filter(User.id.in_(user_ids)).all() if user_ids else []
+                from app.store.global_roles import freeze_role_user_links
+                current_linked = []
+                if resource_type == "tool":
+                    resource_lookup = ToolInfo.query.get(resource_id)
+                    current_linked = resource_lookup.usuarios_vinculados.all() if resource_lookup else []
+                elif resource_type == "html":
+                    resource_lookup = HtmlInfo.query.get(resource_id)
+                    current_linked = list(resource_lookup.users) if resource_lookup else []
+                elif resource_type == "youtube":
+                    resource_lookup = YouTubeListing.query.get(resource_id)
+                    current_linked = list(resource_lookup.users) if resource_lookup else []
+                elif resource_type == "api":
+                    resource_lookup = ApiInfo.query.get(resource_id)
+                    current_linked = list(resource_lookup.users) if resource_lookup else []
+                kept_ids = freeze_role_user_links(user_ids, current_linked)
+                users = User.query.filter(User.id.in_(kept_ids)).all() if kept_ids else []
                 
                 # Actualizar según el tipo de recurso
                 if resource_type == "tool":
@@ -1913,6 +2270,12 @@ def update_user_prices_ajax():
             if not user:
                 errors.append(f"Usuario {user_id} no encontrado")
                 continue
+            if user.global_role_id:
+                for locked_key in (
+                    'tipo_precio', 'soporte_licencias', 'recarga_automatica',
+                    'proveedor', 'reserva_otro_dia', 'productos_permitidos',
+                ):
+                    update_data.pop(locked_key, None)
             
             # Obtener tipo_precio a actualizar
             nuevo_tipo_precio = update_data.get("tipo_precio")
@@ -2469,14 +2832,6 @@ def update_user_debt_limit_ajax():
         if not user.user_prices:
             user.user_prices = {}
         new_user_prices = dict(user.user_prices) if user.user_prices else {}
-        if not new_user_prices.get("puede_tener_deuda"):
-            return jsonify(
-                {
-                    "status": "error",
-                    "message": "El usuario debe tener activo «Puede tener deuda».",
-                }
-            ), 400
-
         raw_lim = data.get("limite_deuda")
         key = "limite_deuda_usd" if currency == "USD" else "limite_deuda_cop"
         if raw_lim is None or raw_lim == "":
@@ -2510,168 +2865,9 @@ def update_user_debt_limit_ajax():
 @admin_bp.route("/users/<int:user_id>/edit_products", methods=["GET", "POST"])
 @admin_required
 def edit_user_products(user_id):
-    """
-    Edita los productos asociados a un usuario específico.
-    Los productos y descuentos se almacenan en user_prices.
-    """
-    from app.store.models import Product
-    
-    user = User.query.get_or_404(user_id)
-    
-    # Verificar que el usuario tenga tipo_precio configurado
-    tipo_precio = None
-    if user.user_prices and isinstance(user.user_prices, dict):
-        tipo_precio = user.user_prices.get('tipo_precio')
-    
-    if not tipo_precio or tipo_precio not in ['USD', 'COP']:
-        flash("El usuario debe tener un tipo de precio configurado (USD o COP) para gestionar productos asociados.", "warning")
-        return redirect(url_for('admin_bp.manage_permissions_page'))
-    
-    productos = Product.query.filter_by(enabled=True).order_by(Product.name).all()
-    
-    # Obtener productos permitidos y descuentos desde user_prices
-    productos_ids = []
-    descuentos_productos = {}
-    productos_permitidos_existe = False
-    
-    if user.user_prices and isinstance(user.user_prices, dict):
-        # Verificar si la clave 'productos_permitidos' existe (aunque esté vacía)
-        if 'productos_permitidos' in user.user_prices:
-            productos_permitidos_existe = True
-            productos_ids_raw = user.user_prices.get('productos_permitidos', [])
-            # Asegurar que los IDs sean enteros (pueden venir como strings desde JSON)
-            if productos_ids_raw:
-                productos_ids = [int(pid) for pid in productos_ids_raw if pid is not None and str(pid).strip() != '']
-        descuentos_productos = user.user_prices.get('descuentos_productos', {})
-    
-    # Si la clave 'productos_permitidos' NO existe en user_prices, marcar todos por defecto
-    # Si existe pero está vacía, mantenerla vacía (usuario explícitamente configuró que no quiere ver productos)
-    if not productos_permitidos_existe:
-        productos_ids = [p.id for p in productos]
-    
-    if request.method == 'POST':
-        if request.is_json:
-            data = request.get_json()
-            productos_permitidos = data.get('productos_permitidos', [])
-            descuentos_productos_data = data.get('descuentos_productos', {})
-            
-            # Validar que los productos existan y estén habilitados
-            productos_objs = Product.query.filter(
-                Product.id.in_(productos_permitidos),
-                Product.enabled == True
-            ).all()
-            
-            # Filtrar solo productos habilitados (no guardar productos deshabilitados)
-            productos_permitidos_enabled = [p.id for p in productos_objs]
-            
-            # Si hay productos que no existen o no están habilitados, solo guardar los válidos
-            if len(productos_permitidos_enabled) < len(productos_permitidos):
-                productos_permitidos = productos_permitidos_enabled
-            
-            # Un valor positivo descuenta. Un valor negativo suma al precio final.
-            descuentos_norm = {}
-            raw_disc = descuentos_productos_data if isinstance(descuentos_productos_data, dict) else {}
-            for raw_key, raw_val in raw_disc.items():
-                try:
-                    lid = int(raw_key)
-                except (TypeError, ValueError):
-                    continue
-                if lid <= 0:
-                    continue
-                entry = raw_val if isinstance(raw_val, dict) else {}
-                try:
-                    d_cop = round(float(entry.get('cop', 0) or 0), 2)
-                except (TypeError, ValueError):
-                    d_cop = 0.0
-                try:
-                    d_usd = round(float(entry.get('usd', 0) or 0), 2)
-                except (TypeError, ValueError):
-                    d_usd = 0.0
-                descuentos_norm[str(lid)] = {'cop': d_cop, 'usd': d_usd}
-            descuentos_productos_data = descuentos_norm
+    """La página se reemplazó por el modal de Usuarios."""
+    return redirect(url_for("admin_bp.usuarios_page"))
 
-            # Validar precios finales solo para productos que tienen descuentos configurados
-            errores = []
-            for prod in productos_objs:
-                cop = float(prod.price_cop)
-                usd = float(prod.price_usd)
-                d_extra = descuentos_productos_data.get(str(prod.id)) or {}
-                d_cop_extra = float(d_extra.get('cop', 0) or 0)
-                d_usd_extra = float(d_extra.get('usd', 0) or 0)
-                
-                # Solo validar si hay descuento configurado (mayor a 0)
-                if d_cop_extra > 0 or d_usd_extra > 0:
-                    if tipo_precio == 'COP':
-                        final_cop = round(cop - d_cop_extra, 2)
-                        if final_cop <= 0:
-                            errores.append(f"El precio final en COP para '{prod.name}' debe ser mayor a 0 (actual: {final_cop})")
-                    else:
-                        final_usd = round(usd - d_usd_extra, 2)
-                        if final_usd < 0.1:
-                            errores.append(f"El precio final en USD para '{prod.name}' debe ser mayor a 0.1 (actual: {final_usd})")
-            
-            if errores:
-                return jsonify({'status': 'error', 'message': ' | '.join(errores)}), 400
-            
-            # Actualizar user_prices (preservar tipo_precio y otros campos existentes)
-            if not user.user_prices:
-                user.user_prices = {}
-            
-            # Preservar tipo_precio y otros campos existentes
-            tipo_precio_existente = user.user_prices.get('tipo_precio')
-            
-            # Asegurar que los IDs sean enteros
-            productos_permitidos_int = [int(pid) for pid in productos_permitidos if pid is not None]
-            
-            # Crear un nuevo diccionario en lugar de modificar el existente (importante para SQLAlchemy)
-            new_user_prices = dict(user.user_prices) if user.user_prices else {}
-            
-            # Actualizar solo los campos necesarios, preservando el resto
-            new_user_prices['productos_permitidos'] = productos_permitidos_int
-            new_user_prices['descuentos_productos'] = descuentos_productos_data
-            try:
-                prev_cat_rev = int(new_user_prices.get('catalog_revision') or 0)
-            except (TypeError, ValueError):
-                prev_cat_rev = 0
-            new_user_prices['catalog_revision'] = prev_cat_rev + 1
-            
-            # Restaurar tipo_precio si existía
-            if tipo_precio_existente:
-                new_user_prices['tipo_precio'] = tipo_precio_existente
-            
-            # Asignar el nuevo diccionario completo
-            user.user_prices = new_user_prices
-            
-            # CRÍTICO: Indicar a SQLAlchemy que el campo JSON ha cambiado
-            from sqlalchemy.orm.attributes import flag_modified
-            flag_modified(user, 'user_prices')
-            
-            try:
-                db.session.commit()
-                return jsonify({
-                    'status': 'ok',
-                    'message': 'Productos asociados actualizados correctamente.',
-                    'catalog_revision': int(new_user_prices.get('catalog_revision') or 0),
-                    'productos_permitidos': productos_permitidos_int,
-                })
-            except Exception as e:
-                db.session.rollback()
-                current_app.logger.error(f"Error al guardar productos asociados del usuario: {e}", exc_info=True)
-                return jsonify({'status': 'error', 'message': f'Error al guardar: {str(e)}'}), 500
-        
-        return jsonify({'status': 'error', 'message': 'Petición inválida'}), 400
-    
-    # Asignar descuentos a los productos para mostrarlos en la plantilla
-    for p in productos:
-        d = descuentos_productos.get(str(p.id)) or descuentos_productos.get(int(p.id)) or {}
-        p.discount_cop_extra = d.get('cop', 0)
-        p.discount_usd_extra = d.get('usd', 0)
-    
-    return render_template('edit_user_products.html', 
-                          user=user, 
-                          productos=productos, 
-                          productos_ids=productos_ids,
-                          tipo_precio=tipo_precio)
 
 
 # --- NUEVAS RUTAS PARA APIs VINCULADAS (PROYECTOS) ---
@@ -2915,7 +3111,7 @@ def _apply_owner_api_token(owner, token):
     return token
 
 
-def _test_owner_api_binding(owner, token, kind="codes"):
+def _test_owner_api_binding(owner, token, kind="codes", match_user_token=True):
     """Comprueba usuario + IP (arriba) + token, sin llamar a la URL (ya es esta API)."""
     if not owner:
         return False, "Falta usuario dueño."
@@ -2936,6 +3132,9 @@ def _test_owner_api_binding(owner, token, kind="codes"):
         return False, (
             f"Vincula una IP a «{owner.username}» arriba para que pueda usar la API."
         )
+    if not match_user_token:
+        label = "Códigos" if kind == "codes" else "licencias"
+        return True, f"IP y token del proyecto listos para {label}."
     stored = (owner.master_token or "").strip()
     if stored and secrets.compare_digest(stored, token):
         label = "Códigos" if kind == "codes" else "licencias"
@@ -3001,7 +3200,7 @@ def _linked_project_payload(project):
         "url": project.url,
         "token": project.token,
         "enabled": project.enabled,
-        "ip": user_ips[-1] if user_ips else "",
+        "ip": (getattr(project, "linked_ip", None) or "").strip() or (user_ips[-1] if user_ips else ""),
         "product_code": (project.product_code or "") if product or project.product_code else "",
         "product_label": product["label"] if product else "",
         "channel": product["channel"] if product else "",
@@ -3015,7 +3214,13 @@ def _linked_project_payload(project):
 @admin_required
 def get_global_linked_projects():
     """Obtiene la lista de APIs globales del administrador."""
-    projects = LinkedProject.query.order_by(LinkedProject.created_at.desc()).all()
+    projects = (
+        LinkedProject.query.filter(
+            (LinkedProject.product_code.is_(None)) | (LinkedProject.product_code != 'vinculo')
+        )
+        .order_by(LinkedProject.created_at.desc())
+        .all()
+    )
     return jsonify({
         "status": "ok",
         "projects": [_linked_project_payload(p) for p in projects]
@@ -3026,19 +3231,22 @@ def get_global_linked_projects():
 def add_global_linked_project():
     """Agrega una API vinculada a un usuario dueño (URL = esta API)."""
     data = request.get_json() or {}
-    owner, err = _validate_principal_owner_user(data.get("owner_user_id"))
-    if err:
-        return jsonify({"status": "error", "message": err[0]}), err[1]
+    owner = _admin_user_for_global_api()
+    if not owner:
+        return jsonify({"status": "error", "message": "Admin no encontrado"}), 404
     from app.store.partner_api import upsert_partner_ip_for_user
 
-    name = (data.get("name") or "").strip() or owner.username
-    token = _apply_owner_api_token(owner, data.get("token"))
+    token = (data.get("token") or "").strip()
     ip_raw = (data.get("ip") or "").strip()
+    from app.store.partner_api import _other_project_url
+    project_url, url_err = _other_project_url(data.get("url"))
 
     if not token:
         return jsonify({"status": "error", "message": "Falta el token"}), 400
     if not ip_raw:
         return jsonify({"status": "error", "message": "Falta la IP o rango CIDR."}), 400
+    if url_err:
+        return jsonify({"status": "error", "message": url_err}), 400
 
     _bound, err = upsert_partner_ip_for_user(owner, ip_raw)
     if err:
@@ -3046,13 +3254,15 @@ def add_global_linked_project():
 
     new_project = LinkedProject(
         user_id=owner.id,
-        name=name,
+        name="",
         url=_this_project_api_url("/api/external/search"),
         token=token,
+        linked_ip=ip_raw,
     )
     product_err = _apply_linked_product(new_project, data, require=True)
     if product_err:
         return jsonify({"status": "error", "message": product_err}), 400
+    new_project.url = project_url
     db.session.add(new_project)
     try:
         db.session.commit()
@@ -3073,25 +3283,28 @@ def manage_global_linked_project(project_id):
         data = request.get_json() or {}
         from app.store.partner_api import upsert_partner_ip_for_user
 
-        if "owner_user_id" in data:
-            owner, err = _validate_principal_owner_user(data.get("owner_user_id"))
-            if err:
-                return jsonify({"status": "error", "message": err[0]}), err[1]
-            project.user_id = owner.id
-        else:
-            owner = User.query.get(project.user_id)
-        name = (data.get("name") or project.name or "").strip() or (owner.username if owner else "")
+        owner = User.query.get(project.user_id)
+        if not owner:
+            owner = _admin_user_for_global_api()
+            if owner:
+                project.user_id = owner.id
+        if not owner:
+            return jsonify({"status": "error", "message": "Admin no encontrado"}), 404
         token = (data.get("token") or project.token or "").strip()
-        if not name or not token:
-            return jsonify({"status": "error", "message": "Faltan datos obligatorios (nombre o token)."}), 400
-        project.name = name
-        project.token = _apply_owner_api_token(owner, token)
-        project.url = _this_project_api_url("/api/external/search")
+        if not token:
+            return jsonify({"status": "error", "message": "Falta el token."}), 400
+        from app.store.partner_api import _other_project_url
+        project_url, url_err = _other_project_url(data.get("url") or project.url)
+        if url_err:
+            return jsonify({"status": "error", "message": url_err}), 400
+        project.token = token
         product_err = _apply_linked_product(project, data, require=True)
         if product_err:
             return jsonify({"status": "error", "message": product_err}), 400
+        project.url = project_url
         ip_raw = (data.get("ip") or "").strip()
         if ip_raw:
+            project.linked_ip = ip_raw
             _bound, err = upsert_partner_ip_for_user(owner, ip_raw)
             if err:
                 return jsonify({"status": "error", "message": err}), 400
@@ -3107,10 +3320,10 @@ def manage_global_linked_project(project_id):
 @admin_bp.route("/global_linked_projects/<int:project_id>/test", methods=["POST"])
 @admin_required
 def test_global_linked_project(project_id):
-    """Prueba usuario + IP + token de una API de Códigos (esta API, sin URL)."""
+    """Prueba IP + token del proyecto vinculado."""
     project = LinkedProject.query.get_or_404(project_id)
     owner = User.query.get(project.user_id) if project.user_id else None
-    ok, message = _test_owner_api_binding(owner, project.token, kind="codes")
+    ok, message = _test_owner_api_binding(owner, project.token, kind="codes", match_user_token=False)
     return jsonify({"status": "ok" if ok else "error", "message": message}), 200
 
 

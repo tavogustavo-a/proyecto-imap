@@ -5656,27 +5656,23 @@ def _debt_increment_per_bulk_license_sale(product, billing_user):
     up = getattr(billing_user, 'user_prices', None)
     cfg = up if isinstance(up, dict) else {}
     tipo = (cfg.get('tipo_precio') or '').strip().upper()
-    dm = cfg.get('descuentos_productos') or {}
-    pid = getattr(product, 'id', None)
-    dent_raw = None
-    if pid is not None:
-        dent_raw = dm.get(str(pid))
-        if dent_raw is None:
-            dent_raw = dm.get(pid)
-    dent = dent_raw if isinstance(dent_raw, dict) else {}
+    try:
+        from app.store.global_roles import role_unit_price
+        role_price = role_unit_price(product, tipo or 'COP')
+        if role_price is not None:
+            return max(0.0, float(role_price))
+    except Exception:
+        pass
     pc = float(getattr(product, 'price_cop', 0) or 0)
     pusd = float(getattr(product, 'price_usd', 0) or 0)
-    dc = float(dent.get('cop') or 0)
-    du = float(dent.get('usd') or 0)
     if tipo == 'USD':
-        return max(0.0, pusd - du)
+        return max(0.0, pusd)
     if tipo == 'COP':
-        return max(0.0, pc - dc)
-    # Sin tipo_precio: solo si hay una moneda con precio (no adivinar COP vs USD).
+        return max(0.0, pc)
     if pusd > 0 and pc <= 0:
-        return max(0.0, pusd - du)
+        return max(0.0, pusd)
     if pc > 0 and pusd <= 0:
-        return max(0.0, pc - dc)
+        return max(0.0, pc)
     return 0.0
 
 

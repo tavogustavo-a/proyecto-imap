@@ -1522,6 +1522,25 @@ noscript p {
 
 /* Estilos base para Popups */
 /* LOG: Los popups usan esta clase base. Si el popup se ve mal, revisa aqu�. */
+.popup-close-red {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.4rem;
+  border: none;
+  background: transparent;
+  color: #e10600;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.subusers-perm-state {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
 .popup-base {
   display: none;
   position: fixed;
@@ -1825,13 +1844,21 @@ noscript p {
 
 .create-service-section .create-service-form-row {
   width: 100%;
+  flex-wrap: nowrap !important;
+  gap: 0.4rem;
 }
 
 .create-service-section .create-service-name-input {
-  flex: 1 1 12rem;
-  min-width: 10rem;
-  max-width: 100%;
-  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  width: auto !important;
+}
+
+.create-service-section #createServiceBtn {
+  flex: 0 0 auto;
+  width: auto !important;
+  white-space: nowrap;
 }
 
 /* Contorno blanco solo para colores de alias */
@@ -5404,6 +5431,9 @@ body .edit-service-page #editAliasPopup.popup-base.popup-small {
   margin: 0;
   width: 100%;
 }
+#user-management-container .admin-card .user-config-options-stack .subusers-perm-row {
+  justify-content: center;
+}
 #user-management-container .admin-card .user-config-options-stack .unique-emails-toggle-row {
   margin-top: 0 !important;
 }
@@ -5430,6 +5460,10 @@ body .edit-service-page #editAliasPopup.popup-base.popup-small {
     justify-content: flex-start;
     width: max-content;
     max-width: 100%;
+  }
+  #user-management-container .admin-card .user-config-options-stack .subusers-perm-row {
+    justify-content: center;
+    width: 100%;
   }
 }
 #user-management-container .admin-card label.d-flex input[type="checkbox"] {
@@ -6263,9 +6297,16 @@ button.service-row-icon-btn {
 
 .user-item-name {
   display: flex;
-  align-items: center;
-  gap: 0.35rem;
+  align-items: baseline;
+  gap: 0;
   min-width: 0;
+}
+.user-role-tag {
+  color: #128a3e;
+  font-weight: 600;
+  font-size: 0.72em;
+  margin-left: 0;
+  line-height: 1;
 }
 button.user-switch {
   width: 2.75rem !important;
@@ -6784,7 +6825,16 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
   padding: 0 0.55rem !important;
   gap: 0.28rem;
 }
+.modal-overlay:has(.imap2-buzon-heading) > .admin-card {
+  position: relative;
+  padding-top: 0.45rem !important;
+}
+.imap2-buzon-heading {
+  margin: 0.05rem 1.5rem 0.08rem !important;
+}
 .imap2-buzon-folder-search {
+  margin-top: 0.05rem !important;
+}
   width: 100%;
   box-sizing: border-box;
   height: 1.55rem !important;
@@ -6800,27 +6850,41 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
 .imap2-buzon-folder-list {
   display: flex;
   flex-direction: column;
-  gap: 0.08rem;
+  gap: 0;
   max-height: 16rem;
   overflow-y: auto;
   margin: 0.25rem 0 0.55rem;
+  border: none;
 }
 .imap2-buzon-folder-list label {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   line-height: 1.15;
-  padding: 0.02rem 0;
+  margin: 0;
+  padding: 0.18rem 0.4rem;
+  border: none !important;
+  background: #fff;
+}
+.imap2-buzon-folder-list label:nth-child(even) {
+  background: #e4e7ee;
 }
 .imap2-buzon-folder-list label[hidden] {
   display: none !important;
 }
 .imap2-buzon-heading .admin-global-api-info-btn {
-  margin-left: 0.35rem !important;
+  margin-left: 0.28rem !important;
   vertical-align: middle;
+  min-height: 1.1rem !important;
+  height: 1.1rem !important;
+  padding: 0 0.16rem !important;
+  font-size: 0.68rem !important;
 }
-.imap2-buzon-info-overlay {
-  z-index: 10050;
+.imap2-buzon-heading .admin-global-api-info-btn i {
+  font-size: 0.68rem !important;
+}
+.modal-overlay.imap2-buzon-info-overlay {
+  z-index: 10080 !important;
 }
 
 .modal-overlay:has(.imap2-buzon-heading),
@@ -8169,8 +8233,17 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
 }
 
 #subuser-management-container .twofa-section-card #subuser-twofa-configs-list .regex-item {
-  margin: 0.35rem 0;
-  padding: 0.35rem 0.5rem;
+  margin: 0 !important;
+  padding: 0.42rem 0.45rem !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  background-color: #fff !important;
+}
+
+#subuser-management-container .twofa-section-card #subuser-twofa-configs-list .regex-item:nth-child(even) {
+  background: #e4e7ee !important;
+  background-color: #e4e7ee !important;
 }
 
 #subuser-management-container .twofa-section-card .subuser-twofa-config-row {
@@ -9593,11 +9666,11 @@ body:not(.theme-active) .site-footer__social-config-btn {
   #menu2ToggleBtnAccum.btn-panel,
   .menu-toggle-btn.btn-panel,
   .mobile-menu-store .mobile-menu-btn,
-  .btn-panel.btn-blue:not(.btn-sm):not(.mobile-menu-btn):not(.admin-global-api-info-btn):not(.row-icon-btn):not(.row-test-btn):not(.btn-copy-link):not(.import-export-action-btn),
+  .btn-panel.btn-blue:not(.btn-sm):not(.mobile-menu-btn):not(.admin-global-api-info-btn):not(.row-icon-btn):not(.row-test-btn):not(.btn-copy-link):not(.import-export-action-btn):not(.chatbot-rp-mic):not(.chatbot-rp-send),
   .btn-panel.btn-red:not(.btn-sm):not(.mobile-menu-btn):not(:has(> i.fa-trash)):not(.row-icon-btn),
   .btn-panel.btn-green:not(.btn-sm):not(.mobile-menu-btn):not(.import-export-action-btn),
   .btn-panel.btn-orange:not(.btn-sm):not(.mobile-menu-btn):not(.row-icon-btn),
-  .store-light:not(.worksheet-panel):not(.admin-licencias-page) .btn-blue:not(.btn-sm):not(.btn-small):not(.menu-btn-worksheet):not(.twofa-api-key-toggle):not(.admin-global-api-info-btn):not(.row-icon-btn):not(.row-test-btn):not(.email-user):not(.btn-copy-link):not(.import-export-action-btn),
+  .store-light:not(.worksheet-panel):not(.admin-licencias-page) .btn-blue:not(.btn-sm):not(.btn-small):not(.menu-btn-worksheet):not(.twofa-api-key-toggle):not(.admin-global-api-info-btn):not(.row-icon-btn):not(.row-test-btn):not(.email-user):not(.btn-copy-link):not(.import-export-action-btn):not(.chatbot-rp-mic):not(.chatbot-rp-send),
   .store-light:not(.worksheet-panel):not(.admin-licencias-page) .btn-red:not(.btn-sm):not(.btn-small):not(.imap2-background-delete-btn):not(:has(> i.fa-trash)):not(.row-icon-btn),
   .store-light:not(.worksheet-panel):not(.admin-licencias-page) .btn-green:not(.btn-sm):not(.btn-small):not(.row-icon-btn):not(.import-export-action-btn),
   .store-light:not(.worksheet-panel):not(.admin-licencias-page) .btn-orange:not(.btn-sm):not(.btn-small):not(.row-icon-btn) {
