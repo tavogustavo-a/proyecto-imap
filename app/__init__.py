@@ -61,7 +61,40 @@ def create_app(config_class_passed=None):
 
     # CSRF Protection
     csrf = SeaSurf(app)
-    
+
+    def _android_app_webview(req):
+        """La app de Play abre el sitio en un WebView (trae 'wv' en el agente)."""
+        ua = req.headers.get("User-Agent") or ""
+        if " wv" in ua or ";wv" in ua:
+            return True
+        marker = (req.headers.get("X-Requested-With") or "").strip()
+        return bool(marker and marker != "XMLHttpRequest" and "." in marker)
+
+    def _skip_csrf_on_app_login(req):
+        """El WebView no reenvía la cookie en el POST y SeaSurf muestra Forbidden.
+
+        Solo en el inicio de sesión de esa app. El navegador sigue comprobando el token.
+        """
+        if req.method in ("GET", "HEAD", "OPTIONS", "TRACE"):
+            return False
+        if not _android_app_webview(req):
+            return False
+        path = (req.path or "").rstrip("/")
+        if path in (
+            "/auth/login",
+            "/usuario/login",
+            "/auth/forgot_password",
+            "/usuario/forgot_password",
+        ):
+            return True
+        return path.startswith((
+            "/auth/twofa/",
+            "/auth/reset_password/",
+            "/auth/resend_2fa_email_user/",
+        ))
+
+    csrf.skip_validation(_skip_csrf_on_app_login)
+
     # Hacer el objeto csrf disponible globalmente para los decoradores
     app.csrf = csrf
     
@@ -1135,11 +1168,11 @@ def create_app(config_class_passed=None):
             pass
 
     def _webview_session_cookie(response):
-        """Max-Age en la cookie de sesión y borra la copia con Domain.
+        """Max-Age en la cookie de sesión.
 
-        Flask solo manda Expires. El WebView de la app no guarda esa cookie
-        y el POST del admin no trae el token. La app además inyecta otra
-        cookie igual con Domain; si viajan las dos, el token no coincide.
+        Flask solo manda Expires. El WebView de la app no guarda esa cookie.
+        No se manda un segundo Set-Cookie que la borre: en la app ese borrado
+        también elimina la cookie buena y el login vuelve a Forbidden.
         """
         try:
             from flask import g, request
@@ -1150,6 +1183,7 @@ def create_app(config_class_passed=None):
             name = app.config.get("SESSION_COOKIE_NAME", "session")
             lifetime = int(app.permanent_session_lifetime.total_seconds())
             updated = []
+            changed = False
             prefix = name + "="
             for header in response.headers.getlist("Set-Cookie"):
                 piece = header
@@ -1157,15 +1191,10 @@ def create_app(config_class_passed=None):
                     value = piece.split(";", 1)[0][len(prefix):]
                     if value:
                         piece = piece + "; Max-Age=" + str(lifetime)
+                        changed = True
                 updated.append(piece)
-            host = (request.host or "").split(":")[0].strip().lower()
-            host_is_ip = host.replace(".", "").isdigit()
-            if host and host not in ("localhost", "127.0.0.1") and not host_is_ip:
-                secure = "; Secure" if app.config.get("SESSION_COOKIE_SECURE") else ""
-                samesite = app.config.get("SESSION_COOKIE_SAMESITE") or "Lax"
-                updated.append(
-                    f"{name}=; Domain={host}; Path=/; Max-Age=0; HttpOnly{secure}; SameSite={samesite}"
-                )
+            if not changed:
+                return response
             while "Set-Cookie" in response.headers:
                 response.headers.remove("Set-Cookie")
             for piece in updated:
