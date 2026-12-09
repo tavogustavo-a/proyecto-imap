@@ -130,7 +130,12 @@ def get_enabled_buzon_servers():
 
 
 def is_email_buzon_globally_enabled() -> bool:
-    """Interruptor global del buzón (Admin Dashboard → Gestionar Buzón)."""
+    """Interruptor de consulta del buzón (Admin Dashboard → Gestionar Buzón).
+
+    Apagado: la API, el buzón y la página de Códigos no leen el buzón.
+    Los correos siguen llegando y se guardan. Para dejar de recibir en una
+    dirección, se apaga esa dirección.
+    """
     from app.admin.site_settings import get_site_setting
 
     return get_site_setting('email_buzon_enabled', '1') == '1'
@@ -163,10 +168,10 @@ def should_email_go_to_trash(email_data):
         return False
 
 def process_incoming_email(raw_email_data, buzon_server_id=None):
-    """Procesa un email recibido y lo almacena en la base de datos"""
-    if not is_email_buzon_globally_enabled():
-        logger.warning('[buzón] process_incoming_email omitido: buzón global apagado')
-        return None
+    """Procesa un email recibido y lo almacena en la base de datos.
+
+    El interruptor global del buzón no corta la llegada: solo la consulta.
+    """
     try:
         # Parsear el email usando el parser existente
         parsed_email = parse_raw_email(raw_email_data)
@@ -259,14 +264,10 @@ def process_smtp_email(email_data):
     
     Returns:
         ReceivedEmail: Objeto del email guardado o None si falló
+
+    El interruptor global del buzón no corta la llegada. Solo se rechaza
+    si la dirección de destino está apagada o no está dada de alta.
     """
-    if not is_email_buzon_globally_enabled():
-        logger.warning(
-            '[buzón] SMTP omitido: buzón global apagado (from=%s to=%s)',
-            (email_data or {}).get('from'),
-            (email_data or {}).get('to'),
-        )
-        return None
     try:
         from_email = email_data.get('from', '')
         to_email = email_data.get('to', '')

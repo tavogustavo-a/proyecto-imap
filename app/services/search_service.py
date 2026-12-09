@@ -727,6 +727,11 @@ def _buzon_emails_as_mail_dicts(to_address, limit_days=2, max_rows=None, explici
     todos los correos en ese rango (sin cap fijo de 100). max_rows solo acota si se define.
     limit_days=None: sin filtro por fecha.
     """
+    from app.services.email_buzon_service import is_email_buzon_globally_enabled
+
+    # El interruptor Gestionar Buzón apagado es como un IMAP apagado: no se lee.
+    if not is_email_buzon_globally_enabled():
+        return []
     to_norm = (to_address or "").strip().lower()
     if not to_norm or "@" not in to_norm:
         return []

@@ -418,6 +418,10 @@ def search_buzon_for_observer(folder_keys, since_date_utc, optional_sender_from_
     Correos del buzón (received_emails) en las carpetas marcadas.
     Mismo shape que search_emails_for_observer, más source='buzon' y received_email_id.
     """
+    from app.services.email_buzon_service import is_email_buzon_globally_enabled
+
+    if not is_email_buzon_globally_enabled():
+        return []
     keys = [k for k in (folder_keys or []) if k]
     if not keys:
         return []
