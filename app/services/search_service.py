@@ -1086,7 +1086,7 @@ def search_and_apply_filters2(to_address, service_id=None, user=None):
     # Si el IMAP está apagado, igual se consulta el buzón configurado.
     folder_union = []
     seen_folders = set()
-    for imap2_srv in IMAPServer2.query.all():
+    for imap2_srv in IMAPServer2.query.filter_by(enabled=True).all():
         for key in imap2_srv.buzon_folder_keys():
             if key not in seen_folders:
                 seen_folders.add(key)
@@ -1126,7 +1126,7 @@ def search_imap2_server_dynamic(to_address, imap_server_id, user=None):
         return None
 
     imap_server = IMAPServer2.query.get(imap_server_id)
-    if not imap_server:
+    if not imap_server or not imap_server.enabled:
         return None
 
     # 2) Obtener filtros y regex asociados directamente al servidor IMAP2
@@ -1283,117 +1283,121 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
     best_mail = None
 
     for mail in all_mails:
-        _format_date(mail)
-        body_raw = mail.get("text", "") + (mail.get("html_raw") or mail.get("html", ""))
-        sender_lower = mail.get("from", "").lower()
+        try:
+            _format_date(mail)
+            body_raw = mail.get("text", "") + (mail.get("html_raw") or mail.get("html", ""))
+            sender_lower = mail.get("from", "").lower()
 
-        matched_filter = get_first_filter_that_matches(mail, filters)
-        if matched_filter:
-            body_text_before = mail.get("text") or ""
-            body_html_before = mail.get("html") or ""
+            matched_filter = get_first_filter_that_matches(mail, filters)
+            if matched_filter:
+                body_text_before = mail.get("text") or ""
+                body_html_before = mail.get("html") or ""
 
-            cut_after_str = (matched_filter.cut_after_html or "").strip() if matched_filter.cut_after_html else ""
-            if cut_after_str:
-                apply_cut_after_html(mail, cut_after_str)
+                cut_after_str = (matched_filter.cut_after_html or "").strip() if matched_filter.cut_after_html else ""
+                if cut_after_str:
+                    apply_cut_after_html(mail, cut_after_str)
 
-            cut_before_str = (matched_filter.cut_before_html or "").strip() if matched_filter.cut_before_html else ""
-            if cut_before_str:
-                apply_cut_before_html(mail, cut_before_str)
+                cut_before_str = (matched_filter.cut_before_html or "").strip() if matched_filter.cut_before_html else ""
+                if cut_before_str:
+                    apply_cut_before_html(mail, cut_before_str)
 
-            # Crunchyroll login: ocultar «THIS WAS NOT ME» y centrar «THIS WAS ME».
-            if _is_crunchyroll_login_confirm_filter(matched_filter):
-                _normalize_crunchyroll_login_action_buttons(mail)
+                # Crunchyroll login: ocultar «THIS WAS NOT ME» y centrar «THIS WAS ME».
+                if _is_crunchyroll_login_confirm_filter(matched_filter):
+                    _normalize_crunchyroll_login_action_buttons(mail)
 
-            # Netflix: Aprobar, Obtener código, o actualizar Hogar.
-            netflix_cta_normalized = False
-            if (
-                _is_netflix_approve_session_filter(matched_filter)
-                or _looks_like_netflix_get_code_mail(mail)
-                or _looks_like_netflix_hogar_mail(mail)
-            ):
-                _normalize_netflix_approve_session_content(mail)
-                netflix_cta_normalized = True
+                # Netflix: Aprobar, Obtener código, o actualizar Hogar.
+                netflix_cta_normalized = False
+                if (
+                    _is_netflix_approve_session_filter(matched_filter)
+                    or _looks_like_netflix_get_code_mail(mail)
+                    or _looks_like_netflix_hogar_mail(mail)
+                ):
+                    _normalize_netflix_approve_session_content(mail)
+                    netflix_cta_normalized = True
 
-            # ViX y similares: el HTML trae el mismo botón 2 veces (desktop + móvil).
-            if not netflix_cta_normalized:
-                _dedupe_filter_duplicate_cta_buttons(mail)
+                # ViX y similares: el HTML trae el mismo botón 2 veces (desktop + móvil).
+                if not netflix_cta_normalized:
+                    _dedupe_filter_duplicate_cta_buttons(mail)
 
-            mail["filter_matched"] = True
-            if _is_netflix_login_6_digits_filter(matched_filter):
-                mail["filter_code"] = (
-                    _extract_six_digit_code_from_mail(mail)
-                    or _extract_six_digit_code_from_mail({
-                        "text": body_text_before,
-                        "html": body_html_before,
-                    })
-                )
-            elif _is_universal_activation_filter(matched_filter):
-                mail["filter_code"] = (
-                    _extract_universal_activation_code(mail)
-                    or _extract_universal_activation_code({
-                        "text": body_text_before,
-                        "html": body_html_before,
-                    })
-                )
-                # Evitar el HTML del mail (tablas/imagen/blanco extra); el front usa filter_code.
-                if mail.get("filter_code"):
-                    mail["html"] = ""
-                    mail["text"] = ""
+                mail["filter_matched"] = True
+                if _is_netflix_login_6_digits_filter(matched_filter):
+                    mail["filter_code"] = (
+                        _extract_six_digit_code_from_mail(mail)
+                        or _extract_six_digit_code_from_mail({
+                            "text": body_text_before,
+                            "html": body_html_before,
+                        })
+                    )
+                elif _is_universal_activation_filter(matched_filter):
+                    mail["filter_code"] = (
+                        _extract_universal_activation_code(mail)
+                        or _extract_universal_activation_code({
+                            "text": body_text_before,
+                            "html": body_html_before,
+                        })
+                    )
+                    # Evitar el HTML del mail (tablas/imagen/blanco extra); el front usa filter_code.
+                    if mail.get("filter_code"):
+                        mail["html"] = ""
+                        mail["text"] = ""
+                else:
+                    mail["filter_code"] = None
             else:
+                mail["filter_matched"] = False
                 mail["filter_code"] = None
-        else:
-            mail["filter_matched"] = False
-            mail["filter_code"] = None
 
-        found_regex = False
-        if not mail["filter_matched"] and regexes:
-            if passes_any_regex(mail, regexes):
-                found_regex = True
-                mail["regex_matches"] = extract_regex(mail, regexes)
-                mail["regex_link_actions"] = []
-                for regex_row in regexes:
-                    if regex_row.id not in mail["regex_matches"]:
-                        continue
-                    action_label = netflix_link_action_label(regex_row)
-                    if not action_label:
-                        continue
-                    mail["regex_link_actions"].append({
-                        'id': regex_row.id,
-                        'label': action_label,
-                    })
-                mail["regex_link_actions"].sort(
-                    key=lambda item: (link_action_rank(item.get('label')), item.get('id') or 0)
-                )
-                if mail["regex_link_actions"]:
-                    preferred_id = mail["regex_link_actions"][0]['id']
-                    matches = mail.get("regex_matches") or {}
-                    if preferred_id in matches:
-                        ordered = {preferred_id: matches[preferred_id]}
-                        for match_id, values in matches.items():
-                            if match_id != preferred_id:
-                                ordered[match_id] = values
-                        mail["regex_matches"] = ordered
+            found_regex = False
+            if not mail["filter_matched"] and regexes:
+                if passes_any_regex(mail, regexes):
+                    found_regex = True
+                    mail["regex_matches"] = extract_regex(mail, regexes)
+                    mail["regex_link_actions"] = []
+                    for regex_row in regexes:
+                        if regex_row.id not in mail["regex_matches"]:
+                            continue
+                        action_label = netflix_link_action_label(regex_row)
+                        if not action_label:
+                            continue
+                        mail["regex_link_actions"].append({
+                            'id': regex_row.id,
+                            'label': action_label,
+                        })
+                    mail["regex_link_actions"].sort(
+                        key=lambda item: (link_action_rank(item.get('label')), item.get('id') or 0)
+                    )
+                    if mail["regex_link_actions"]:
+                        preferred_id = mail["regex_link_actions"][0]['id']
+                        matches = mail.get("regex_matches") or {}
+                        if preferred_id in matches:
+                            ordered = {preferred_id: matches[preferred_id]}
+                            for match_id, values in matches.items():
+                                if match_id != preferred_id:
+                                    ordered[match_id] = values
+                            mail["regex_matches"] = ordered
+                else:
+                    mail["regex_matches"] = {}
             else:
                 mail["regex_matches"] = {}
-        else:
-            mail["regex_matches"] = {}
 
-        if not mail["filter_matched"] and found_regex:
-            mail["html"] = ""
-            mail["text"] = ""
+            if not mail["filter_matched"] and found_regex:
+                mail["html"] = ""
+                mail["text"] = ""
 
-        has_match = mail["filter_matched"] or found_regex
-        if not has_match:
-            continue
+            has_match = mail["filter_matched"] or found_regex
+            if not has_match:
+                continue
 
-        if best_mail is None or _should_prefer_mail_over(
-            best_mail, mail, challenger_has_filter=mail["filter_matched"]
-        ):
-            best_mail = mail
-            if _maybe_log_security_triggers(
-                mail, body_raw, sender_lower, user_searching, searched_address, active_security_rules
+            if best_mail is None or _should_prefer_mail_over(
+                best_mail, mail, challenger_has_filter=mail["filter_matched"]
             ):
-                logs_to_commit = True
+                best_mail = mail
+                if _maybe_log_security_triggers(
+                    mail, body_raw, sender_lower, user_searching, searched_address, active_security_rules
+                ):
+                    logs_to_commit = True
+        except Exception:
+            current_app.logger.exception("No se pudo revisar un correo de la busqueda")
+            continue
 
     found_mail = best_mail
 

@@ -17,12 +17,35 @@ _IMAP_MODULE_VER = 0x4A2F
 
 # Eliminado semáforo global; la concurrencia se controla únicamente con el tamaño del Pool (GEVENT_POOL_SIZE).
 
+def _servers_that_are_on(servers):
+    """Un servidor apagado no se consulta. Ni la página de códigos ni la API."""
+    on = []
+    for server in servers or []:
+        if getattr(server, "enabled", True):
+            on.append(server)
+    return on
+
+
+def _safe_greenlet_value(job):
+    """No usar job.value si el hilo falló: eso relanza y la búsqueda responde 500.
+
+    Un IMAP apagado o lento termina en gevent.Timeout, que no hereda de Exception.
+    """
+    try:
+        if job is None or not job.ready() or job.exception is not None:
+            return None
+        return job.value
+    except Exception:
+        return None
+
+
 def search_in_all_servers(to_address, servers, limit_days=2):
     """
     Realiza la búsqueda en paralelo (gevent) sobre cada servidor IMAP.
     - limit_days=2 => busca correos de los últimos 2 días.
     - limit_days=None => sin límite.
     """
+    servers = _servers_that_are_on(servers)
     if not servers:
         return []
 
@@ -34,25 +57,27 @@ def search_in_all_servers(to_address, servers, limit_days=2):
 
     # Pasar app_instance al worker
     def worker(current_app_for_worker, server_obj, target_email, days_limit):
-        from app.services.imap_service import search_imap_with_days # Asumiendo que esta usa current_app internamente
-        import gevent
+        try:
+            from app.services.imap_service import search_imap_with_days
+        except Exception:
+            return []
 
         attempts = 2
         while attempts > 0:
-            # Empujar el contexto de la aplicación para este greenlet
-            with current_app_for_worker.app_context(): 
-                try:
-                    # No necesitamos CONNECTION_LOCK si GEVENT_POOL_SIZE controla la concurrencia
-                    return search_imap_with_days(server_obj, target_email, days_limit)
-                except imap_exceptions.IMAPClientError as e:
-                    if "Too many simultaneous connections" in str(e):
-                        gevent.sleep(2)
-                        attempts -= 1
-                        continue
-                    else:
+            try:
+                with current_app_for_worker.app_context():
+                    try:
+                        return search_imap_with_days(server_obj, target_email, days_limit)
+                    except imap_exceptions.IMAPClientError as e:
+                        if "Too many simultaneous connections" in str(e):
+                            gevent.sleep(2)
+                            attempts -= 1
+                            continue
                         return []
-                except Exception as ex:
-                    return []
+                    except Exception:
+                        return []
+            except Exception:
+                return []
         return []
 
     jobs = [pool.spawn(worker, app_instance, srv, to_address, limit_days) for srv in servers]
@@ -60,8 +85,9 @@ def search_in_all_servers(to_address, servers, limit_days=2):
 
     results = []
     for job in jobs:
-        if job.value:
-            results.extend(job.value)
+        value = _safe_greenlet_value(job)
+        if value:
+            results.extend(value)
     return results
 
 # --- FUNCIÓN CON ESTRUCTURA PARA IMPLEMENTAR ---
@@ -71,6 +97,7 @@ def search_raw_email_by_id(email_id_to_search, servers):
     en los servidores IMAP proporcionados.
     Devuelve el contenido RAW del correo (string) si se encuentra, o None.
     """
+    servers = _servers_that_are_on(servers)
     if not email_id_to_search or not servers:
         return None
 
@@ -176,9 +203,10 @@ def search_raw_email_by_id(email_id_to_search, servers):
     gevent.joinall(jobs, timeout=30) # Añadir un timeout global para los jobs
 
     for job in jobs:
-        if job.value: # Devuelve el primer resultado no-None
-            return job.value 
-            
+        value = _safe_greenlet_value(job)
+        if value:
+            return value
+
     return None
 # --- Fin Nueva Función ---
 
@@ -187,8 +215,8 @@ def search_emails_for_observer(servers, since_date_utc, optional_sender_from_rul
     Busca correos en los servidores IMAP para la tarea del observador.
     Devuelve lista de dicts: [{'message_id': str, 'from': str, 'to': list, 'subject': str, 'body_raw': str}]
     """
+    servers = _servers_that_are_on(servers)
     if not servers:
-
         return []
 
     # Obtener la instancia real de la app aquí
@@ -338,8 +366,9 @@ def search_emails_for_observer(servers, since_date_utc, optional_sender_from_rul
     gevent.joinall(jobs, timeout=app_instance.config.get("OBSERVER_IMAP_JOB_TIMEOUT", 120))
 
     for job in jobs:
-        if job.value:
-            all_found_emails.extend(job.value)
+        value = _safe_greenlet_value(job)
+        if value:
+            all_found_emails.extend(value)
     
     return all_found_emails
 
