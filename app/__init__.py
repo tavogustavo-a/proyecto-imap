@@ -1114,6 +1114,73 @@ def create_app(config_class_passed=None):
             pass
         return response
 
+    @app.before_request
+    def _permanent_session_for_webview():
+        """La app de Play no reenvía una cookie sin caducidad.
+
+        El login guarda el token CSRF en esa cookie. Si el WebView la tira,
+        el POST llega sin ella y SeaSurf responde Forbidden.
+        """
+        try:
+            from flask import request
+
+            path = (request.path or "").rstrip("/")
+            if path == "/.well-known/assetlinks.json":
+                return
+            endpoint = request.endpoint or ""
+            if endpoint == "static" or endpoint.endswith(".static"):
+                return
+            session.permanent = True
+        except Exception:
+            pass
+
+    def _webview_session_cookie(response):
+        """Max-Age en la cookie de sesión y borra la copia con Domain.
+
+        Flask solo manda Expires. El WebView de la app no guarda esa cookie
+        y el POST del admin no trae el token. La app además inyecta otra
+        cookie igual con Domain; si viajan las dos, el token no coincide.
+        """
+        try:
+            from flask import g, request
+
+            path = (request.path or "").rstrip("/")
+            if path == "/.well-known/assetlinks.json" or getattr(g, "_assetlinks_clean", False):
+                return response
+            name = app.config.get("SESSION_COOKIE_NAME", "session")
+            lifetime = int(app.permanent_session_lifetime.total_seconds())
+            updated = []
+            prefix = name + "="
+            for header in response.headers.getlist("Set-Cookie"):
+                piece = header
+                if piece.startswith(prefix) and "max-age=" not in piece.lower():
+                    value = piece.split(";", 1)[0][len(prefix):]
+                    if value:
+                        piece = piece + "; Max-Age=" + str(lifetime)
+                updated.append(piece)
+            host = (request.host or "").split(":")[0].strip().lower()
+            host_is_ip = host.replace(".", "").isdigit()
+            if host and host not in ("localhost", "127.0.0.1") and not host_is_ip:
+                secure = "; Secure" if app.config.get("SESSION_COOKIE_SECURE") else ""
+                samesite = app.config.get("SESSION_COOKIE_SAMESITE") or "Lax"
+                updated.append(
+                    f"{name}=; Domain={host}; Path=/; Max-Age=0; HttpOnly{secure}; SameSite={samesite}"
+                )
+            while "Set-Cookie" in response.headers:
+                response.headers.remove("Set-Cookie")
+            for piece in updated:
+                response.headers.add("Set-Cookie", piece)
+        except Exception:
+            pass
+        return response
+
+    _orig_process_response = app.process_response
+
+    def _process_response_webview(response):
+        return _webview_session_cookie(_orig_process_response(response))
+
+    app.process_response = _process_response_webview
+
     # ✅ VERIFICACIÓN GLOBAL DE REVOCACIÓN DE SESIONES (Cerrar sesión de todos)
     @app.before_request
     def check_global_session_revocation():

@@ -118,6 +118,10 @@ class Config:
     else:
         SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_HTTPONLY = (os.getenv("SESSION_COOKIE_HTTPONLY", "True") == "True")
+    # La cookie del token CSRF tiene que viajar igual que la de sesión.
+    # Si una se guarda y la otra no, el login de la app vuelve a Forbidden.
+    CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    CSRF_COOKIE_SAMESITE = SESSION_COOKIE_SAMESITE
 
     # Tamaño del pool gevent (para búsqueda IMAP en paralelo)
     GEVENT_POOL_SIZE = int(os.getenv("GEVENT_POOL_SIZE", "40"))
