@@ -787,23 +787,26 @@ def _buzon_emails_as_mail_dicts(to_address, limit_days=2, max_rows=None, explici
 
     out = []
     for email in rows:
-        rdt = email.received_at
-        if rdt is None:
-            rdt = datetime.now(timezone.utc)
-        elif rdt.tzinfo is None:
-            rdt = rdt.replace(tzinfo=timezone.utc)
-        out.append(
-            {
-                "from": email.from_email or "",
-                "to": (email.original_to_email or email.to_email or ""),
-                "subject": email.subject or "",
-                "text": email.content_text or "",
-                "html": email.content_html or "",
-                "date": format_datetime(rdt),
-                "message_id": email.message_id or f"buzon-db-{email.id}",
-                "internal_date": rdt,
-            }
-        )
+        try:
+            rdt = email.received_at
+            if rdt is None or not isinstance(rdt, datetime):
+                rdt = datetime.now(timezone.utc)
+            elif rdt.tzinfo is None:
+                rdt = rdt.replace(tzinfo=timezone.utc)
+            out.append(
+                {
+                    "from": email.from_email or "",
+                    "to": (email.original_to_email or email.to_email or ""),
+                    "subject": email.subject or "",
+                    "text": email.content_text or "",
+                    "html": email.content_html or "",
+                    "date": format_datetime(rdt),
+                    "message_id": email.message_id or f"buzon-db-{email.id}",
+                    "internal_date": rdt,
+                }
+            )
+        except Exception:
+            _buzon_search_log.exception("[buzón búsqueda] correo %s omitido", getattr(email, "id", None))
     return out
 
 
@@ -977,8 +980,13 @@ def search_and_apply_filters(
     # --- FIN: Logging para Depuración ---
 
     # 3b) Buzón local (BD): prioridad sobre IMAP (más rápido)
-    buzon_mails = _buzon_emails_as_mail_dicts(to_address)
-    found_mail = _process_mails(buzon_mails, final_filters, final_regexes, user, to_address)
+    try:
+        buzon_mails = _buzon_emails_as_mail_dicts(to_address)
+        found_mail = _process_mails(buzon_mails, final_filters, final_regexes, user, to_address)
+    except Exception:
+        current_app.logger.exception("busqueda buzon")
+        db.session.rollback()
+        found_mail = None
     if found_mail:
         return found_mail
     if mailbox_only:
@@ -998,8 +1006,14 @@ def search_and_apply_filters(
 
     if servers:
         # -- Primer intento: 2 días
-        all_mails = search_in_all_servers(to_address, servers, limit_days=2)
-        found_mail = _process_mails(all_mails, final_filters, final_regexes, user, to_address)
+        try:
+            from gevent import Timeout as GeventTimeout
+            all_mails = search_in_all_servers(to_address, servers, limit_days=2)
+            found_mail = _process_mails(all_mails, final_filters, final_regexes, user, to_address)
+        except (Exception, GeventTimeout):
+            current_app.logger.exception("busqueda imap")
+            db.session.rollback()
+            found_mail = None
         if found_mail:
             return found_mail
 

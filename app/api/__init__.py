@@ -547,6 +547,25 @@ def _resolve_external_service_id(ext_service_id, service_name_raw, match_key_raw
 @api_bp.route("/search_mails", methods=["POST"])
 @csrf_exempt_api
 def search_mails():
+    try:
+        return _search_mails_checked()
+    except Exception:
+        current_app.logger.exception("search_mails")
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        return jsonify({"results": []}), 200
+    except BaseException:
+        current_app.logger.exception("search_mails")
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        return jsonify({"results": []}), 200
+
+
+def _search_mails_checked():
     data = request.get_json()
     if not data or "email_to_search" not in data:
         return jsonify({"error": "Missing email_to_search"}), 400

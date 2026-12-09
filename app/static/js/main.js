@@ -597,11 +597,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
   serviceButtons.forEach(btn => {
     btn.addEventListener("click", () => {
-      const previousId = hiddenServiceId ? hiddenServiceId.value : "";
       selectService(btn);
       applyClickEffect(btn);
-      const sid = btn.getAttribute("data-service-id") || "";
-      if (previousId !== sid) stopSearchUntilUserAsks();
     });
   });
 
@@ -651,23 +648,6 @@ document.addEventListener("DOMContentLoaded", function () {
   let isSubmitting = false;
   let searchController = null;
   let searchToken = 0;
-
-  function stopSearchUntilUserAsks() {
-    // Cambiar de botón no consulta. Si había una búsqueda en curso, se detiene.
-    // El código ya mostrado se queda. La siguiente consulta es con Buscar.
-    const spinning = spinner && spinner.classList.contains("d-block");
-    if (!isSubmitting && !spinning) return;
-    searchToken += 1;
-    if (searchController) {
-      searchController.abort();
-      searchController = null;
-    }
-    isSubmitting = false;
-    if (spinner) {
-      spinner.classList.add("d-none");
-      spinner.classList.remove("d-block");
-    }
-  }
 
   if (ajaxSearchForm) {
     // Verificar si es una página dinámica de IMAP2 (tiene data-imap-server-id)

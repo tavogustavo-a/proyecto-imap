@@ -74,9 +74,9 @@ def search_in_all_servers(to_address, servers, limit_days=2):
                             attempts -= 1
                             continue
                         return []
-                    except Exception:
-                        return []
-            except Exception:
+            except (Exception, gevent.Timeout):
+                # Timeout no hereda de Exception. Si se escapa, el hilo muere
+                # y la página de códigos responde 500.
                 return []
         return []
 
