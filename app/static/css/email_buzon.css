@@ -13,10 +13,16 @@ form {
   margin-bottom: 20px;
 }
 
+html body .email-interface:has(#menuToggleBtn) {
+  padding-top: 0 !important;
+  margin-top: 0 !important;
+}
+
 .email-header {
-  background: linear-gradient(135deg, #2c3e50, #34495e);
-  color: white;
-  padding: 15px 20px;
+  background: var(--ui-static-bg);
+  color: #fff;
+  padding: 3px 10px;
+  margin: 0;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -24,10 +30,12 @@ form {
 
 .email-header h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: clamp(0.72rem, 2.4vw, 1.05rem);
   font-weight: 600;
+  line-height: 1.15;
   text-align: center;
   width: 100%;
+  white-space: nowrap;
 }
 
 .email-header h1 {
@@ -1931,13 +1939,20 @@ form {
 /* Estilos para botones de menú */
 .email-menu-buttons {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 4px;
-  padding: 10px 0;
+  gap: 11px;
+  padding: 6px 8px 4px;
+}
+
+.email-menu-buttons .menu-toggle-btn {
+  float: none !important;
+  flex: 0 0 auto;
+  display: inline-flex !important;
 }
 
 .email-menu-buttons .btn-panel {
-  margin-right: 4px;
+  margin-right: 0;
 }
 
 .email-menu-buttons .btn-panel:first-child {
@@ -2904,18 +2919,21 @@ form {
   }
 
   .email-item {
-    flex-wrap: nowrap;
-    gap: 2px;
-    padding: 3px 6px 3px 3px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    padding: 6px 8px;
   }
 
   .email-sender {
-    flex: 0 1 7.4rem;
-    max-width: 42%;
+    flex: 1 1 auto;
+    max-width: none;
+    min-width: 0;
   }
 
   .email-subject {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
+    padding-left: 22px;
     overflow: hidden;
   }
   

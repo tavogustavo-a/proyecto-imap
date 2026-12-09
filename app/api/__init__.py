@@ -31,21 +31,31 @@ MAIL_PERMISSION_MESSAGE = (
 NO_MAILBOX_MESSAGE = "No hay buzones. Contacta al administrador."
 
 
-def user_mail_not_on_list(user, email_normalized: str) -> bool:
-    """True si un usuario normal no tiene ese correo en su lista.
+def user_mail_not_on_list(user, email_normalized: str, *, require_link: bool = False) -> bool:
+    """True si esta consulta no debe entregar el correo.
 
-    El admin y soporte quedan fuera. «Consultar cualquiera» no salta la lista:
-    si el correo no está, la API y la página dicen que contacte al administrador.
+    Correos únicos: nadie más que ese cliente y sus sub-usuarios, ni el admin.
+    En la página, «consultar cualquiera», admin y soporte consultan el resto.
+    En la API require_link=True: el correo tiene que estar en la lista.
+    «Consultar cualquiera» no abre la API.
     """
-    if not user or not email_normalized:
+    if not email_normalized:
+        return False
+    if _email_reserved_for_other_user(user, email_normalized):
+        return True
+    if require_link:
+        if not user:
+            return True
+        return not _user_has_allowed_email(user, email_normalized)
+    if not user:
         return False
     admin_username = current_app.config.get("ADMIN_USER", "admin")
     if user.username == admin_username and user.parent_id is None:
         return False
     if _is_support_user(user):
         return False
-    if _email_reserved_for_other_user(user, email_normalized):
-        return True
+    if getattr(user, "can_search_any", False):
+        return False
     return not _user_has_allowed_email(user, email_normalized)
 
 
@@ -141,8 +151,6 @@ def _email_reserved_for_other_user(user, email_normalized: str) -> bool:
     reservado: nadie más puede consultarlo, ni con can_search_any.
     (Admin y soporte se validan fuera de este helper.)
     """
-    if not user:
-        return False
     en = (email_normalized or "").strip().lower()
     if not en:
         return False
@@ -152,31 +160,35 @@ def _email_reserved_for_other_user(user, email_normalized: str) -> bool:
         extracted = normalize_allowed_email(en)
     except Exception:
         extracted = None
-    candidates = [en]
-    if extracted and extracted not in candidates:
-        candidates.append(extracted)
+    candidates = {en}
+    if extracted:
+        candidates.add(extracted)
 
-    owner_ids = {
-        row[0]
-        for row in db.session.query(AllowedEmail.user_id)
-        .filter(func.lower(func.trim(AllowedEmail.email)).in_(candidates))
-        .all()
-    }
-    if not owner_ids:
+    principals = User.query.filter(
+        User.unique_allowed_emails.is_(True),
+        User.parent_id.is_(None),
+    ).all()
+    if not principals:
         return False
-
-    owners = User.query.filter(User.id.in_(owner_ids)).all()
+    principal_ids = {p.id for p in principals}
+    subs = User.query.filter(User.parent_id.in_(principal_ids)).all()
+    owner_to_principal = {p.id: p.id for p in principals}
+    for sub in subs:
+        owner_to_principal[sub.id] = sub.parent_id
+    rows = AllowedEmail.query.filter(AllowedEmail.user_id.in_(owner_to_principal.keys())).all()
     reserved_principal_ids = set()
-    for owner in owners:
-        principal = owner
-        if owner.parent_id:
-            principal = User.query.get(owner.parent_id) or owner
-        if getattr(principal, "unique_allowed_emails", False):
-            reserved_principal_ids.add(principal.id)
-
+    for row in rows:
+        try:
+            norm = normalize_allowed_email(row.email)
+        except Exception:
+            norm = None
+        if norm and norm in candidates:
+            reserved_principal_ids.add(owner_to_principal.get(row.user_id))
+    reserved_principal_ids.discard(None)
     if not reserved_principal_ids:
         return False
-
+    if user is None:
+        return True
     requester_principal_id = user.parent_id if user.parent_id else user.id
     return requester_principal_id not in reserved_principal_ids
 
@@ -646,6 +658,8 @@ def _search_mails_checked():
         public_access_enabled = get_site_setting('public_access_enabled', 'true')
         if public_access_enabled != 'true':
             return jsonify({"error": "Debes iniciar sesión para realizar búsquedas."}), 401
+        if user_mail_not_on_list(None, email_normalized):
+            return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
         # Acceso público: usar IMAP principal con filtros/regex globales (sin IMAP2)
         mail_result = search_and_apply_filters(email_to_search, service_id, user=None, public_access=True)
         if not mail_result:
@@ -1400,7 +1414,7 @@ def external_search():
     # --- VALIDACIONES DE CORREOS (misma idea que search_mails: sin usar TwoFAConfig) ---
     # Aplicar las mismas validaciones que search_mails
     # IMPORTANTE: El admin del proyecto B NO tiene restricciones (incluso si está inhabilitado)
-    if not is_admin_project_b and user_mail_not_on_list(user, email_normalized):
+    if user_mail_not_on_list(user, email_normalized, require_link=True):
         from app.services.search_service import MailPermissionDenied
 
         try:

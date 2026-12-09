@@ -1142,7 +1142,7 @@
         Con lista activa, una IP fuera de ella recibe <code>403 ip_not_allowed</code>.
         Si la IP está, pero sin el permiso del recurso, responde <code>403 scope_not_allowed</code>.
         Sin tipo de precio {{ cop_label }}/USD el login responde <code>403 forbidden</code>.</p>
-      <p><strong>Códigos entre proyectos.</strong> El otro proyecto llama a <code>POST /api/external/search</code> con el token del usuario, el correo y <code>origin_user</code> (el mismo usuario, o el usuario que se llama como el dominio sin extensión). La IP de quien llama tiene que tener códigos marcado. Se usa la lista de correos de ese usuario, igual que la página de Códigos. Si el correo no está en la lista, responde <code>403</code> con <strong>No tienes permiso al consultar este correo. Contacta al administrador.</strong> Si está y ya llegó el mensaje, trae el código o el enlace del regex de ese botón.</p>
+      <p><strong>Códigos entre proyectos.</strong> El otro proyecto llama a <code>POST /api/external/search</code> con el token del usuario, el correo y <code>origin_user</code> (el mismo usuario, o el usuario que se llama como el dominio sin extensión). La IP de quien llama tiene que tener códigos marcado. El correo tiene que estar en la lista de ese usuario. Consultar cualquiera no cuenta en la API, y un correo único de otro cliente tampoco se entrega. Si no puede, responde <code>403</code> con <strong>No tienes permiso al consultar este correo. Contacta al administrador.</strong> Si está vinculado y el mensaje ya llegó, trae el código o el enlace del regex de ese botón.</p>
       <p><strong>Licencias entre proyectos.</strong> El mismo token, en <code>POST /api/external/licenses/search</code>. La IP tiene que tener licencias marcado. Puedes filtrar con <code>email</code>. Devuelve las cuentas asignadas a ese usuario (producto, correo, estado y vencimiento), sin la contraseña.</p>
     </div>
   </section>
@@ -1337,12 +1337,10 @@
     <div class="sec-body">
       <p>Cada botón agrupa filtros y reglas internas que extraen lo que se entrega
         (código, enlace, contraseña…). <strong>Solo se exponen los nombres</strong>: los filtros y regex son internos.
-        Tu usuario debe tener el correo en su lista (igual que en la página de Códigos).
-        Si no está, ni en un proyecto vinculado, la respuesta es
-        <code>403 forbidden</code> con el mensaje
+        En la API el correo tiene que estar en la lista de ese usuario. <strong>Consultar cualquiera</strong> no abre la API: si el correo no está vinculado, no se entrega.
+        Si el correo es de otro cliente con correos únicos, tampoco se entrega.
+        En esos casos la respuesta es <code>403 forbidden</code> con
         <strong>No tienes permiso al consultar este correo. Contacta al administrador.</strong>
-        Así la otra página, u este mismo proyecto abierto desde otra URL, sabe que hay que agregar ese correo a la lista.
-        «Consultar cualquiera» no salta esa lista. El administrador y soporte sí consultan cualquier correo.
         Los códigos 2FA solo salen si el usuario tiene <strong>Gestionar 2FA</strong> (editar usuario o gestión de permisos).</p>
 
       <p><span class="verb get">GET</span><span class="ep">/codes/services/</span></p>

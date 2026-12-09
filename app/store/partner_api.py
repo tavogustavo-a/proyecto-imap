@@ -1500,7 +1500,7 @@ def partner_codes_search(user):
     from app.api import MAIL_PERMISSION_MESSAGE, user_mail_not_on_list
     from app.services.search_service import MailPermissionDenied, search_linked_projects_only
 
-    if user_mail_not_on_list(user, email):
+    if user_mail_not_on_list(user, email, require_link=True):
         try:
             linked = search_linked_projects_only(email, user, service_id=service.id)
         except MailPermissionDenied:

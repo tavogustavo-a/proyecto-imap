@@ -3,7 +3,7 @@
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/email_buzon.css') }}?v=20261209-buzon-ajusta">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/email_buzon.css') }}?v=20261209-buzon-techo">
 {% endblock %}
 
 {% block content %}
@@ -34,15 +34,13 @@
 
 <!-- Interfaz principal tipo Roundcube -->
   <main class="email-interface" role="main">
-    <!-- Botones de menú -->
+    <header class="email-header">
+      <h3><i class="fas fa-envelope"></i> Buzón de Mensajes</h3>
+    </header>
     <nav class="email-menu-buttons" role="navigation" aria-label="Menús principales">
       <button id="menuToggleBtn" class="btn-panel btn-blue menu-toggle-btn" aria-label="Abrir menú principal">&#9776; Menú</button>
       <button id="menu2ToggleBtn" class="btn-panel btn-blue menu-toggle-btn" aria-label="Abrir menú secundario">&#9776; Menú2</button>
     </nav>
-    
-    <header class="email-header">
-      <h3><i class="fas fa-envelope"></i> Buzón de Mensajes</h3>
-    </header>
   
   <div class="email-page-layout">
     <aside class="email-sidebar" role="complementary" aria-label="Carpetas y etiquetas">
