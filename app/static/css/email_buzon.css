@@ -76,6 +76,8 @@ form {
   display: flex;
   min-height: 1500px;
   align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .email-sidebar {
@@ -142,6 +144,8 @@ form {
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .email-toolbar {
@@ -150,11 +154,15 @@ form {
   padding: 10px 15px;
   display: flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .toolbar-row-1 {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   width: 100%;
   min-width: 0;
   gap: 8px;
@@ -306,13 +314,16 @@ form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-start;
+  gap: 10px 12px;
   padding: 10px 14px;
   background: #f8f9fa;
   border-top: 1px solid #dee2e6;
   font-size: 13px;
   color: #495057;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .email-pagination-info {
@@ -3527,12 +3538,12 @@ form {
 @media (max-width: 640px) {
   .email-toolbar {
     padding: 6px 6px;
-    overflow: hidden;
+    overflow: visible;
   }
 
   .toolbar-row-1 {
     gap: 4px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .email-toolbar .search-container,
