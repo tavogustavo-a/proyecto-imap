@@ -30,7 +30,7 @@ def decide_button_extra(
     mode = (visibility_mode or "off").strip()
     if not consult_sms_2fa or mode == "sms" or mode == "off":
         return empty
-    public = mode in PUBLIC_FREE_MODES
+    public = mode in PUBLIC_FREE_MODES and not logged_in
     logged_button = mode == LOGGED_MODE
     if not public and not logged_button:
         return empty

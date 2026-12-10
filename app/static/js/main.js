@@ -748,9 +748,11 @@ document.addEventListener("DOMContentLoaded", function () {
               }
             }
             
-            // Mensaje especial para 403
             if (response.status === 403) {
-              throw new Error("No tienes permiso al consultar este correo. Contacta al administrador.");
+              if (errorMessage !== "No tienes permiso para consultar 2FA.") {
+                errorMessage = "No tienes permiso al consultar este correo. Contacta al administrador.";
+              }
+              throw new Error(errorMessage);
             }
             
             // Lanzar error con el mensaje extraído
@@ -1823,7 +1825,6 @@ document.addEventListener("DOMContentLoaded", function () {
           return Promise.resolve(false); // Retornar false para indicar que no hay contenido 2FA
         }
         
-        // Para otros errores (403, etc.), intentar obtener el mensaje de error
         let errorMessage = 'No tienes permiso al consultar este correo. Contacta al administrador.';
         try {
           const errorData = await response.json();
@@ -1834,25 +1835,29 @@ document.addEventListener("DOMContentLoaded", function () {
           // Si no se puede parsear como JSON, usar el mensaje por defecto
         }
 
-        // El aviso de 2FA del admin no debe tapar códigos SMS ya pintados.
-        if (errorMessage === 'No tienes permiso para consultar 2FA.' && resultsDiv && resultsDiv.children.length > 0) {
+        const resultsBox = document.getElementById('search-results') || document.getElementById('results');
+        const alreadyShown = resultsBox && resultsBox.children.length > 0;
+        if (alreadyShown) {
           return Promise.resolve(false);
         }
-        
-        // Preparar el mensaje de error pero NO mostrar el contenedor todavía
-        // El código que llama a esta función manejará la visibilidad del contenedor
-        const resultsDiv = document.getElementById('search-results') || document.getElementById('results');
-        if (resultsDiv) {
-          // Limpiar cualquier contenido previo y preparar el error (sin mostrar el contenedor todavía)
-          resultsDiv.innerHTML = '';
+        // En usuarios logueados, si no hay código, queda "No se encontraron resultados".
+        // El rojo de permiso lo pone la búsqueda, no este seguimiento.
+        if (!isSelectedServiceSMS()) {
+          return Promise.resolve(false);
+        }
+        if (errorMessage !== 'No tienes permiso para consultar 2FA.') {
+          return Promise.resolve(false);
+        }
+        if (resultsBox) {
+          resultsBox.innerHTML = '';
           const errorDiv = document.createElement('p');
           errorDiv.id = 'twofa-error-message';
           errorDiv.className = 'text-danger text-center';
           errorDiv.classList.add('twofa-error-message');
           errorDiv.textContent = errorMessage;
-          resultsDiv.appendChild(errorDiv);
+          resultsBox.appendChild(errorDiv);
         }
-        return Promise.resolve(true); // Retornar true para indicar que se mostró contenido (error)
+        return Promise.resolve(true);
       }
       
       const data = await response.json();

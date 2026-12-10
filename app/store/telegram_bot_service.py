@@ -3438,7 +3438,8 @@ def _lookup_code(user, service: dict, email: str):
     """Misma búsqueda que la página de códigos para ese usuario y servicio."""
     from app.api import (
         _email_reserved_for_other_user,
-        _is_support_user,
+        _has_soporte_licencias_flag,
+        _is_site_admin,
         _user_has_allowed_email,
         search_sms_messages,
         _user_can_use_email_2fa,
@@ -3457,12 +3458,13 @@ def _lookup_code(user, service: dict, email: str):
             from app.store.models import TwoFAConfig
             import pyotp
 
-            admin_username = current_app.config.get('ADMIN_USER', 'admin')
-            is_admin = user.username == admin_username and user.parent_id is None
-            if not is_admin:
+            libre = _is_site_admin(user) or bool(
+                getattr(user, 'enabled', True) and _has_soporte_licencias_flag(user)
+            )
+            if not libre:
                 if not user.enabled or not _user_can_use_email_2fa(user):
                     return []
-                if not _is_support_user(user) and _email_reserved_for_other_user(user, email_normalized):
+                if _email_reserved_for_other_user(user, email_normalized):
                     return []
                 if not user.can_search_any and not _user_has_allowed_email(user, email_normalized):
                     return []
@@ -3505,19 +3507,20 @@ def _lookup_code(user, service: dict, email: str):
             return sms_error, []
         return 'No se encontraron mensajes.', []
 
-    admin_username = current_app.config.get('ADMIN_USER', 'admin')
-    is_admin = user.username == admin_username and user.parent_id is None
-    if not is_admin and not user.enabled:
+    libre = _is_site_admin(user) or bool(
+        getattr(user, 'enabled', True) and _has_soporte_licencias_flag(user)
+    )
+    if not _is_site_admin(user) and not user.enabled:
         return 'Tu cuenta está inhabilitada. No puedes realizar búsquedas.', []
-    if not is_admin:
-        if not _is_support_user(user) and _email_reserved_for_other_user(user, email_normalized):
-            return 'No tienes permiso al consultar este correo.', []
+    if not libre:
+        if _email_reserved_for_other_user(user, email_normalized):
+            return 'No tienes permiso al consultar este correo. Contacta al administrador.', []
         if not user.can_search_any and not _user_has_allowed_email(user, email_normalized):
             linked = search_linked_projects_only(email_raw, user, service_id=service['id'])
             items = _items_from_mail(linked) if linked else []
             if items:
                 return '', items
-            return 'No tienes permiso al consultar este correo.', []
+            return 'No tienes permiso al consultar este correo. Contacta al administrador.', []
 
     mail = search_and_apply_filters(email_raw, service['id'], user=user)
     items = _items_from_mail(mail) if mail else []

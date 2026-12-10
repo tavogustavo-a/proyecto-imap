@@ -1833,7 +1833,6 @@ def partner_codes_2fa(user):
         MAIL_PERMISSION_MESSAGE,
         _email_reserved_for_other_user,
         _is_site_admin,
-        _is_support_user,
         _user_has_allowed_email,
     )
 
@@ -1848,9 +1847,9 @@ def partner_codes_2fa(user):
     if not email or not EMAIL_REGEX.match(email):
         return _err('bad_request', 'Envía un email válido a consultar.', 400)
     if not _is_site_admin(user):
-        if not _is_support_user(user) and _email_reserved_for_other_user(user, email):
+        if _email_reserved_for_other_user(user, email):
             return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
-        if not getattr(user, 'can_search_any', False) and not _user_has_allowed_email(user, email):
+        if not _user_has_allowed_email(user, email):
             return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
     from app.api import _user_can_use_email_2fa
 
