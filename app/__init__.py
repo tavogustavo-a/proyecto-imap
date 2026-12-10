@@ -446,6 +446,16 @@ def create_app(config_class_passed=None):
                     db.session.execute(text(balance_sql))
                     db.session.commit()
                     app.logger.info("Esquema: linked_projects.balance")
+                col_names = {c["name"].lower() for c in insp.get_columns("linked_projects")}
+                if "linked_ip" not in col_names:
+                    db.session.execute(
+                        text(
+                            "ALTER TABLE linked_projects "
+                            "ADD COLUMN linked_ip VARCHAR(64)"
+                        )
+                    )
+                    db.session.commit()
+                    app.logger.info("Esquema: linked_projects.linked_ip")
         except Exception as schema_err:
             db.session.rollback()
             app.logger.warning(

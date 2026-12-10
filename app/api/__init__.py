@@ -741,6 +741,13 @@ def _search_mails_checked():
             )
         except MailPermissionDenied:
             return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
+        except Exception:
+            current_app.logger.exception("proyectos vinculados")
+            try:
+                db.session.rollback()
+            except Exception:
+                pass
+            return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
         if mail_result:
             return jsonify({"results": [mail_result]}), 200
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
