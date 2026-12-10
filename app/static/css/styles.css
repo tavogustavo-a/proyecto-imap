@@ -4522,12 +4522,12 @@ html body .link-emails-modal #linkEmailsSearch:focus-visible {
 }
 
 .twofa-code-value {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: #444;
-  font-family: inherit;
-  margin: 0 0 0.5rem 0;
-  line-height: 1.2;
+  font-size: 1.8rem;
+  font-weight: bold;
+  color: var(--ui-static-2);
+  font-family: 'Courier New', monospace;
+  margin: 0;
+  line-height: 1.1;
 }
 
 .twofa-code-email {
@@ -4554,9 +4554,13 @@ html body .link-emails-modal #linkEmailsSearch:focus-visible {
 }
 
 .twofa-copy-btn {
-  padding: 0.55rem 1.6rem !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  box-shadow: none !important;
   margin: 0 !important;
-  text-transform: uppercase;
+  border-radius: 30px !important;
+  padding: 0.5rem 1rem !important;
+  font-size: 0.9rem !important;
 }
 
 /* --- Ajustes M�viles para Regex Results --- */
@@ -6316,11 +6320,11 @@ a.btn-search.btn-rounded:hover {
 
 .twofa-code-top-row-flex {
   display: flex !important;
-  flex-direction: column !important;
+  flex-direction: row !important;
   justify-content: center !important;
   align-items: center !important;
-  gap: 0.5rem !important;
-  margin-bottom: 0 !important;
+  gap: 1rem !important;
+  margin: 0 0 0.15rem !important;
 }
 
 .twofa-code-value-no-margin {
@@ -6334,6 +6338,7 @@ a.btn-search.btn-rounded:hover {
   width: 100% !important;
   font-size: 0.9rem !important;
   font-weight: 600 !important;
+  line-height: 1.2 !important;
 }
 
 /* Clases para popups y overlays */
@@ -10751,7 +10756,8 @@ body.theme-active.tema3:has(.perm-page) {
   padding-bottom: 96px !important;
 }
 
-.search-page .admin-card:has(.regex-result-container) {
+.search-page .admin-card:has(.regex-result-container),
+.search-page .admin-card:has(.twofa-code-display) {
   padding-bottom: 16px !important;
 }
 

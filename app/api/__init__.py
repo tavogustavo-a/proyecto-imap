@@ -695,14 +695,11 @@ def _search_mails_checked():
         # Botones de no logueados: consulta libre en esta página, también si el
         # correo es único de un usuario. La API no usa este camino.
         public_service = _public_consult_service(service_id)
-        saved_only = _consult_uses_saved_mail_only(public_service)
         mail_result = search_and_apply_filters(
             email_to_search,
             public_service.id if public_service else service_id,
             user=None,
             public_access=True,
-            mailbox_only=saved_only,
-            skip_linked=saved_only,
         )
         payload = {"results": [mail_result]} if mail_result else {"results": []}
         if public_service:
@@ -752,13 +749,10 @@ def _search_mails_checked():
 
     # Llamada con user
     logged_service = ServiceModel.query.get(service_id) if service_id else None
-    saved_only = _consult_uses_saved_mail_only(logged_service)
     mail_result = search_and_apply_filters(
         email_to_search,
         service_id,
         user=user,
-        mailbox_only=saved_only,
-        skip_linked=saved_only,
     )
     payload = {"results": [mail_result]} if mail_result else {"results": []}
     payload.update(_button_extra_payload(logged_service, email_to_search, user))
@@ -857,13 +851,6 @@ def _public_consult_service(service_id):
         if found:
             return found
     return None
-
-
-def _consult_uses_saved_mail_only(service) -> bool:
-    """Botón con 2FA/SMS: mira lo ya guardado y corta. No espera correos nuevos por IMAP."""
-    if not service or not getattr(service, "consult_sms_2fa", False):
-        return False
-    return (getattr(service, "visibility_mode", None) or "") != "sms"
 
 
 def _button_extra_payload(service, email_to_search, user, *, for_api=False):
@@ -1580,15 +1567,11 @@ def external_search():
     from app.services.search_service import MailPermissionDenied
 
     try:
-        api_button = ServiceModel.query.get(resolved_sid) if resolved_sid else None
-        saved_only = _consult_uses_saved_mail_only(api_button)
         mail_result = search_and_apply_filters(
             email_to_search,
             service_id=resolved_sid,
             user=user,
             api_buttons_only=True,
-            mailbox_only=saved_only,
-            skip_linked=saved_only,
         )
     except MailPermissionDenied:
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
