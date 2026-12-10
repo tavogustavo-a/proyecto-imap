@@ -1391,27 +1391,24 @@ document.addEventListener("DOMContentLoaded", function () {
       const firstMessage = messages[0];
       const messageText = firstMessage.message_body || '';
       
-      const pCode = document.createElement('p');
-      pCode.classList.add('regex-result-code');
-      
+      const codeRow = document.createElement('div');
+      codeRow.classList.add('regex-result-code-row');
+
       const strongCode = document.createElement('strong');
+      strongCode.classList.add('regex-result-code');
       strongCode.id = "regex-code";
       strongCode.textContent = messageText;
-      
-      pCode.appendChild(strongCode);
-      container.appendChild(pCode);
-      
-      // Botón Copiar
-      const buttonsContainer = document.createElement('div');
-      buttonsContainer.classList.add('mt-05');
-      
+      codeRow.appendChild(strongCode);
+
       const copyButton = document.createElement('button');
-      copyButton.classList.add('btn', 'btn-search', 'btn-rounded', 'regex-result-copy-btn');
+      copyButton.classList.add('btn', 'btn-search', 'btn-rounded', 'regex-result-copy-btn', 'twofa-copy-btn');
       copyButton.id = "copyRegexBtn";
       copyButton.setAttribute("data-valor", messageText);
+      copyButton.setAttribute('data-idle-label', 'Copiar');
+      copyButton.setAttribute('data-done-label', 'COPIADO');
       copyButton.textContent = "Copiar";
-      buttonsContainer.appendChild(copyButton);
-      container.appendChild(buttonsContainer);
+      codeRow.appendChild(copyButton);
+      container.appendChild(codeRow);
       
       // Si hay fecha, mostrarla
       if (firstMessage.created_at) {
