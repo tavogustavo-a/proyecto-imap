@@ -4499,12 +4499,14 @@ html body .link-emails-modal #linkEmailsSearch:focus-visible {
 
 /* ? NUEVO: Estilos para c�digo 2FA - CSP Compliant */
 .twofa-code-display {
-  background: transparent;
+  background: #ffffff;
   border: none;
-  border-radius: 0;
-  padding: 0;
-  margin: 0;
+  border-radius: 6px;
+  padding: 15px 1rem;
+  margin: 0 0 0.5rem 0;
   text-align: center;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 .twofa-code-wrapper {
