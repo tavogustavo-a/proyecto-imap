@@ -1,9 +1,9 @@
-﻿{% extends "admin_dashboard.html" %}
+{% extends "admin_dashboard.html" %}
 {% from 'includes/state_switch.html' import state_switch %}
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/email_buzon.css') }}?v=20261209-buzon-techo">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/email_buzon.css') }}?v=20261210-buzon-menus-2">
 {% endblock %}
 
 {% block content %}
@@ -751,7 +751,7 @@
         <div class="email-content-body">
           <div id="emailContentText" class="email-tab-content email-tab-plain hidden" aria-hidden="true"></div>
           <div id="emailContentHtml" class="email-tab-content email-tab-html hidden" aria-hidden="true">
-            <iframe id="emailContentHtmlFrame" class="email-html-frame" title="Vista previa del mensaje" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+            <iframe id="emailContentHtmlFrame" class="email-html-frame" title="Vista previa del mensaje" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;/head&gt;&lt;body&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
           </div>
         </div>
       </div>

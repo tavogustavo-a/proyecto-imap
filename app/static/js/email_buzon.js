@@ -57,14 +57,25 @@ function sanitizeEmailHtmlForPreview(html) {
   return cleaned;
 }
 
+const EMAIL_PREVIEW_EMPTY_DOC = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>';
+
+function ensureEmailPreviewDoctype(html) {
+  let t = String(html || '').replace(/^\uFEFF/, '').trim();
+  if (!t) return EMAIL_PREVIEW_EMPTY_DOC;
+  if (/^<!DOCTYPE\s+html\s*>/i.test(t)) return t;
+  t = t.replace(/^<!DOCTYPE[^>]*>/i, '').trim();
+  if (/^<html[\s>]/i.test(t)) return '<!DOCTYPE html>\n' + t;
+  return t;
+}
+
 function wrapEmailHtmlForIframe(html) {
   const bodyHtml = sanitizeEmailHtmlForPreview(html);
   if (!bodyHtml || !String(bodyHtml).trim()) {
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>';
+    return EMAIL_PREVIEW_EMPTY_DOC;
   }
-  const t = String(bodyHtml).trim();
+  const t = String(bodyHtml).replace(/^\uFEFF/, '').trim();
   if (/^<!DOCTYPE/i.test(t) || /^<html[\s>]/i.test(t)) {
-    return sanitizeEmailHtmlForPreview(t);
+    return ensureEmailPreviewDoctype(t);
   }
   return (
     '<!DOCTYPE html><html><head><meta charset="utf-8">' +

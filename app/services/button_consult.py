@@ -20,6 +20,7 @@ def decide_button_extra(
     user_has_email,
     email_marked_somewhere,
     sms_config_ids_for_email,
+    can_search_any=False,
     for_api=False,
 ):
     """Decide si este botón puede devolver 2FA y/o SMS para el correo.
@@ -44,18 +45,18 @@ def decide_button_extra(
     on_numbers = [int(item) for item in (sms_config_ids_for_email or [])]
 
     def _person_ok_2fa():
-        if consulta_libre or public:
+        if consulta_libre or public or can_search_any:
             return True
         return bool(user_has_2fa_mark)
 
     def _person_ok_sms():
-        if consulta_libre or public:
+        if consulta_libre or public or can_search_any:
             return True
         return bool(user_has_email)
 
     allow_2fa = False
     if consult_all_2fa:
-        if consulta_libre or public:
+        if consulta_libre or public or can_search_any:
             allow_2fa = True
         else:
             allow_2fa = bool(user_has_2fa_mark)

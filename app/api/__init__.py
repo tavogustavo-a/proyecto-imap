@@ -882,6 +882,7 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
         user_has_email=_user_has_allowed_email(user, email_normalized),
         email_marked_somewhere=_email_marked_2fa_somewhere(email_normalized),
         sms_config_ids_for_email=_sms_config_ids_for_email(email_normalized),
+        can_search_any=bool(user and getattr(user, "can_search_any", False)) and not for_api,
         for_api=for_api,
     )
     payload = {"fetch_2fa": bool(decision["allow_2fa"])}

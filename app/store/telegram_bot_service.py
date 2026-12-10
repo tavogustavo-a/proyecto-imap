@@ -3434,96 +3434,117 @@ def _json_from_response(resp) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _totp_items(email_normalized: str) -> list:
+    """Código 2FA actual, el mismo que pinta la página. Vacío si no hay configuración."""
+    try:
+        from app.store.models import TwoFAConfig
+        import pyotp
+
+        secret = ''
+        configs = TwoFAConfig.query.filter(TwoFAConfig.is_enabled == True).all()
+        for cfg in configs:
+            emails_list = [str(item or '').strip().lower() for item in (cfg.get_emails_list() or [])]
+            if email_normalized in emails_list:
+                secret = str(cfg.secret_key or '').strip().upper().replace(' ', '').replace('-', '')
+                break
+        if not secret:
+            return []
+        item = _code_item(pyotp.TOTP(secret).now(), '')
+        if not item:
+            return []
+        item['totp_secret'] = secret
+        return [item]
+    except Exception:
+        logger.exception('telegram 2fa')
+        return []
+
+
+def _items_like_page(email_normalized: str, mail, extra: dict) -> list:
+    """Mismo orden que la página: 2FA, regex y después SMS."""
+    regex_items = _items_from_mail(mail) if isinstance(mail, dict) else []
+    sms_payload = (extra or {}).get('extra_sms') or {}
+    sms_items = _items_from_mail({
+        'is_sms_result': True,
+        'sms_messages': sms_payload.get('sms_messages') or [],
+    })
+    twofa = _totp_items(email_normalized) if (extra or {}).get('fetch_2fa') else []
+    return twofa + regex_items + sms_items
+
+
 def _lookup_code(user, service: dict, email: str):
     """Misma búsqueda que la página de códigos para ese usuario y servicio."""
     from app.api import (
+        MAIL_PERMISSION_MESSAGE,
+        NO_MAILBOX_MESSAGE,
+        _button_extra_payload,
         _email_reserved_for_other_user,
         _has_soporte_licencias_flag,
         _is_site_admin,
+        _mail_sources_open,
+        _user_can_use_email_2fa,
         _user_has_allowed_email,
         search_sms_messages,
-        _user_can_use_email_2fa,
+        user_mail_not_on_list,
     )
-    from app.services.search_service import search_and_apply_filters, search_linked_projects_only
+    from app.models.service import ServiceModel
+    from app.services.search_service import (
+        MailPermissionDenied,
+        search_and_apply_filters,
+        search_linked_projects_only,
+    )
 
     email_raw = (email or '').strip()
     if not email_raw:
         return 'Escribe el correo.', []
     email_normalized = email_raw.lower()
-
-    def twofa_items() -> list:
-        if not service.get('sms'):
-            return []
-        try:
-            from app.store.models import TwoFAConfig
-            import pyotp
-
-            libre = _is_site_admin(user) or bool(
-                getattr(user, 'enabled', True) and _has_soporte_licencias_flag(user)
-            )
-            if not libre:
-                if not user.enabled or not _user_can_use_email_2fa(user):
-                    return []
-                if _email_reserved_for_other_user(user, email_normalized):
-                    return []
-                if not user.can_search_any and not _user_has_allowed_email(user, email_normalized):
-                    return []
-            secret = ''
-            configs = TwoFAConfig.query.filter(TwoFAConfig.is_enabled == True).all()
-            for cfg in configs:
-                emails_list = [str(e or '').strip().lower() for e in (cfg.get_emails_list() or [])]
-                if email_normalized in emails_list:
-                    secret = str(cfg.secret_key or '').strip().upper().replace(' ', '').replace('-', '')
-                    break
-            if not secret:
-                return []
-            item = _code_item(pyotp.TOTP(secret).now(), '')
-            if not item:
-                return []
-            item['totp_secret'] = secret
-            return [item]
-        except Exception:
-            logger.exception('telegram 2fa')
-            return []
+    is_admin = _is_site_admin(user)
+    soporte_libre = bool(getattr(user, 'enabled', True) and _has_soporte_licencias_flag(user))
 
     if service.get('sms'):
-        sms_error = ''
-        items = []
         try:
             resp = search_sms_messages(email_raw, user)
             payload = _json_from_response(resp)
-            if payload.get('error'):
-                sms_error = str(payload['error'])
-            else:
-                results = payload.get('results') or []
-                items = _items_from_mail(results[0]) if results else []
         except Exception:
             logger.exception('telegram sms')
-            sms_error = 'No se pudo consultar los mensajes.'
-        items.extend(twofa_items() if not items else [])
+            return 'No se pudo consultar los mensajes.', []
+        if payload.get('error'):
+            return str(payload['error']), []
+        results = payload.get('results') or []
+        sms_items = _items_from_mail(results[0]) if results else []
+        twofa = []
+        libre = is_admin or soporte_libre
+        if libre or (
+            getattr(user, 'enabled', True)
+            and _user_can_use_email_2fa(user)
+            and not _email_reserved_for_other_user(user, email_normalized)
+            and (getattr(user, 'can_search_any', False) or _user_has_allowed_email(user, email_normalized))
+        ):
+            twofa = _totp_items(email_normalized)
+        items = twofa + sms_items
         if items:
             return '', items
-        if sms_error and 'permiso' in sms_error.lower():
-            return sms_error, []
-        return 'No se encontraron mensajes.', []
+        return 'No se encontraron resultados.', []
 
-    libre = _is_site_admin(user) or bool(
-        getattr(user, 'enabled', True) and _has_soporte_licencias_flag(user)
-    )
-    if not _is_site_admin(user) and not user.enabled:
+    if not is_admin and not getattr(user, 'enabled', True):
         return 'Tu cuenta está inhabilitada. No puedes realizar búsquedas.', []
-    if not libre:
-        if _email_reserved_for_other_user(user, email_normalized):
-            return 'No tienes permiso al consultar este correo. Contacta al administrador.', []
-        if not user.can_search_any and not _user_has_allowed_email(user, email_normalized):
+    if not _mail_sources_open(True):
+        return NO_MAILBOX_MESSAGE, []
+    if not is_admin and not soporte_libre and _email_reserved_for_other_user(user, email_normalized):
+        return MAIL_PERMISSION_MESSAGE, []
+    if user_mail_not_on_list(user, email_normalized):
+        try:
             linked = search_linked_projects_only(email_raw, user, service_id=service['id'])
-            items = _items_from_mail(linked) if linked else []
-            if items:
-                return '', items
-            return 'No tienes permiso al consultar este correo. Contacta al administrador.', []
+        except MailPermissionDenied:
+            return MAIL_PERMISSION_MESSAGE, []
+        items = _items_from_mail(linked) if linked else []
+        if items:
+            return '', items
+        return MAIL_PERMISSION_MESSAGE, []
 
+    service_row = ServiceModel.query.get(service['id'])
     mail = search_and_apply_filters(email_raw, service['id'], user=user)
-    items = _items_from_mail(mail) if mail else []
+    extra = _button_extra_payload(service_row, email_raw, user)
+    items = _items_like_page(email_normalized, mail, extra)
     if not items:
         return 'No se encontraron resultados.', []
     return '', items
@@ -3689,19 +3710,26 @@ def _send_guest_page(token: str, chat_id) -> None:
 
 
 def _lookup_guest_mail(email: str):
-    """Misma consulta pública: servicios de no logueados, visibles o no."""
+    """Misma consulta pública que la página: un botón libre y sus 2FA/SMS."""
+    from app.admin.site_settings import get_site_setting
+    from app.api import NO_MAILBOX_MESSAGE, _button_extra_payload, _mail_sources_open, _public_consult_service
     from app.services.search_service import search_and_apply_filters
 
-    for service in _guest_consult_services():
-        mail = search_and_apply_filters(
-            email, service['id'], user=None, public_access=True,
-        )
-        if not mail:
-            continue
-        found = _items_from_mail(mail)
-        if found:
-            return found
-    return []
+    if get_site_setting('public_access_enabled', 'true') != 'true':
+        return 'Debes iniciar sesión para realizar búsquedas.', []
+    if not _mail_sources_open(False):
+        return NO_MAILBOX_MESSAGE, []
+    public_service = _public_consult_service(None)
+    if public_service is None:
+        return 'No se encontraron resultados.', []
+    mail = search_and_apply_filters(
+        email, public_service.id, user=None, public_access=True,
+    )
+    extra = _button_extra_payload(public_service, email, None)
+    items = _items_like_page((email or '').strip().lower(), mail, extra)
+    if not items:
+        return 'No se encontraron resultados.', []
+    return '', items
 
 
 def _begin_guest_search(token: str, chat_id) -> None:
@@ -3738,15 +3766,15 @@ def _run_code_search(token: str, chat_id, service_id: int, email: str, prompt_id
             _telegram_call(token, 'deleteMessage', {'chat_id': chat_id, 'message_id': prompt_id})
         _delete_previous_menus(token, chat_id)
         try:
-            items = _lookup_guest_mail(email)
+            message, items = _lookup_guest_mail(email)
         except Exception:
             db.session.rollback()
             logger.exception('telegram guest search')
-            items = []
+            message, items = 'No se encontraron resultados.', []
         if items:
             _send_code_items(token, chat_id, items)
         else:
-            _send_centered_notice(token, chat_id, 'No se encontraron resultados.')
+            _send_centered_notice(token, chat_id, message or 'No se encontraron resultados.')
             return
         _send_with_menu(token, chat_id, 'Elige una opción:')
         return
