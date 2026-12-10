@@ -700,7 +700,7 @@ def _search_mails_checked():
         if public_service:
             payload["consult_service_id"] = public_service.id
         payload.update(_button_extras_for_page(public_service, email_to_search, None))
-        return jsonify(payload), 200
+        return jsonify(_show_2fa_without_mail(payload)), 200
 
     # Usuario logueado: obligar a elegir servicio (botón/categoría) para no mezclar regex/filtros
     if service_id is None:
@@ -751,7 +751,7 @@ def _search_mails_checked():
     )
     payload = {"results": [mail_result]} if mail_result else {"results": []}
     payload.update(_button_extras_for_page(logged_service, email_to_search, user))
-    return jsonify(payload), 200
+    return jsonify(_show_2fa_without_mail(payload)), 200
 
 def _sms_rows_for_configs(enabled_configs):
     """Códigos SMS de los últimos 15 minutos en los números indicados."""
@@ -905,6 +905,29 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
     return payload
 
 
+def _show_2fa_without_mail(payload):
+    """Si no hay filtro ni regex, el 2FA queda en results para que la página lo pinte."""
+    twofa = payload.get("twofa") or {}
+    code = twofa.get("code")
+    if not code:
+        return payload
+    results = payload.get("results") or []
+    mail = results[0] if results else None
+    if mail and (
+        mail.get("filter_matched")
+        or mail.get("regex_matches")
+        or mail.get("is_sms_result")
+    ):
+        return payload
+    payload["results"] = [{
+        "regex_matches": {"2fa": [code]},
+        "formatted_date": "",
+        "filter_matched": False,
+        "is_button_2fa": True,
+    }]
+    return payload
+
+
 def _button_extras_for_page(service, email_to_search, user):
     """2FA y SMS del botón, para pintarlos junto al regex. El filtro no se toca."""
     if not service or (getattr(service, "visibility_mode", None) or "") == "sms":
@@ -1004,44 +1027,41 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
 
 def _totp_for_email(email_normalized):
     """Código 2FA actual, o None si ese correo no tiene configuración."""
-    resp = _twofa_json(email_normalized, admin_notice=False)
-    status = 200
-    if isinstance(resp, tuple):
-        resp, status = resp
-    if status != 200:
+    import pyotp
+    import time
+
+    email_normalized = (email_normalized or "").strip().lower()
+    matching_config = None
+    for cfg in TwoFAConfig.query.filter(TwoFAConfig.is_enabled == True).all():
+        if email_normalized in cfg.get_emails_list():
+            matching_config = cfg
+            break
+    if not matching_config or not matching_config.secret_key:
         return None
-    data = resp.get_json(silent=True) or {}
-    if not data.get("success") or not data.get("code"):
+    secret_key_normalized = matching_config.secret_key.strip().upper().replace(" ", "").replace("-", "")
+    try:
+        code = pyotp.TOTP(secret_key_normalized).now()
+    except Exception:
         return None
+    current_time = int(time.time())
     return {
-        "code": data["code"],
-        "time_remaining": data.get("time_remaining"),
+        "code": code,
+        "time_remaining": 30 - (current_time % 30),
         "email": email_normalized,
     }
 
 
 def _twofa_json(email_normalized, admin_notice=False):
-    import pyotp
-    import time
-
-    configs = TwoFAConfig.query.filter(TwoFAConfig.is_enabled == True).all()
-    matching_config = None
-    for cfg in configs:
-        if email_normalized in cfg.get_emails_list():
-            matching_config = cfg
-            break
-    if not matching_config:
+    totp = _totp_for_email(email_normalized)
+    if not totp:
         if admin_notice and not _email_on_sms_number(email_normalized):
             return jsonify({"error": "No tienes permiso para consultar 2FA."}), 403
         return "", 204
-    secret_key_normalized = matching_config.secret_key.strip().upper().replace(" ", "").replace("-", "")
-    totp = pyotp.TOTP(secret_key_normalized)
-    current_time = int(time.time())
     return jsonify({
         "success": True,
-        "code": totp.now(),
-        "time_remaining": 30 - (current_time % 30),
-        "email": email_normalized,
+        "code": totp["code"],
+        "time_remaining": totp["time_remaining"],
+        "email": totp["email"],
     }), 200
 
 

@@ -1020,16 +1020,16 @@ def search_and_apply_filters(
     # 4) Servidores IMAP solo si están activos (enabled=True; en admin suele mostrarse como OFF)
     servers = []
     
-    # La página de códigos consulta el IMAP principal. IMAP2 tiene su propia página.
     imap_servers = IMAPServer.query.filter_by(enabled=True).all()
     servers.extend(imap_servers)
+    if not public_access:
+        servers.extend(IMAPServer2.query.filter_by(enabled=True).all())
 
     if servers:
-        # Una pasada de lo que ya está en el buzón. No se espera un correo nuevo.
+        # Correos que ya están. No se espera uno nuevo.
         try:
             from gevent import Timeout as GeventTimeout
-            with GeventTimeout(12):
-                all_mails = search_in_all_servers(to_address, servers, limit_days=2)
+            all_mails = search_in_all_servers(to_address, servers, limit_days=2)
             found_mail = _process_mails(all_mails, final_filters, final_regexes, user, to_address)
         except (Exception, GeventTimeout):
             current_app.logger.exception("busqueda imap")

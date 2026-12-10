@@ -1017,7 +1017,9 @@ document.addEventListener("DOMContentLoaded", function () {
             resultsDiv.appendChild(mainContainer);
           }
 
-          if (filterMatched) {
+          if (mail.is_button_2fa && data.twofa && data.twofa.code) {
+            display2FACode(data.twofa.code, data.twofa.time_remaining, emailSearched);
+          } else if (filterMatched) {
             if (filterCode) {
               const codeEl = renderCodeResult(filterCode, mailDateFormatted);
               if (codeEl) {

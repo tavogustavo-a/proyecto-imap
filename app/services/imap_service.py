@@ -267,7 +267,7 @@ def search_imap_with_days(server, to_address, limit_days=2):
     folder_list = server.folders.split(",")
 
     try:
-        with IMAPClient(host=server.host, port=server.port, ssl=True, ssl_context=context, timeout=8) as client:
+        with IMAPClient(host=server.host, port=server.port, ssl=True, ssl_context=context, timeout=30) as client:
             client.login(server.username, password)
 
             for folder_name in folder_list:
@@ -285,8 +285,6 @@ def search_imap_with_days(server, to_address, limit_days=2):
 
                 message_ids = client.search(search_criteria)
                 if message_ids:
-                    # Solo los más nuevos. El código está en el correo que ya llegó.
-                    message_ids = sorted(message_ids)[-8:]
                     fetched = client.fetch(message_ids, [b'RFC822', b'INTERNALDATE'])
                     for _, data_dict in fetched.items():
                         raw_bytes = data_dict.get(b'RFC822')
