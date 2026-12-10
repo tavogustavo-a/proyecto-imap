@@ -26,7 +26,7 @@ def decide_button_extra(
 
     linked_sms: {sms_config_id: set(emails)} elegidos en el botón.
     """
-    empty = {"allow_2fa": False, "allow_sms": False, "sms_config_ids": [], "sms_all_configs": False}
+    empty = {"allow_2fa": False, "allow_sms": False, "sms_config_ids": []}
     mode = (visibility_mode or "off").strip()
     if not consult_sms_2fa or mode == "sms" or mode == "off":
         return empty
@@ -63,23 +63,18 @@ def decide_button_extra(
         allow_2fa = True
 
     sms_ids = []
-    sms_all_configs = False
     if consult_all_sms and _person_ok_sms():
-        if public or consulta_libre:
-            sms_all_configs = True
-        else:
-            sms_ids = on_numbers
+        sms_ids = list(on_numbers)
     elif _person_ok_sms():
         chosen = []
         for config_id, emails in (linked_sms or {}).items():
             normalized = {str(item).strip().lower() for item in (emails or set())}
-            if mail and mail in normalized:
+            if mail and mail in normalized and int(config_id) in on_numbers:
                 chosen.append(int(config_id))
         sms_ids = chosen
 
     return {
         "allow_2fa": bool(allow_2fa),
-        "allow_sms": bool(sms_ids) or sms_all_configs,
+        "allow_sms": bool(sms_ids),
         "sms_config_ids": sms_ids,
-        "sms_all_configs": sms_all_configs,
     }

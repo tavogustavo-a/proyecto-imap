@@ -903,14 +903,11 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
         for_api=for_api,
     )
     payload = {"fetch_2fa": bool(decision["allow_2fa"])}
-    if decision["allow_sms"]:
-        if decision.get("sms_all_configs"):
-            configs = SMSConfig.query.filter_by(is_enabled=True).all()
-        else:
-            configs = SMSConfig.query.filter(
-                SMSConfig.id.in_(decision["sms_config_ids"] or [0]),
-                SMSConfig.is_enabled.is_(True),
-            ).all()
+    if decision["allow_sms"] and decision.get("sms_config_ids"):
+        configs = SMSConfig.query.filter(
+            SMSConfig.id.in_(decision["sms_config_ids"]),
+            SMSConfig.is_enabled.is_(True),
+        ).all()
         messages = _sms_rows_for_configs(configs) if configs else []
         phones = list({msg.get("sms_config_phone", "") for msg in messages if msg.get("sms_config_phone")})
         payload["extra_sms"] = {
@@ -922,7 +919,7 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
 
 
 def search_sms_messages(email_to_search, user=None, origin_domain=None):
-    """Busca mensajes SMS para un correo específico en TODOS los números donde esté agregado"""
+    """Busca SMS solo en los números donde este correo está vinculado."""
     # Normalizar el correo a minúsculas
     email_normalized = email_to_search.lower().strip()
     
@@ -973,31 +970,27 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
                 if not is_allowed:
                     return jsonify({"error": "No tienes permiso para consultar este correo específico."}), 403
     
-    # TERCERO: Obtener configuraciones SMS según permisos
-    # Si es admin o tiene configuración 2FA, buscar en TODAS las configuraciones SMS habilitadas
-    # Si no, buscar solo en las configuraciones donde el correo esté agregado en AllowedSMSNumber
-    
-    if is_admin_user or (has_2fa_config and _user_can_use_email_2fa(user)):
-        # Admin o correo con 2FA: buscar en TODAS las configuraciones SMS habilitadas
-        enabled_configs = SMSConfig.query.filter_by(is_enabled=True).all()
-        if not enabled_configs:
-            return jsonify({"error": "No hay configuraciones SMS habilitadas."}), 500
-    else:
-        # Usuario normal sin 2FA: buscar solo en configuraciones donde el correo esté agregado
-        allowed_sms_entries = AllowedSMSNumber.query.filter_by(phone_number=email_normalized).all()
-        if not allowed_sms_entries:
-            return jsonify({"error": "No tienes permiso al consultar este correo."}), 403
-        
-        # Obtener todos los sms_config_id únicos donde el correo esté agregado
-        sms_config_ids = list(set([entry.sms_config_id for entry in allowed_sms_entries]))
-        
-        # Obtener todas las configuraciones SMS
-        sms_configs = SMSConfig.query.filter(SMSConfig.id.in_(sms_config_ids)).all()
-        
-        # Verificar que todas las configuraciones estén habilitadas
-        enabled_configs = [config for config in sms_configs if config.is_enabled]
-        if not enabled_configs:
-            return jsonify({"error": "Ninguna configuración SMS asociada está habilitada."}), 500
+    # El SMS solo sale de los números donde este correo está vinculado.
+    # Tener 2FA, ser admin o consultar sin restricciones no abre los demás números.
+    allowed_sms_entries = AllowedSMSNumber.query.filter(
+        func.lower(func.trim(AllowedSMSNumber.phone_number)) == email_normalized
+    ).all()
+    sms_config_ids = list({entry.sms_config_id for entry in allowed_sms_entries})
+    enabled_configs = []
+    if sms_config_ids:
+        enabled_configs = SMSConfig.query.filter(
+            SMSConfig.id.in_(sms_config_ids),
+            SMSConfig.is_enabled.is_(True),
+        ).all()
+    if not enabled_configs:
+        return jsonify({
+            "results": [{
+                "sms_messages": [],
+                "sms_config_phone": "",
+                "email_searched": email_to_search,
+                "is_sms_result": True
+            }]
+        }), 200
     
     all_messages_data = _sms_rows_for_configs(enabled_configs)
     phones_found = list(set([msg.get('sms_config_phone', '') for msg in all_messages_data]))
