@@ -55,16 +55,25 @@ def decide_button_extra(
         return bool(user_has_email)
 
     allow_2fa = False
-    if consult_all_2fa:
-        if consulta_libre or public or can_search_any:
-            allow_2fa = True
-        else:
-            allow_2fa = bool(user_has_2fa_mark)
+    if consult_all_2fa and (consulta_libre or public or can_search_any or user_has_2fa_mark):
+        allow_2fa = True
+    elif logged_button and user_has_2fa_mark:
+        allow_2fa = True
     elif mail and mail in linked_2fa and _person_ok_2fa():
         allow_2fa = True
 
     sms_ids = []
-    if consult_all_sms and _person_ok_sms():
+    # En un botón de usuarios logueados, admin, soporte, consultar sin
+    # restricciones o quien tiene el correo (también marcado 2fa) ven el SMS
+    # de los números donde ese correo está. No abre números ajenos.
+    logged_sms = logged_button and _person_ok_sms() and (
+        consult_all_sms
+        or consulta_libre
+        or can_search_any
+        or user_has_email
+        or user_has_2fa_mark
+    )
+    if logged_sms or (consult_all_sms and _person_ok_sms()):
         sms_ids = list(on_numbers)
     elif _person_ok_sms():
         chosen = []

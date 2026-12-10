@@ -180,10 +180,11 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         if (deleteAllNumbersBtn) {
+            const visible = total > 0 ? 'Todo (' + total + ')' : 'Todo';
             const label = total > 0
-                ? `Eliminar todos (${total})`
+                ? 'Eliminar todos (' + total + ')'
                 : 'Eliminar todos los correos permitidos';
-            deleteAllNumbersBtn.innerHTML = '<i class="fas fa-trash" aria-hidden="true"></i> Todo';
+            deleteAllNumbersBtn.innerHTML = '<i class="fas fa-trash" aria-hidden="true"></i> ' + visible;
             deleteAllNumbersBtn.title = label;
             deleteAllNumbersBtn.setAttribute('aria-label', label);
             deleteAllNumbersBtn.disabled = total <= 0;

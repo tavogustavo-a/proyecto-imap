@@ -5,7 +5,7 @@
 {% block head %}
   {{ super() }}
   <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}">
-  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}?v=20261208-sms-basura">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}?v=20261210-sms-pagina">
 <meta name="csrf_token" content="{{ csrf_token() }}">
 {% endblock %}
 
@@ -59,9 +59,9 @@
           <i class="fas fa-trash" aria-hidden="true"></i> Todo
         </button>
         <div class="allowed-emails-page-nav d-flex align-items-center sms-numbers-page-nav">
-          <button id="prevPageBtnNumbers" class="btn-blue" type="button" disabled>&lt; Anterior</button>
+          <button id="prevPageBtnNumbers" class="btn-blue sms-page-nav-btn" type="button" disabled>Anterior</button>
           <span id="paginationInfoNumbers"></span>
-          <button id="nextPageBtnNumbers" class="btn-blue" type="button" disabled>Siguiente &gt;</button>
+          <button id="nextPageBtnNumbers" class="btn-blue sms-page-nav-btn" type="button" disabled>Siguiente</button>
         </div>
       </div>
       
@@ -672,7 +672,7 @@
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/sms_configs.js') }}?v=20261021-sms-pagination-snug" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/sms_list.js') }}" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/sms_numbers.js') }}?v=20261209-sms-numero-origen" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/sms_numbers.js') }}?v=20261210-sms-todo-cuenta" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/twofa_configs.js') }}?v=20261028-qr-app-picker" defer></script>
 {% endblock %}
 
