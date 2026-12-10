@@ -945,16 +945,6 @@ document.addEventListener("DOMContentLoaded", function () {
               if (token !== searchToken) return;
               checkAndDisplayImap2TwoFACode(emailSearched, parseInt(imapServerId), token);
             }, 200);
-          } else {
-            if (data.extra_sms && data.extra_sms.sms_messages && data.extra_sms.sms_messages.length) {
-              renderSMSMessages(data.extra_sms.sms_messages, data.extra_sms.sms_config_phone, emailSearched, true);
-            }
-            if (isSelectedServiceSMS() || data.fetch_2fa) {
-              setTimeout(() => {
-                if (token !== searchToken) return;
-                checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? serviceIdNum : null);
-              }, 200);
-            }
           }
         }
 
@@ -1028,6 +1018,16 @@ document.addEventListener("DOMContentLoaded", function () {
             }
           } else if (hasFilterContent) {
             appendFilterHtmlView();
+          }
+
+          if (!isImap2DynamicPage && data.extra_sms && data.extra_sms.sms_messages && data.extra_sms.sms_messages.length) {
+            renderSMSMessages(data.extra_sms.sms_messages, data.extra_sms.sms_config_phone, emailSearched, true);
+          }
+          if (!isImap2DynamicPage && (isSelectedServiceSMS() || data.fetch_2fa)) {
+            setTimeout(() => {
+              if (token !== searchToken) return;
+              checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? serviceIdNum : null);
+            }, 200);
           }
 
           resultsDiv.classList.remove('d-none');
