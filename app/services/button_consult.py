@@ -71,7 +71,7 @@ def decide_button_extra(
         chosen = []
         for config_id, emails in (linked_sms or {}).items():
             normalized = {str(item).strip().lower() for item in (emails or set())}
-            if mail and mail in normalized and int(config_id) in on_numbers:
+            if mail and mail in normalized:
                 chosen.append(int(config_id))
         sms_ids = chosen
 

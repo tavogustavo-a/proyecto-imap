@@ -606,7 +606,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const hiddenServiceId = document.getElementById("selectedServiceId");
   if (hiddenServiceId) {
     // Primero intentar seleccionar un servicio visible
-    const firstVisibleContainer = document.querySelector(".service-btn-container:not([style*='display: none'])");
+    const firstVisibleContainer = document.querySelector(".service-btn-container:not(.hidden):not([style*='display: none'])");
     
     if (firstVisibleContainer) {
       // Hay servicios visibles, seleccionar el primero
@@ -779,6 +779,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         const results = data.results || [];
+        const consultServiceId = (data && data.consult_service_id) || serviceIdNum;
         // Obtener el email buscado del input o de los resultados
         const searchEmailInput = document.getElementById("searchEmail");
         const emailSearched = email ? email.toLowerCase() : (searchEmailInput ? searchEmailInput.value.trim().toLowerCase() : '');
@@ -820,10 +821,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
                 renderSMSMessages(extraSms, data.extra_sms.sms_config_phone, emailSearched);
                 if (data.fetch_2fa) {
-                  checkAndDisplay2FACode(emailSearched, token, serviceIdNum);
+                  checkAndDisplay2FACode(emailSearched, token, consultServiceId);
                 }
               } else if (isSelectedServiceSMS() || data.fetch_2fa) {
-                checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? serviceIdNum : null).then((hasContent) => {
+                checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? consultServiceId : null).then((hasContent) => {
                   if (token !== searchToken) return;
                   // Ocultar el spinner después de que termine la verificación 2FA
                   if (spinner) {
@@ -1026,7 +1027,7 @@ document.addEventListener("DOMContentLoaded", function () {
           if (!isImap2DynamicPage && (isSelectedServiceSMS() || data.fetch_2fa)) {
             setTimeout(() => {
               if (token !== searchToken) return;
-              checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? serviceIdNum : null);
+              checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? consultServiceId : null);
             }, 200);
           }
 

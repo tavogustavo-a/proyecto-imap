@@ -694,17 +694,19 @@ def _search_mails_checked():
             return jsonify({"error": "Debes iniciar sesión para realizar búsquedas."}), 401
         # Botones de no logueados: consulta libre en esta página, también si el
         # correo es único de un usuario. La API no usa este camino.
-        public_service = ServiceModel.query.get(service_id) if service_id else None
+        public_service = _public_consult_service(service_id)
         saved_only = _consult_uses_saved_mail_only(public_service)
         mail_result = search_and_apply_filters(
             email_to_search,
-            service_id,
+            public_service.id if public_service else service_id,
             user=None,
             public_access=True,
             mailbox_only=saved_only,
             skip_linked=saved_only,
         )
         payload = {"results": [mail_result]} if mail_result else {"results": []}
+        if public_service:
+            payload["consult_service_id"] = public_service.id
         payload.update(_button_extra_payload(public_service, email_to_search, None))
         return jsonify(payload), 200
 
@@ -832,6 +834,29 @@ def _sms_config_ids_for_email(email_normalized: str):
         func.lower(func.trim(AllowedSMSNumber.phone_number)) == (email_normalized or "").strip().lower()
     ).all()
     return list({row.sms_config_id for row in rows})
+
+
+def _public_consult_service(service_id):
+    """El botón de acceso libre que debe usar quien no ha iniciado sesión."""
+    service = ServiceModel.query.get(service_id) if service_id else None
+    mode = (getattr(service, "visibility_mode", None) or "") if service else ""
+    if service and getattr(service, "enabled", True) and mode in (
+        "on-no-usuarios",
+        "on-no-usuarios-no-visible",
+    ):
+        return service
+    for mode_name in ("on-no-usuarios", "on-no-usuarios-no-visible"):
+        found = (
+            ServiceModel.query.filter(
+                ServiceModel.enabled.is_(True),
+                ServiceModel.visibility_mode == mode_name,
+            )
+            .order_by(ServiceModel.position.asc(), ServiceModel.id.asc())
+            .first()
+        )
+        if found:
+            return found
+    return None
 
 
 def _consult_uses_saved_mail_only(service) -> bool:
