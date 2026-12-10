@@ -114,13 +114,55 @@ document.addEventListener("DOMContentLoaded", function() {
     });
   }
 
+  function paintStoredEmail(parent, email) {
+    const text = String(email || '');
+    const mark = text.match(/^(.*?)(\s*\(2fa\))\s*$/i);
+    if (!mark) {
+      parent.appendChild(document.createTextNode(text));
+      return;
+    }
+    parent.appendChild(document.createTextNode(mark[1]));
+    const badge = document.createElement('span');
+    badge.className = 'allowed-email-2fa';
+    badge.textContent = ' (2fa)';
+    parent.appendChild(badge);
+  }
+
+  function emailsFromRaw(rawText, force2fa) {
+    const out = [];
+    String(rawText || '').split(/[,;\n]+/).forEach(function (chunk) {
+      const tokens = chunk.trim().split(/\s+/).filter(Boolean);
+      let current = null;
+      tokens.forEach(function (token) {
+        if (/^\(?2fa\)?$/i.test(token)) {
+          if (current) current.twofa = true;
+          return;
+        }
+        if (token.indexOf('@') !== -1) {
+          if (current) out.push(current);
+          current = { email: token, twofa: !!force2fa };
+        }
+      });
+      if (current) out.push(current);
+    });
+    return out.map(function (item) {
+      const base = item.email.trim().toLowerCase();
+      return item.twofa ? base + ' (2fa)' : base;
+    });
+  }
+
   function renderAllowedEmailsText(emails) {
     if (!allowedEmailsTextContainer) return;
+    allowedEmailsTextContainer.innerHTML = '';
     if (!emails || emails.length === 0) {
       allowedEmailsTextContainer.textContent = "No hay correos permitidos asignados.";
       return;
     }
-    allowedEmailsTextContainer.textContent = emails.join('\n'); 
+    emails.forEach(function (email) {
+      const line = document.createElement('div');
+      paintStoredEmail(line, email);
+      allowedEmailsTextContainer.appendChild(line);
+    });
   }
 
   function updatePaginationControls(pagination) {
@@ -288,7 +330,7 @@ document.addEventListener("DOMContentLoaded", function() {
         itemDiv.classList.add('search-result-item');
         
         const span = document.createElement('span');
-        span.textContent = escapeHtml(email);
+        paintStoredEmail(span, email);
         itemDiv.appendChild(span);
         
         const deleteBtn = document.createElement('button');
@@ -405,10 +447,11 @@ document.addEventListener("DOMContentLoaded", function() {
   // ======= AÑADIR CORREOS MASIVAMENTE =======
   const addEmailsInput = document.getElementById("addEmailsInput");
   const addEmailsBtn = document.getElementById("addEmailsBtn");
+  const addEmails2faBtn = document.getElementById("addEmails2faBtn");
   const addEmailsMsg = document.getElementById("addEmailsMsg");
 
-  if(addEmailsBtn && addEmailsInput && addEmailsMsg){
-    addEmailsBtn.addEventListener("click", function() {
+  function submitAllowedEmails(triggerBtn) {
+    if (!addEmailsInput || !addEmailsMsg) return;
       const rawText = addEmailsInput.value.trim();
       if (!rawText) {
          if(addEmailsMsg) { 
@@ -418,7 +461,8 @@ document.addEventListener("DOMContentLoaded", function() {
          }
          return;
       }
-      const emailsToAdd = rawText.split(/[\s,;\n]+/).map(e => e.trim().toLowerCase()).filter(e => e && e.includes('@'));
+      const force2fa = triggerBtn && triggerBtn.id === 'addEmails2faBtn';
+      const emailsToAdd = emailsFromRaw(rawText, force2fa);
       if (!emailsToAdd.length) {
          if(addEmailsMsg) { 
            addEmailsMsg.textContent = 'No se encontraron correos válidos.'; 
@@ -433,12 +477,13 @@ document.addEventListener("DOMContentLoaded", function() {
         addEmailsMsg.classList.remove('text-color-green', 'text-color-red');
         addEmailsMsg.classList.add('text-color-orange');
       }
-      addEmailsBtn.disabled = true;
+      if (addEmailsBtn) addEmailsBtn.disabled = true;
+      if (addEmails2faBtn) addEmails2faBtn.disabled = true;
 
       fetch("/admin/add_allowed_emails_ajax", {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-CSRFToken": getCsrfToken()},
-        body: JSON.stringify({ user_id: parseInt(userId, 10), emails: emailsToAdd })
+        body: JSON.stringify({ user_id: parseInt(userId, 10), emails: emailsToAdd, mark_2fa: !!force2fa })
       })
       .then(handleFetchResponse)
       .then(data => {
@@ -466,10 +511,13 @@ document.addEventListener("DOMContentLoaded", function() {
         }
       })
       .finally(() => {
-          addEmailsBtn.disabled = false;
+          if (addEmailsBtn) addEmailsBtn.disabled = false;
+          if (addEmails2faBtn) addEmails2faBtn.disabled = false;
       });
-    });
   }
+
+  if (addEmailsBtn) addEmailsBtn.addEventListener("click", function () { submitAllowedEmails(addEmailsBtn); });
+  if (addEmails2faBtn) addEmails2faBtn.addEventListener("click", function () { submitAllowedEmails(addEmails2faBtn); });
   // ======= FIN AÑADIR CORREOS =======
 
   const regexFiltersAccessInfoBtn = document.getElementById("regexFiltersAccessInfoBtn");

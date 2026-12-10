@@ -8,6 +8,49 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
 <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
+<style>
+  #subuserAddEmailsSection .subuser-add-emails-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.45rem;
+  }
+  #subuserAddEmailsSection .subuser-add-emails-actions .btn-blue {
+    width: 12.6rem !important;
+    min-width: 12.6rem !important;
+    max-width: 12.6rem !important;
+    height: 35px !important;
+    min-height: 35px !important;
+    padding: 0 0.45rem !important;
+    white-space: nowrap;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+  @media (max-width: 520px) {
+    #subuserAddEmailsSection .subuser-add-emails-actions {
+      gap: 0.3rem;
+    }
+    #subuserAddEmailsSection .subuser-add-emails-actions .btn-blue {
+      width: 9.1rem !important;
+      min-width: 9.1rem !important;
+      max-width: 9.1rem !important;
+      height: 30px !important;
+      min-height: 30px !important;
+      padding: 0 0.25rem !important;
+      font-size: 0.72rem !important;
+    }
+    #bulkDeleteEmailsSubuserForm .bulk-delete-all-emails-btn {
+      height: 30px !important;
+      min-height: 30px !important;
+      padding: 0 0.45rem !important;
+      font-size: 0.72rem !important;
+      white-space: nowrap;
+    }
+  }
+</style>
 {% endblock head %}
 
 {% block content %}
@@ -106,8 +149,9 @@
           <i class="fas fa-times" aria-hidden="true"></i>
         </button>
       </div>
-      <div class="text-center">
-        <button type="button" id="subuserAddEmailsBtn" class="btn-blue">Añadir correos masivamente</button>
+      <div class="subuser-add-emails-actions">
+        <button type="button" id="subuserAddEmailsBtn" class="btn-blue">Añadir correos</button>
+        <button type="button" id="subuserAddEmails2faBtn" class="btn-blue">Añadir correos 2FA</button>
       </div>
       <div class="text-center mt-05">
         <span id="subuserAddEmailsMsg" class="text-italic text-success text-small"></span>
@@ -387,7 +431,7 @@
     </div>
   </div>
 </div>
-<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261207-subuser-cuadrado"></script>
+<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261210-marca-2fa"></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 {% if session.get('logged_in') and current_user and not is_admin %}
 <div id="anuncioEntryDismissScope" hidden data-user-id="{{ current_user.id }}"></div>

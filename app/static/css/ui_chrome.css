@@ -110,19 +110,6 @@ html body .manage-my-page-menu-row a.menu-btn-worksheet:hover {
   color: #fff !important;
 }
 
-html body .login-container-zoomed .login-actions-row button.login-btn-enter {
-  background: #157a3a !important;
-  border-color: #116332 !important;
-  color: #fff !important;
-}
-html body .login-container-zoomed .login-actions-row button.login-btn-enter:hover,
-html body .login-container-zoomed .login-actions-row button.login-btn-enter:active,
-html body .login-container-zoomed .login-actions-row button.login-btn-enter:focus-visible {
-  background: #116332 !important;
-  border-color: #0d4d27 !important;
-  color: #fff !important;
-}
-
 html body .btn-renovar-cuenta-cliente-tienda,
 html body .store-front-main .btn-renovar-cuenta-cliente-tienda,
 html body .product-card-store-action-btns .btn-renovar-cuenta-cliente-tienda {

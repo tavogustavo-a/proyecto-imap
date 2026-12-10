@@ -1036,7 +1036,9 @@ document.addEventListener("DOMContentLoaded", function() {
       // Deshabilitar botón y mostrar estado de carga
       bulkDeleteEmailsBtn.disabled = true;
       bulkDeleteEmailsBtn.setAttribute('aria-label', 'Eliminando correos de todos los usuarios');
-      bulkDeleteEmailsBtn.textContent = "Eliminando...";
+      const deleteLabel = bulkDeleteEmailsBtn.querySelector('.bulk-delete-all-emails-btn__label');
+      if (deleteLabel) deleteLabel.textContent = "Eliminando...";
+      else bulkDeleteEmailsBtn.textContent = "Eliminando...";
       bulkDeleteEmailsMessage.classList.remove('show-block');
       bulkDeleteEmailsMessage.classList.add('hide-element');
 
@@ -1074,9 +1076,11 @@ document.addEventListener("DOMContentLoaded", function() {
       })
       .finally(() => {
         bulkDeleteEmailsBtn.disabled = false;
-        bulkDeleteEmailsBtn.setAttribute('aria-label', 'Eliminar correos de todos los usuarios');
-        bulkDeleteEmailsBtn.setAttribute('title', 'Eliminar correos de todos los usuarios');
-        bulkDeleteEmailsBtn.textContent = "Saca Correos Masivamente a Todos los Usuarios";
+        bulkDeleteEmailsBtn.setAttribute('aria-label', 'Borrar correos de todos');
+        bulkDeleteEmailsBtn.setAttribute('title', 'Borrar correos de todos');
+        const deleteLabelDone = bulkDeleteEmailsBtn.querySelector('.bulk-delete-all-emails-btn__label');
+        if (deleteLabelDone) deleteLabelDone.textContent = "Borrar correos de todos";
+        else bulkDeleteEmailsBtn.textContent = "Borrar correos de todos";
       });
     });
   }
@@ -1089,6 +1093,7 @@ document.addEventListener("DOMContentLoaded", function() {
   const bulkAddEmailsSelectedUsers = document.getElementById("bulkAddEmailsSelectedUsers");
   const bulkAddEmailsInput = document.getElementById("bulkAddEmailsInput");
   const bulkAddEmailsBtn = document.getElementById("bulkAddEmailsBtn");
+  const bulkAddEmails2faBtn = document.getElementById("bulkAddEmails2faBtn");
   const bulkAddEmailsMessage = document.getElementById("bulkAddEmailsMessage");
 
   let allUsersForBulkAdd = [];
@@ -1247,9 +1252,7 @@ document.addEventListener("DOMContentLoaded", function() {
   // Inicializar renderizado de usuarios seleccionados
   renderSelectedUsers();
 
-  // Añadir correos masivamente
-  if (bulkAddEmailsBtn && bulkAddEmailsInput && bulkAddEmailsMessage) {
-    bulkAddEmailsBtn.addEventListener("click", function() {
+  function runBulkAddEmails(force2fa) {
       if (selectedUserIds.size === 0) {
         bulkAddEmailsMessage.textContent = "Selecciona al menos un usuario.";
         bulkAddEmailsMessage.className = "mt-05 text-center text-color-orange";
@@ -1263,7 +1266,28 @@ document.addEventListener("DOMContentLoaded", function() {
         return;
       }
 
-      const emailsToAdd = rawText.split(/[\s,;\n]+/).map(e => e.trim().toLowerCase()).filter(e => e && e.includes('@'));
+      const emailsToAdd = (function (text, force) {
+        const out = [];
+        String(text || '').split(/[,;\n]+/).forEach(function (chunk) {
+          const tokens = chunk.trim().split(/\s+/).filter(Boolean);
+          let current = null;
+          tokens.forEach(function (token) {
+            if (/^\(?2fa\)?$/i.test(token)) {
+              if (current) current.twofa = true;
+              return;
+            }
+            if (token.indexOf('@') !== -1) {
+              if (current) out.push(current);
+              current = { email: token, twofa: !!force };
+            }
+          });
+          if (current) out.push(current);
+        });
+        return out.map(function (item) {
+          const base = item.email.trim().toLowerCase();
+          return item.twofa ? base + ' (2fa)' : base;
+        });
+      })(rawText, force2fa);
       if (!emailsToAdd.length) {
         bulkAddEmailsMessage.textContent = "No se encontraron correos válidos.";
         bulkAddEmailsMessage.className = "mt-05 text-center text-color-orange";
@@ -1272,8 +1296,11 @@ document.addEventListener("DOMContentLoaded", function() {
 
       bulkAddEmailsMessage.textContent = "Añadiendo correos...";
       bulkAddEmailsMessage.className = "mt-05 text-center text-color-orange";
-      bulkAddEmailsBtn.disabled = true;
-      bulkAddEmailsBtn.textContent = "Procesando...";
+      if (bulkAddEmailsBtn) {
+        bulkAddEmailsBtn.disabled = true;
+        bulkAddEmailsBtn.textContent = "Procesando...";
+      }
+      if (bulkAddEmails2faBtn) bulkAddEmails2faBtn.disabled = true;
 
       fetch("/admin/bulk_add_emails_to_users_ajax", {
         method: "POST",
@@ -1283,7 +1310,8 @@ document.addEventListener("DOMContentLoaded", function() {
         },
         body: JSON.stringify({
           user_ids: Array.from(selectedUserIds),
-          emails: emailsToAdd
+          emails: emailsToAdd,
+          mark_2fa: !!force2fa
         })
       })
       .then(res => res.json())
@@ -1306,10 +1334,19 @@ document.addEventListener("DOMContentLoaded", function() {
         bulkAddEmailsMessage.className = "mt-05 text-center text-color-red";
       })
       .finally(() => {
-        bulkAddEmailsBtn.disabled = false;
-        bulkAddEmailsBtn.textContent = "Añade Masivamente Correos a Usuarios";
+        if (bulkAddEmailsBtn) {
+          bulkAddEmailsBtn.disabled = false;
+          bulkAddEmailsBtn.textContent = "Añade masivamente";
+        }
+        if (bulkAddEmails2faBtn) bulkAddEmails2faBtn.disabled = false;
       });
-    });
+  }
+
+  if (bulkAddEmailsBtn && bulkAddEmailsInput && bulkAddEmailsMessage) {
+    bulkAddEmailsBtn.addEventListener("click", function () { runBulkAddEmails(false); });
+  }
+  if (bulkAddEmails2faBtn && bulkAddEmailsInput && bulkAddEmailsMessage) {
+    bulkAddEmails2faBtn.addEventListener("click", function () { runBulkAddEmails(true); });
   }
   // ======= FIN AÑADIR CORREOS MASIVAMENTE A USUARIOS =======
 

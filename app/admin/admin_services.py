@@ -350,21 +350,22 @@ def edit_service(service_id):
                 return redirect(url_for("admin_bp.edit_service", service_id=srv.id))
             srv.name = new_name
 
-        mk_raw = request.form.get("match_key", "").strip()
-        if mk_raw:
-            if len(mk_raw) > 64:
-                flash("La clave entre proyectos (match_key) admite máximo 64 caracteres.", "danger")
-                return redirect(url_for("admin_bp.edit_service", service_id=srv.id))
-            conflict_mk = ServiceModel.query.filter(
-                ServiceModel.match_key == mk_raw,
-                ServiceModel.id != srv.id,
-            ).first()
-            if conflict_mk:
-                flash(f"Esa clave ya la usa el servicio «{conflict_mk.name}».", "danger")
-                return redirect(url_for("admin_bp.edit_service", service_id=srv.id))
-            srv.match_key = mk_raw
-        else:
-            srv.match_key = None
+        if "match_key" in request.form:
+            mk_raw = request.form.get("match_key", "").strip()
+            if mk_raw:
+                if len(mk_raw) > 64:
+                    flash("La clave entre proyectos (match_key) admite máximo 64 caracteres.", "danger")
+                    return redirect(url_for("admin_bp.edit_service", service_id=srv.id))
+                conflict_mk = ServiceModel.query.filter(
+                    ServiceModel.match_key == mk_raw,
+                    ServiceModel.id != srv.id,
+                ).first()
+                if conflict_mk:
+                    flash(f"Esa clave ya la usa el servicio «{conflict_mk.name}».", "danger")
+                    return redirect(url_for("admin_bp.edit_service", service_id=srv.id))
+                srv.match_key = mk_raw
+            else:
+                srv.match_key = None
 
         try:
             new_position = int(new_position_str)
@@ -424,6 +425,7 @@ def edit_service(service_id):
 
         srv.position = new_position
         srv.visibility_mode = new_vis_mode
+        srv.consult_sms_2fa = request.form.get("consult_sms_2fa") == "1"
 
         try:
             db.session.commit()
@@ -435,6 +437,142 @@ def edit_service(service_id):
         return redirect(url_for("admin_bp.services_page"))
 
     return render_template("edit_service.html", srv=srv)
+
+
+@admin_bp.route("/edit_service/<int:service_id>/consult_sms_2fa", methods=["POST"])
+@admin_required
+def set_consult_sms_2fa(service_id):
+    """Guarda si este botón puede consultar 2FA y SMS."""
+    srv = ServiceModel.query.get_or_404(service_id)
+    data = request.get_json(silent=True) or {}
+    field = data.get("field") or "consult_sms_2fa"
+    allowed = {
+        "consult_sms_2fa": "consult_sms_2fa",
+        "consult_all_2fa": "consult_all_2fa",
+        "consult_all_sms": "consult_all_sms",
+    }
+    attr = allowed.get(field)
+    if not attr:
+        return jsonify({"status": "error", "message": "No se pudo guardar."}), 400
+    enabled = bool(data.get("enabled"))
+    setattr(srv, attr, enabled)
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": "No se pudo guardar."}), 500
+    return jsonify({"status": "ok", "enabled": enabled, "field": attr})
+
+
+def _clean_mail(value):
+    text_value = (value or "").strip().lower()
+    if "@" not in text_value or " " in text_value:
+        return ""
+    return text_value[:255]
+
+
+@admin_bp.route("/edit_service/<int:service_id>/link_emails", methods=["GET", "POST"])
+@admin_required
+def service_link_emails(service_id):
+    """Lista y guarda los correos 2FA o SMS vinculados a este botón."""
+    from app.models.service import ServiceLinked2faEmail, ServiceLinkedSmsEmail
+    from app.store.models import AllowedSMSNumber, SMSConfig, TwoFAConfig
+
+    srv = ServiceModel.query.get_or_404(service_id)
+    if request.method == "GET":
+        kind = (request.args.get("kind") or "").strip()
+        if kind == "2fa":
+            seen = []
+            known = set()
+            for cfg in TwoFAConfig.query.filter_by(is_enabled=True).all():
+                for mail in cfg.get_emails_list():
+                    clean = _clean_mail(mail)
+                    if clean and clean not in known:
+                        known.add(clean)
+                        seen.append(clean)
+            selected = {
+                row.email
+                for row in ServiceLinked2faEmail.query.filter_by(service_id=srv.id).all()
+            }
+            return jsonify({
+                "status": "ok",
+                "kind": "2fa",
+                "emails": seen,
+                "selected": sorted(selected),
+            })
+        if kind == "sms":
+            phones = [
+                {
+                    "id": cfg.id,
+                    "label": (cfg.phone_number or "") + (" (" + cfg.name + ")" if cfg.name else ""),
+                }
+                for cfg in SMSConfig.query.order_by(SMSConfig.phone_number.asc()).all()
+            ]
+            raw_id = request.args.get("sms_config_id")
+            try:
+                sms_config_id = int(raw_id) if raw_id else (phones[0]["id"] if phones else 0)
+            except (TypeError, ValueError):
+                sms_config_id = phones[0]["id"] if phones else 0
+            emails = []
+            selected = []
+            if sms_config_id:
+                known = set()
+                for row in AllowedSMSNumber.query.filter_by(sms_config_id=sms_config_id).all():
+                    clean = _clean_mail(row.phone_number)
+                    if clean and clean not in known:
+                        known.add(clean)
+                        emails.append(clean)
+                selected = [
+                    row.email
+                    for row in ServiceLinkedSmsEmail.query.filter_by(
+                        service_id=srv.id, sms_config_id=sms_config_id
+                    ).all()
+                ]
+            return jsonify({
+                "status": "ok",
+                "kind": "sms",
+                "phones": phones,
+                "sms_config_id": sms_config_id,
+                "emails": emails,
+                "selected": selected,
+            })
+        return jsonify({"status": "error", "message": "No se pudo cargar."}), 400
+
+    data = request.get_json(silent=True) or {}
+    kind = (data.get("kind") or "").strip()
+    emails = []
+    seen = set()
+    for item in data.get("emails") or []:
+        clean = _clean_mail(item)
+        if clean and clean not in seen:
+            seen.add(clean)
+            emails.append(clean)
+    try:
+        if kind == "2fa":
+            ServiceLinked2faEmail.query.filter_by(service_id=srv.id).delete(synchronize_session=False)
+            for mail in emails:
+                db.session.add(ServiceLinked2faEmail(service_id=srv.id, email=mail))
+        elif kind == "sms":
+            try:
+                sms_config_id = int(data.get("sms_config_id") or 0)
+            except (TypeError, ValueError):
+                sms_config_id = 0
+            if not SMSConfig.query.get(sms_config_id):
+                return jsonify({"status": "error", "message": "Elige un teléfono."}), 400
+            ServiceLinkedSmsEmail.query.filter_by(
+                service_id=srv.id, sms_config_id=sms_config_id
+            ).delete(synchronize_session=False)
+            for mail in emails:
+                db.session.add(ServiceLinkedSmsEmail(
+                    service_id=srv.id, sms_config_id=sms_config_id, email=mail
+                ))
+        else:
+            return jsonify({"status": "error", "message": "No se pudo guardar."}), 400
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": "No se pudo guardar."}), 500
+    return jsonify({"status": "ok"})
 
 # =========== ALIAS y ALIAS ICONS ===========
 @admin_bp.route("/create_alias_ajax", methods=["POST"])

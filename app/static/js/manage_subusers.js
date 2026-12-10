@@ -445,6 +445,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const subuserNextPageBtn = document.getElementById("subuserNextPageBtn");
     const subuserAddEmailsInput = document.getElementById("subuserAddEmailsInput");
     const subuserAddEmailsBtn = document.getElementById("subuserAddEmailsBtn");
+    const subuserAddEmails2faBtn = document.getElementById("subuserAddEmails2faBtn");
     const subuserAddEmailsMsg = document.getElementById("subuserAddEmailsMsg");
 
     let subuserCurrentlyDisplayedEmails = [];
@@ -526,7 +527,12 @@ document.addEventListener("DOMContentLoaded", function() {
         subuserAllowedEmailsTextContainer.textContent = "No hay correos permitidos asignados.";
         return;
       }
-      subuserAllowedEmailsTextContainer.textContent = emails.join('\n');
+      subuserAllowedEmailsTextContainer.innerHTML = '';
+      emails.forEach(function (email) {
+        const line = document.createElement('div');
+        paintStoredEmail(line, email);
+        subuserAllowedEmailsTextContainer.appendChild(line);
+      });
     }
 
     function updateSubuserPaginationControls(pagination) {
@@ -743,7 +749,7 @@ document.addEventListener("DOMContentLoaded", function() {
         itemDiv.classList.add('search-result-item');
         
         const span = document.createElement('span');
-        span.textContent = email;
+        paintStoredEmail(span, email);
         itemDiv.appendChild(span);
         
         const button = document.createElement('button');
@@ -901,9 +907,44 @@ document.addEventListener("DOMContentLoaded", function() {
       syncBulkDeleteEmailsClearBtn();
     }
 
-    // Añadir correos
-    if (subuserAddEmailsBtn && subuserAddEmailsInput && subuserAddEmailsMsg) {
-      subuserAddEmailsBtn.addEventListener("click", function() {
+    function paintStoredEmail(parent, email) {
+      const text = String(email || '');
+      const mark = text.match(/^(.*?)(\s*\(2fa\))\s*$/i);
+      if (!mark) {
+        parent.appendChild(document.createTextNode(text));
+        return;
+      }
+      parent.appendChild(document.createTextNode(mark[1]));
+      const badge = document.createElement('span');
+      badge.className = 'allowed-email-2fa';
+      badge.textContent = ' (2fa)';
+      parent.appendChild(badge);
+    }
+
+    function emailsFromRaw(rawText, force2fa) {
+      const out = [];
+      String(rawText || '').split(/[,;\n]+/).forEach(function (chunk) {
+        const tokens = chunk.trim().split(/\s+/).filter(Boolean);
+        let current = null;
+        tokens.forEach(function (token) {
+          if (/^\(?2fa\)?$/i.test(token)) {
+            if (current) current.twofa = true;
+            return;
+          }
+          if (token.indexOf('@') !== -1) {
+            if (current) out.push(current);
+            current = { email: token, twofa: !!force2fa };
+          }
+        });
+        if (current) out.push(current);
+      });
+      return out.map(function (item) {
+        const base = item.email.trim().toLowerCase();
+        return item.twofa ? base + ' (2fa)' : base;
+      });
+    }
+
+    function submitSubuserEmails(force2fa) {
         const rawText = subuserAddEmailsInput.value.trim();
         if (!rawText) {
           if (subuserAddEmailsMsg) { 
@@ -913,7 +954,7 @@ document.addEventListener("DOMContentLoaded", function() {
           }
           return;
         }
-        const emailsToAdd = rawText.split(/[\s,;\n]+/).map(e => e.trim().toLowerCase()).filter(e => e && e.includes('@'));
+        const emailsToAdd = emailsFromRaw(rawText, force2fa);
         if (!emailsToAdd.length) {
           if (subuserAddEmailsMsg) { 
             subuserAddEmailsMsg.textContent = 'No se encontraron correos válidos.'; 
@@ -928,12 +969,13 @@ document.addEventListener("DOMContentLoaded", function() {
           subuserAddEmailsMsg.classList.remove('text-color-green', 'text-color-red');
           subuserAddEmailsMsg.classList.add('text-color-orange'); 
         }
-        subuserAddEmailsBtn.disabled = true;
+        if (subuserAddEmailsBtn) subuserAddEmailsBtn.disabled = true;
+        if (subuserAddEmails2faBtn) subuserAddEmails2faBtn.disabled = true;
 
         fetch("/subusers/add_current_user_emails_ajax", {
           method: "POST",
           headers: {"Content-Type": "application/json", "X-CSRFToken": getCsrfToken()},
-          body: JSON.stringify({ emails: emailsToAdd })
+          body: JSON.stringify({ emails: emailsToAdd, mark_2fa: !!force2fa })
         })
         .then(handleFetchResponse)
         .then(data => {
@@ -958,9 +1000,16 @@ document.addEventListener("DOMContentLoaded", function() {
           }
         })
         .finally(() => {
-          subuserAddEmailsBtn.disabled = false;
+          if (subuserAddEmailsBtn) subuserAddEmailsBtn.disabled = false;
+          if (subuserAddEmails2faBtn) subuserAddEmails2faBtn.disabled = false;
         });
-      });
+    }
+
+    if (subuserAddEmailsBtn && subuserAddEmailsInput && subuserAddEmailsMsg) {
+      subuserAddEmailsBtn.addEventListener("click", function () { submitSubuserEmails(false); });
+    }
+    if (subuserAddEmails2faBtn && subuserAddEmailsInput && subuserAddEmailsMsg) {
+      subuserAddEmails2faBtn.addEventListener("click", function () { submitSubuserEmails(true); });
     }
 
     // Cargar correos al iniciar (solo si el contenedor existe)

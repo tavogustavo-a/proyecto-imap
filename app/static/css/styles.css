@@ -2040,17 +2040,6 @@ noscript p {
   border-radius: 6px !important;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
 }
-.login-container-zoomed .login-actions-row button.login-btn-enter {
-  background: #157a3a !important;
-  border-color: #116332 !important;
-  color: #fff !important;
-}
-.login-container-zoomed .login-actions-row button.login-btn-enter:hover,
-.login-container-zoomed .login-actions-row button.login-btn-enter:active {
-  background: #116332 !important;
-  border-color: #0d4d27 !important;
-  color: #fff !important;
-}
 
 @media (max-width: 320px) {
   .login-container-zoomed .login-actions-row .btn-search.btn-rounded,
@@ -3162,14 +3151,19 @@ body .edit-service-page #aliasPopup {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.3rem 0.4rem;
-  padding: 0.16rem 0.38rem;
-  margin-bottom: 0.18rem;
+  padding: 0.28rem 0.38rem;
+  margin: 0;
   border: 1px solid #e6e6e6;
-  border-radius: 5px;
+  border-bottom: none;
+  border-radius: 0;
   background: #fff;
   text-align: center;
   font-size: 0.76rem;
   line-height: 1.2;
+}
+
+.edit-service-page .edit-service-regex-filters-card .edit-service-linked-item:nth-child(even) {
+  background: #e4e7ee;
 }
 
 .edit-service-page .edit-service-regex-filters-card .edit-service-linked-item:last-child {
@@ -3207,9 +3201,9 @@ body .edit-service-page #aliasPopup {
 }
 
 .edit-service-confirm-popup {
-  width: min(92vw, 18rem) !important;
-  max-width: 18rem !important;
-  padding: 0.65rem 0.75rem 0.7rem !important;
+  width: min(92vw, 28rem) !important;
+  max-width: 28rem !important;
+  padding: 1.65rem 1rem 0.85rem !important;
   box-sizing: border-box;
 }
 
@@ -3223,11 +3217,266 @@ body .edit-service-page #aliasPopup {
   width: 100%;
 }
 
+.service-btn-container.hidden {
+  display: none !important;
+}
+.edit-service-page .edit-service-consult-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.7rem;
+}
+.edit-service-page .edit-service-consult-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.edit-service-page .edit-service-consult-links {
+  margin-top: 0.75rem;
+}
+.edit-service-page .edit-service-consult-links[hidden] {
+  display: none !important;
+}
+.edit-service-page .edit-service-consult-extra {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+}
+.edit-service-page .edit-service-link-actions .btn-blue:disabled {
+  background: #9aa0a6 !important;
+  border-color: #9aa0a6 !important;
+  color: #fff !important;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.link-emails-modal {
+  width: min(28rem, calc(100vw - 1.5rem));
+  max-height: min(78vh, 32rem);
+  gap: 0.45rem;
+  padding: 0.75rem 0.7rem 0.7rem;
+}
+.link-emails-modal .videos-prod-modal-head h4 {
+  font-size: 1rem;
+}
+.link-emails-phone-wrap {
+  display: flex;
+  justify-content: center;
+}
+.link-emails-phone-wrap[hidden] {
+  display: none !important;
+}
+.link-emails-phone-select {
+  width: min(100%, 16rem);
+  height: 28px;
+  border: 1px solid #000;
+  border-radius: 8px;
+  background: var(--ui-static-bg, #1e3a8a);
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+  padding: 0 0.4rem;
+}
+.link-emails-table-wrap {
+  max-height: 14rem;
+}
+.link-emails-modal .videos-prod-modal-table td {
+  padding: 0.32rem 0.55rem;
+  font-size: 0.84rem;
+}
+.link-emails-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+}
+.link-emails-toolbar input[type="search"],
+.link-emails-toolbar .usuarios-per-page-select {
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  margin: 0 !important;
+  padding: 0 0.45rem !important;
+  border: 1px solid #000 !important;
+  border-radius: 6px !important;
+  background: #fff !important;
+  color: #111 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  line-height: 26px !important;
+  font-size: 0.85rem !important;
+}
+html body .link-emails-modal #linkEmailsSearch,
+html body .link-emails-modal #linkEmailsPageSize {
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
+  margin: 0 !important;
+  padding: 0 0.5rem !important;
+  border: 1px solid #000 !important;
+  border-radius: 6px !important;
+  background-color: #fff !important;
+  color: #111 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  line-height: 30px !important;
+  font-size: 0.85rem !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+}
+html body .link-emails-modal #linkEmailsSearch {
+  flex: 1 1 auto;
+  width: auto !important;
+  min-width: 0;
+}
+html body .link-emails-modal #linkEmailsPageSize {
+  flex: 0 0 auto;
+  width: 5.6rem !important;
+  min-width: 5.6rem !important;
+  max-width: 5.6rem !important;
+  padding-right: 1.15rem !important;
+  text-align: center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%23111' d='M1 1l5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.4rem center !important;
+  background-size: 0.7rem !important;
+}
+html body .link-emails-modal #linkEmailsSearch:focus,
+html body .link-emails-modal #linkEmailsSearch:focus-visible {
+  border: 1px solid #000 !important;
+  border-color: #000 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.link-emails-toolbar .usuarios-per-page-select {
+  flex: 0 0 auto;
+  width: auto !important;
+  min-width: 5.6rem;
+  max-width: 5.6rem;
+  text-align: center;
+  padding-right: 1.15rem !important;
+}
+.link-emails-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+}
+.link-emails-pagination:empty {
+  display: none;
+}
+.link-emails-pagination button {
+  border-radius: 999px;
+}
+.link-emails-pagination span {
+  font-weight: 600;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.consult-sms2fa-close {
+  position: absolute;
+  top: 0.05rem;
+  right: 0.4rem;
+  z-index: 2;
+  border: none;
+  background: transparent;
+  color: #e74c3c;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+#consultSms2faPopup {
+  position: relative;
+}
+.edit-service-page .edit-service-link-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+}
+.edit-service-page .edit-service-link-actions .btn-blue {
+  width: 12.6rem !important;
+  min-width: 12.6rem !important;
+  max-width: 12.6rem !important;
+  height: 35px !important;
+  min-height: 35px !important;
+  padding: 0 0.45rem !important;
+  font-size: 0.95rem !important;
+  white-space: nowrap;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+@media (max-width: 520px) {
+  .edit-service-page .edit-service-link-actions {
+    gap: 0.3rem;
+  }
+  .edit-service-page .edit-service-link-actions .btn-blue {
+    width: 9.1rem !important;
+    min-width: 9.1rem !important;
+    max-width: 9.1rem !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 0.25rem !important;
+    font-size: 0.72rem !important;
+  }
+}
+
 .edit-service-page .edit-service-descripciones-create-wrap {
   display: flex;
   justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   width: 100%;
   margin-top: 0.45rem !important;
+}
+.edit-service-page .edit-service-descripciones-create-wrap .alias-name-input,
+.edit-service-page .edit-service-descripciones-create-wrap #aliasCreateBtn {
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  box-sizing: border-box !important;
+}
+.edit-service-page .edit-service-descripciones-create-wrap #aliasCreateBtn {
+  padding: 0 0.7rem !important;
+  font-size: 0.82rem !important;
+  line-height: 1 !important;
+}
+.edit-service-page .edit-service-descripciones-create-wrap .alias-name-input {
+  width: min(100%, 16rem);
+  margin: 0;
+  padding: 0 0.55rem !important;
+  border-radius: 0 !important;
+  font-size: 0.82rem !important;
+  line-height: 26px !important;
+}
+@media (max-width: 520px) {
+  .edit-service-page .edit-service-descripciones-create-wrap {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+  .edit-service-page .edit-service-descripciones-create-wrap .alias-name-input {
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+    max-width: none;
+  }
+  .edit-service-page .edit-service-descripciones-create-wrap #aliasCreateBtn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
 }
 
 .edit-service-page #editServiceDescripcionesCard {
@@ -3382,13 +3631,27 @@ body .edit-service-page #aliasPopup {
   display: flex !important;
 }
 
-.edit-service-page .position-visibility-container .edit-service-buttons .btn-green {
-  padding: 0.26rem 0.62rem !important;
-  font-size: 0.8rem !important;
-  min-height: 1.5rem;
-  height: auto !important;
-  line-height: 1.12 !important;
+.edit-service-page .position-visibility-container .edit-service-meta-control,
+.edit-service-page .position-visibility-container #editServiceSaveBtn {
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  box-sizing: border-box !important;
   margin: 0 !important;
+}
+.edit-service-page .position-visibility-container .position-input-narrow,
+.edit-service-page .position-visibility-container .visibility-select {
+  border-radius: 0 !important;
+  padding: 0 0.45rem !important;
+  font-size: 0.82rem !important;
+  line-height: 26px !important;
+}
+.edit-service-page .position-visibility-container #editServiceSaveBtn {
+  padding: 0 0.7rem !important;
+  font-size: 0.82rem !important;
+  line-height: 1 !important;
+  width: auto !important;
+  min-width: 0 !important;
 }
 
 @media (min-width: 768px) {
@@ -3397,9 +3660,14 @@ body .edit-service-page #aliasPopup {
   }
 
   .edit-service-page .visibility-select {
-    font-size: 0.76rem !important;
+    font-size: 0.82rem !important;
     max-width: 13.5rem;
-    padding: 0.22rem 0.4rem !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    padding: 0 0.45rem !important;
+    line-height: 26px !important;
+    box-sizing: border-box !important;
   }
 }
 
@@ -3420,9 +3688,10 @@ body .edit-service-page #aliasPopup {
   }
 
   .edit-service-page .position-visibility-container > div:nth-child(2) {
-    flex: 1 1 8.5rem !important;
+    flex: 0 1 auto !important;
     min-width: 0 !important;
-    max-width: min(100%, 13.5rem) !important;
+    max-width: 100% !important;
+    width: auto !important;
   }
 
   .edit-service-page .position-visibility-container > div:nth-child(1) label {
@@ -3442,16 +3711,30 @@ body .edit-service-page #aliasPopup {
   }
 
   .edit-service-page .visibility-select {
-    width: 100% !important;
+    width: max-content !important;
     min-width: 0 !important;
     max-width: 100% !important;
-    font-size: 0.66rem !important;
-    line-height: 1.12 !important;
-    padding: 0.2rem 0.35rem !important;
-    height: auto !important;
-    min-height: 1.55rem;
-    white-space: normal;
+    font-size: 0.72rem !important;
+    line-height: 26px !important;
+    padding: 0 1.15rem 0 0.28rem !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    max-height: 28px !important;
+    white-space: nowrap !important;
     box-sizing: border-box;
+  }
+
+  body:has(.edit-service-page) > .container {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 0.3rem !important;
+    padding-right: 0.3rem !important;
+  }
+
+  .edit-service-page > .admin-card {
+    padding-left: 0.4rem !important;
+    padding-right: 0.4rem !important;
+    max-width: 100% !important;
   }
 
 }
@@ -3677,12 +3960,8 @@ body .edit-service-page #aliasPopup {
   margin: 0 !important;
 }
 
-/* Usuarios: botones mucho más bajos / compactos */
-.usuarios-page #createUserBtn,
-.usuarios-page #bulkAddEmailsBtn,
-.usuarios-page #bulkDeleteEmailsBtn,
-.usuarios-bulk-emails-section #bulkAddEmailsBtn,
-.usuarios-bulk-emails-section #bulkDeleteEmailsBtn {
+/* Usuarios: el botón Crear sigue compacto. Los de correos masivos no entran aquí. */
+.usuarios-page #createUserBtn {
   height: 28px !important;
   min-height: 28px !important;
   max-height: 28px !important;
@@ -3724,6 +4003,62 @@ body .edit-service-page #aliasPopup {
 .usuarios-bulk-emails-section .usuarios-bulk-emails-actions {
   margin-top: 0.4rem !important;
   margin-bottom: 0.35rem !important;
+}
+.usuarios-bulk-emails-section #bulkAddEmailsBtn.bulk-add-pair-btn,
+.usuarios-bulk-emails-section #bulkAddEmails2faBtn.bulk-add-pair-btn {
+  width: 12.6rem !important;
+  min-width: 12.6rem !important;
+  max-width: 12.6rem !important;
+  height: 35px !important;
+  min-height: 35px !important;
+  max-height: 35px !important;
+  padding: 0 0.45rem !important;
+  font-size: 0.95rem !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  border-radius: 8px !important;
+  border-width: 1px !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  flex: 0 0 12.6rem !important;
+}
+.usuarios-bulk-emails-section #bulkAddEmailsBtn,
+.usuarios-bulk-emails-section #bulkAddEmails2faBtn {
+  background: var(--ui-static-bg) !important;
+  border-color: var(--ui-static-1) !important;
+  color: #fff !important;
+}
+.usuarios-bulk-emails-section #bulkDeleteEmailsBtn.bulk-delete-all-emails-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 0.7rem !important;
+  font-size: 0.86rem !important;
+  font-weight: 600 !important;
+  border-radius: 8px !important;
+  white-space: nowrap !important;
+  flex-wrap: nowrap !important;
+}
+@media (max-width: 520px) {
+  .usuarios-bulk-emails-section #bulkAddEmailsBtn.bulk-add-pair-btn,
+  .usuarios-bulk-emails-section #bulkAddEmails2faBtn.bulk-add-pair-btn {
+    width: 9.1rem !important;
+    min-width: 9.1rem !important;
+    max-width: 9.1rem !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    flex-basis: 9.1rem !important;
+    font-size: 0.72rem !important;
+    padding: 0 0.25rem !important;
+  }
+  .usuarios-bulk-emails-section #bulkDeleteEmailsBtn.bulk-delete-all-emails-btn {
+    height: 30px !important;
+    min-height: 30px !important;
+    font-size: 0.72rem !important;
+    padding: 0 0.45rem !important;
+  }
 }
 
 .email-search-input-style {
@@ -4533,7 +4868,8 @@ body.dark-mode .filter-match .filter-single-cta a {
 .usuarios-page #userListContainer .user-list-track {
   border: none;
   border-radius: 8px;
-  overflow: hidden;
+  overflow: visible;
+  padding-top: 0.55rem;
   background: #fff;
 }
 .usuarios-page #userListContainer .user-item {
@@ -4617,10 +4953,10 @@ body.dark-mode .filter-match .filter-single-cta a {
 }
 .usuarios-page #userListContainer .user-position-badge {
   position: absolute;
-  top: -0.58rem;
+  top: -0.72rem;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 2;
+  z-index: 5;
   min-width: 0.95rem;
   height: 0.95rem;
   padding: 0 0.22rem;
@@ -6314,12 +6650,16 @@ button.service-row-icon-btn {
   gap: 0;
   min-width: 0;
 }
-.user-role-tag {
+.user-role-tag,
+.allowed-email-2fa {
   color: #128a3e;
   font-weight: 600;
   font-size: 0.72em;
   margin-left: 0;
   line-height: 1;
+}
+.allowed-email-2fa {
+  font-size: 1em;
 }
 button.user-switch {
   width: 2.75rem !important;
@@ -9105,7 +9445,8 @@ button.delete-cleanup-btn:has(> i.fa-trash) {
   z-index: 10002 !important;
 }
 
-#editServiceConfirmPopup.edit-service-confirm-popup.popup-base.popup-small {
+#editServiceConfirmPopup.edit-service-confirm-popup.popup-base.popup-small,
+#consultSms2faPopup.edit-service-confirm-popup.popup-base.popup-small {
   position: relative !important;
   top: auto !important;
   left: auto !important;

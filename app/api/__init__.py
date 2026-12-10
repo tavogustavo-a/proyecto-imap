@@ -42,15 +42,21 @@ def _is_site_admin(user) -> bool:
 def user_mail_not_on_list(user, email_normalized: str, *, require_link: bool = False) -> bool:
     """True si esta consulta no debe entregar el correo.
 
-    El administrador del sitio consulta todo, también un correo único de un cliente.
-    Para el resto, un correo único solo lo ve ese cliente y sus sub-usuarios.
-    En la página, «consultar cualquiera» y soporte consultan lo que no esté reservado.
-    En la API require_link=True: el correo tiene que estar en la lista.
-    «Consultar cualquiera» no abre la API.
+    El administrador del sitio y quien tiene «Soporte licencias» consultan todo
+    en la página, también un correo único de un cliente.
+    En la API require_link=True el correo sigue teniendo que estar en la lista,
+    salvo la cuenta administrador. «Consultar cualquiera» no abre la API.
     """
     if not email_normalized:
         return False
     if _is_site_admin(user):
+        return False
+    if (
+        not require_link
+        and user
+        and getattr(user, "enabled", True)
+        and _has_soporte_licencias_flag(user)
+    ):
         return False
     if _email_reserved_for_other_user(user, email_normalized):
         return True
@@ -91,6 +97,10 @@ def _user_has_allowed_email(user, email_normalized: str) -> bool:
     candidates = [en]
     if extracted and extracted not in candidates:
         candidates.append(extracted)
+    marked = []
+    for cand in candidates:
+        marked.append(cand + ' (2fa)')
+    candidates.extend(marked)
     for cand in candidates:
         if user.allowed_email_entries.filter(
             func.lower(func.trim(AllowedEmail.email)) == cand
@@ -682,13 +692,13 @@ def _search_mails_checked():
         public_access_enabled = get_site_setting('public_access_enabled', 'true')
         if public_access_enabled != 'true':
             return jsonify({"error": "Debes iniciar sesión para realizar búsquedas."}), 401
-        if _email_reserved_for_other_user(None, email_normalized):
-            return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
-        # Acceso público: usar IMAP principal con filtros/regex globales (sin IMAP2)
+        # Botones de no logueados: consulta libre en esta página, también si el
+        # correo es único de un usuario. La API no usa este camino.
         mail_result = search_and_apply_filters(email_to_search, service_id, user=None, public_access=True)
-        if not mail_result:
-            return jsonify({"results": []}), 200
-        return jsonify({"results": [mail_result]}), 200
+        payload = {"results": [mail_result]} if mail_result else {"results": []}
+        public_service = ServiceModel.query.get(service_id) if service_id else None
+        payload.update(_button_extra_payload(public_service, email_to_search, None))
+        return jsonify(payload), 200
 
     # Usuario logueado: obligar a elegir servicio (botón/categoría) para no mezclar regex/filtros
     if service_id is None:
@@ -710,8 +720,9 @@ def _search_mails_checked():
         return jsonify({"error": "Tu cuenta está inhabilitada. No puedes realizar búsquedas."}), 403
     
     # Correo único de otro cliente: se avisa y no se busca, aunque tenga
-    # consultar cualquiera. El administrador del sitio sí consulta ese correo.
-    if not is_admin and _email_reserved_for_other_user(user, email_normalized):
+    # consultar cualquiera. El administrador y Soporte licencias sí lo consultan.
+    soporte_libre = bool(user.enabled and _has_soporte_licencias_flag(user))
+    if not is_admin and not soporte_libre and _email_reserved_for_other_user(user, email_normalized):
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
     # Quien no tiene consultar cualquiera necesita el correo en su lista
@@ -731,10 +742,134 @@ def _search_mails_checked():
 
     # Llamada con user
     mail_result = search_and_apply_filters(email_to_search, service_id, user=user)
-    if not mail_result:
-        return jsonify({"results": []}), 200
+    payload = {"results": [mail_result]} if mail_result else {"results": []}
+    logged_service = ServiceModel.query.get(service_id) if service_id else None
+    payload.update(_button_extra_payload(logged_service, email_to_search, user))
+    return jsonify(payload), 200
 
-    return jsonify({"results": [mail_result]}), 200
+def _sms_rows_for_configs(enabled_configs):
+    """Códigos SMS de los últimos 15 minutos en los números indicados."""
+    time_limit = datetime.utcnow() - timedelta(minutes=15)
+    all_messages_data = []
+    for sms_config in enabled_configs:
+        regexes = SMSRegex.query.filter_by(
+            sms_config_id=sms_config.id,
+            enabled=True
+        ).order_by(SMSRegex.created_at.asc()).all()
+        if not regexes:
+            continue
+        all_messages = SMSMessage.query.filter(
+            SMSMessage.sms_config_id == sms_config.id
+        ).order_by(
+            SMSMessage.created_at.desc()
+        ).limit(200).all()
+        for msg in all_messages:
+            if not msg.created_at or msg.created_at < time_limit:
+                continue
+            extracted_code = None
+            for regex_obj in regexes:
+                try:
+                    match = re.search(regex_obj.pattern, msg.message_body, re.IGNORECASE)
+                    if match:
+                        extracted_code = match.group(1) if match.groups() else match.group(0)
+                        break
+                except re.error:
+                    continue
+            if extracted_code is not None:
+                all_messages_data.append({
+                    'id': msg.id,
+                    'from_number': msg.from_number,
+                    'to_number': msg.to_number,
+                    'message_body': extracted_code,
+                    'twilio_status': msg.twilio_status,
+                    'created_at': utc_to_colombia(msg.created_at).strftime('%d/%m/%Y|%I:%M %p') if msg.created_at else None,
+                    'is_sms': True,
+                    'sms_config_phone': sms_config.phone_number
+                })
+                if len(all_messages_data) >= 15:
+                    break
+        if len(all_messages_data) >= 15:
+            break
+    all_messages_data.sort(key=lambda x: x.get('created_at', ''), reverse=True)
+    return all_messages_data[:15]
+
+
+def _user_has_2fa_mark(user, email_normalized: str) -> bool:
+    if not user or not email_normalized:
+        return False
+    marked = email_normalized.strip().lower() + " (2fa)"
+    return user.allowed_email_entries.filter(
+        func.lower(func.trim(AllowedEmail.email)) == marked
+    ).first() is not None
+
+
+def _email_marked_2fa_somewhere(email_normalized: str) -> bool:
+    marked = (email_normalized or "").strip().lower() + " (2fa)"
+    if marked == " (2fa)":
+        return False
+    return AllowedEmail.query.filter(
+        func.lower(func.trim(AllowedEmail.email)) == marked
+    ).first() is not None
+
+
+def _sms_config_ids_for_email(email_normalized: str):
+    rows = AllowedSMSNumber.query.filter(
+        func.lower(func.trim(AllowedSMSNumber.phone_number)) == (email_normalized or "").strip().lower()
+    ).all()
+    return list({row.sms_config_id for row in rows})
+
+
+def _button_extra_payload(service, email_to_search, user, *, for_api=False):
+    """2FA/SMS extra de un botón que no es el de «sms usuarios logueados»."""
+    from app.models.service import ServiceLinked2faEmail, ServiceLinkedSmsEmail
+    from app.services.button_consult import decide_button_extra
+
+    if not service or not getattr(service, "consult_sms_2fa", False):
+        return {}
+    if (getattr(service, "visibility_mode", None) or "") == "sms":
+        return {}
+    email_normalized = (email_to_search or "").strip().lower()
+    consulta_libre = _is_site_admin(user) or bool(
+        user and getattr(user, "enabled", True) and _has_soporte_licencias_flag(user)
+    )
+    linked_2fa = {
+        row.email
+        for row in ServiceLinked2faEmail.query.filter_by(service_id=service.id).all()
+    }
+    linked_sms = {}
+    for row in ServiceLinkedSmsEmail.query.filter_by(service_id=service.id).all():
+        linked_sms.setdefault(row.sms_config_id, set()).add(row.email)
+    decision = decide_button_extra(
+        consult_sms_2fa=True,
+        visibility_mode=service.visibility_mode,
+        consult_all_2fa=bool(service.consult_all_2fa),
+        consult_all_sms=bool(service.consult_all_sms),
+        linked_2fa=linked_2fa,
+        linked_sms=linked_sms,
+        email=email_normalized,
+        consulta_libre=consulta_libre,
+        logged_in=user is not None,
+        user_has_2fa_mark=_user_has_2fa_mark(user, email_normalized),
+        user_has_email=_user_has_allowed_email(user, email_normalized),
+        email_marked_somewhere=_email_marked_2fa_somewhere(email_normalized),
+        sms_config_ids_for_email=_sms_config_ids_for_email(email_normalized),
+        for_api=for_api,
+    )
+    payload = {"fetch_2fa": bool(decision["allow_2fa"])}
+    if decision["allow_sms"]:
+        configs = SMSConfig.query.filter(
+            SMSConfig.id.in_(decision["sms_config_ids"]),
+            SMSConfig.is_enabled.is_(True),
+        ).all()
+        messages = _sms_rows_for_configs(configs) if configs else []
+        phones = list({msg.get("sms_config_phone", "") for msg in messages if msg.get("sms_config_phone")})
+        payload["extra_sms"] = {
+            "sms_messages": messages,
+            "sms_config_phone": ", ".join(phones),
+            "email_searched": email_to_search,
+        }
+    return payload
+
 
 def search_sms_messages(email_to_search, user=None, origin_domain=None):
     """Busca mensajes SMS para un correo específico en TODOS los números donde esté agregado"""
@@ -753,7 +888,9 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
     # SEGUNDO: Validar permisos del usuario y determinar si es admin
     # IMPORTANTE: Solo el ADMIN_USER oficial tiene acceso total
     # Las 2 condiciones de autorización externa NO otorgan privilegios especiales aquí
-    is_admin_user = _is_site_admin(user)
+    is_admin_user = _is_site_admin(user) or bool(
+        user and getattr(user, "enabled", True) and _has_soporte_licencias_flag(user)
+    )
     if user and (user.enabled or is_admin_user):
         # Correos únicos: reservados para su dueño (y sub-usuarios); soporte exento
         if not is_admin_user and not _is_support_user(user) and _email_reserved_for_other_user(user, email_normalized):
@@ -812,84 +949,9 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
         if not enabled_configs:
             return jsonify({"error": "Ninguna configuración SMS asociada está habilitada."}), 500
     
-    # Calcular la fecha límite: últimos 15 minutos
-    time_limit = datetime.utcnow() - timedelta(minutes=15)
-    
-    # Buscar mensajes en TODOS los números donde el correo esté agregado
-    all_messages_data = []
-    
-    for sms_config in enabled_configs:
-        # Obtener los regexes habilitados para este SMSConfig
-        regexes = SMSRegex.query.filter_by(
-            sms_config_id=sms_config.id,
-            enabled=True
-        ).order_by(SMSRegex.created_at.asc()).all()
-        
-        # Si no hay regexes configurados para este número, saltarlo
-        if not regexes:
-            continue
-        
-        # Obtener TODOS los mensajes SMS para este número específico
-        all_messages = SMSMessage.query.filter(
-            SMSMessage.sms_config_id == sms_config.id
-        ).order_by(
-            SMSMessage.created_at.desc()
-        ).limit(200).all()
-        
-        # Procesar mensajes de este número
-        for msg in all_messages:
-            # Verificar que el mensaje sea de los últimos 15 minutos
-            if not msg.created_at or msg.created_at < time_limit:
-                continue  # Saltar mensajes más antiguos de 15 minutos
-            
-            extracted_code = None
-            
-            # Buscar el primer regex que coincida
-            for regex_obj in regexes:
-                try:
-                    match = re.search(regex_obj.pattern, msg.message_body, re.IGNORECASE)
-                    if match:
-                        # Si hay grupos de captura, usar el primer grupo
-                        if match.groups():
-                            extracted_code = match.group(1)  # Primer grupo de captura
-                        else:
-                            # Si no hay grupos, usar el match completo
-                            extracted_code = match.group(0)
-                        break  # Usar el primer regex que coincida
-                except re.error:
-                    # Si el regex es inválido, continuar con el siguiente
-                    continue
-            
-            # Solo agregar el mensaje si coincidió con algún regex
-            if extracted_code is not None:
-                all_messages_data.append({
-                    'id': msg.id,
-                    'from_number': msg.from_number,
-                    'to_number': msg.to_number,
-                    'message_body': extracted_code,  # Usar el código extraído
-                    'twilio_status': msg.twilio_status,
-                    'created_at': utc_to_colombia(msg.created_at).strftime('%d/%m/%Y|%I:%M %p') if msg.created_at else None,
-                    'is_sms': True,  # Flag para identificar que son mensajes SMS
-                    'sms_config_phone': sms_config.phone_number  # Agregar el número para referencia
-                })
-                
-                # Limitar a máximo 15 códigos en total (de todos los números)
-                if len(all_messages_data) >= 15:
-                    break
-        
-        # Si ya alcanzamos el límite, salir del bucle
-        if len(all_messages_data) >= 15:
-            break
-    
-    # Ordenar todos los mensajes por fecha descendente (más recientes primero)
-    all_messages_data.sort(key=lambda x: x.get('created_at', ''), reverse=True)
-    
-    # Limitar a máximo 15 códigos en total
-    all_messages_data = all_messages_data[:15]
-    
-    # Obtener la lista de números donde se encontraron mensajes (para mostrar en el frontend)
+    all_messages_data = _sms_rows_for_configs(enabled_configs)
     phones_found = list(set([msg.get('sms_config_phone', '') for msg in all_messages_data]))
-    
+
     # Devolver en formato similar a los correos pero con flag SMS
     return jsonify({
         "results": [{
@@ -899,6 +961,31 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
             "is_sms_result": True
         }]
     }), 200
+
+def _twofa_json(email_normalized, admin_notice=False):
+    import pyotp
+    import time
+
+    configs = TwoFAConfig.query.filter(TwoFAConfig.is_enabled == True).all()
+    matching_config = None
+    for cfg in configs:
+        if email_normalized in cfg.get_emails_list():
+            matching_config = cfg
+            break
+    if not matching_config:
+        if admin_notice and not _email_on_sms_number(email_normalized):
+            return jsonify({"error": "No tienes permiso para consultar 2FA."}), 403
+        return "", 204
+    secret_key_normalized = matching_config.secret_key.strip().upper().replace(" ", "").replace("-", "")
+    totp = pyotp.TOTP(secret_key_normalized)
+    current_time = int(time.time())
+    return jsonify({
+        "success": True,
+        "code": totp.now(),
+        "time_remaining": 30 - (current_time % 30),
+        "email": email_normalized,
+    }), 200
+
 
 @api_bp.route("/2fa/code/<path:email>", methods=["GET"])
 def get_2fa_code_for_email(email):
@@ -915,6 +1002,21 @@ def get_2fa_code_for_email(email):
 
         email_normalized = email_str
 
+        service_id = _parse_optional_service_id(request.args.get("service_id"))
+        button_service = ServiceModel.query.get(service_id) if service_id else None
+        button_gate = bool(
+            button_service
+            and getattr(button_service, "consult_sms_2fa", False)
+            and (button_service.visibility_mode or "") != "sms"
+        )
+        if button_gate:
+            user_id = session.get("user_id")
+            gate_user = User.query.get(user_id) if user_id else None
+            extra = _button_extra_payload(button_service, email_normalized, gate_user)
+            if not extra.get("fetch_2fa"):
+                return "", 204
+            return _twofa_json(email_normalized, admin_notice=False)
+
         # Exigir sesión: sin user_id no se entrega código ni se revela si hay config 2FA
         user_id = session.get("user_id")
         if not user_id:
@@ -925,8 +1027,11 @@ def get_2fa_code_for_email(email):
             return jsonify({"error": "Sesión inválida."}), 401
 
         is_admin = _is_site_admin(user)
+        consulta_libre = is_admin or bool(
+            getattr(user, "enabled", True) and _has_soporte_licencias_flag(user)
+        )
 
-        if not is_admin:
+        if not consulta_libre:
             if not user.enabled:
                 return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
             if not _user_can_use_email_2fa(user):
@@ -938,34 +1043,7 @@ def get_2fa_code_for_email(email):
                 if not _user_has_allowed_email(user, email_normalized):
                     return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
-        configs = TwoFAConfig.query.filter(TwoFAConfig.is_enabled == True).all()
-        matching_config = None
-        for cfg in configs:
-            emails_list = cfg.get_emails_list()
-            if email_normalized in emails_list:
-                matching_config = cfg
-                break
-
-        # Sin configuración 2FA para este correo.
-        # El admin, si además no está en ningún número, ve el aviso de 2FA.
-        if not matching_config:
-            if is_admin and not _email_on_sms_number(email_normalized):
-                return jsonify({"error": "No tienes permiso para consultar 2FA."}), 403
-            return "", 204
-
-        secret_key_raw = matching_config.secret_key
-        secret_key_normalized = secret_key_raw.strip().upper().replace(" ", "").replace("-", "")
-        totp = pyotp.TOTP(secret_key_normalized)
-        current_time = int(time.time())
-        current_code = totp.now()
-        time_remaining = 30 - (current_time % 30)
-
-        return jsonify({
-            "success": True,
-            "code": current_code,
-            "time_remaining": time_remaining,
-            "email": email_normalized,
-        }), 200
+        return _twofa_json(email_normalized, admin_notice=consulta_libre)
 
     except Exception as e:
         return jsonify({"error": f"Error al generar código 2FA: {str(e)}"}), 500
@@ -1465,9 +1543,37 @@ def external_search():
     except MailPermissionDenied:
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
     
+    partner_service = ServiceModel.query.get(resolved_sid) if resolved_sid else None
+    partner_extra = {}
+    if (
+        partner_service
+        and getattr(partner_service, "consult_sms_2fa", False)
+        and (partner_service.visibility_mode or "") != "sms"
+    ):
+        partner_extra = _button_extra_payload(
+            partner_service, email_to_search, user, for_api=True
+        )
+
     if mail_result:
-        return jsonify({"results": [mail_result]}), 200
-        
+        payload = {"results": [mail_result]}
+        payload.update(partner_extra)
+        return jsonify(payload), 200
+
+    if partner_extra:
+        extra_sms = partner_extra.get("extra_sms") or {}
+        messages = extra_sms.get("sms_messages") or []
+        if messages:
+            return jsonify({
+                "results": [{
+                    "sms_messages": messages,
+                    "sms_config_phone": extra_sms.get("sms_config_phone", ""),
+                    "email_searched": email_to_search,
+                    "is_sms_result": True,
+                }],
+                "fetch_2fa": bool(partner_extra.get("fetch_2fa")),
+            }), 200
+        return jsonify({"results": [], "fetch_2fa": bool(partner_extra.get("fetch_2fa"))}), 200
+
     # Intentar búsqueda en SMS (también con el usuario real para respetar sus reglas)
     # Pasar origin_domain para logging y trazabilidad
     sms_response = search_sms_messages(email_to_search, user=user, origin_domain=origin_domain)

@@ -627,7 +627,7 @@ document.addEventListener("DOMContentLoaded", function () {
     } else {
       // No hay servicios visibles
       // Buscar servicios ocultos (on-no-usuarios-no-visible)
-      let hiddenContainer = document.querySelector(".service-btn-container[style*='display: none'] .service-btn-hidden");
+      let hiddenContainer = document.querySelector(".service-btn-container.hidden .service-btn-hidden, .service-btn-container[style*='display: none'] .service-btn-hidden");
       
       if (hiddenContainer) {
         const hiddenId = hiddenContainer.getAttribute("data-service-id");
@@ -811,12 +811,19 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
               });
             } else {
-              // Página normal: SOLO usar función general de 2FA si el servicio seleccionado es SMS
-              // NO limpiar el contenedor todavía, mantener el spinner visible mientras se verifica 2FA
-              // checkAndDisplay2FACode mostrará el código 2FA si existe, o el error si no hay permisos
-              // SOLO buscar 2FA si el servicio es SMS
-              if (isSelectedServiceSMS()) {
-                checkAndDisplay2FACode(emailSearched, token).then((hasContent) => {
+              // Página normal: botón SMS como antes, o el 2FA que este botón tenga configurado.
+              const extraSms = data.extra_sms && data.extra_sms.sms_messages;
+              if (extraSms && extraSms.length) {
+                if (spinner) {
+                  spinner.classList.add('d-none');
+                  spinner.classList.remove('d-block');
+                }
+                renderSMSMessages(extraSms, data.extra_sms.sms_config_phone, emailSearched);
+                if (data.fetch_2fa) {
+                  checkAndDisplay2FACode(emailSearched, token, serviceIdNum);
+                }
+              } else if (isSelectedServiceSMS() || data.fetch_2fa) {
+                checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? serviceIdNum : null).then((hasContent) => {
                   if (token !== searchToken) return;
                   // Ocultar el spinner después de que termine la verificación 2FA
                   if (spinner) {
@@ -939,12 +946,13 @@ document.addEventListener("DOMContentLoaded", function () {
               checkAndDisplayImap2TwoFACode(emailSearched, parseInt(imapServerId), token);
             }, 200);
           } else {
-            // Página normal: SOLO buscar 2FA si el servicio seleccionado es SMS
-            // Los servicios normales NO deben buscar código 2FA aquí
-            if (isSelectedServiceSMS()) {
+            if (data.extra_sms && data.extra_sms.sms_messages && data.extra_sms.sms_messages.length) {
+              renderSMSMessages(data.extra_sms.sms_messages, data.extra_sms.sms_config_phone, emailSearched, true);
+            }
+            if (isSelectedServiceSMS() || data.fetch_2fa) {
               setTimeout(() => {
                 if (token !== searchToken) return;
-                checkAndDisplay2FACode(emailSearched, token);
+                checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? serviceIdNum : null);
               }, 200);
             }
           }
@@ -1353,10 +1361,12 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  function renderSMSMessages(messages, smsConfigPhone, emailSearched) {
+  function renderSMSMessages(messages, smsConfigPhone, emailSearched, append) {
     if (!resultsDiv) return;
     
-    resultsDiv.innerHTML = '';
+    if (!append) {
+      resultsDiv.innerHTML = '';
+    }
     resultsDiv.classList.remove('d-none');
     resultsDiv.classList.add('d-block');
     
@@ -1757,6 +1767,14 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   
   // Función helper para verificar si el servicio seleccionado es SMS
+  function selectedButtonOffersExtraConsult() {
+    const serviceId = document.getElementById("selectedServiceId");
+    if (!serviceId || !serviceId.value) return false;
+    const selectedButton = document.querySelector(`.service-btn[data-service-id="${serviceId.value}"]`);
+    if (!selectedButton || selectedButton.getAttribute("data-visibility-mode") === "sms") return false;
+    return selectedButton.getAttribute("data-consult-extra") === "1";
+  }
+
   function isSelectedServiceSMS() {
     const serviceId = document.getElementById("selectedServiceId");
     if (!serviceId || !serviceId.value) {
@@ -1773,7 +1791,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   // ✅ Función para verificar y mostrar código 2FA (SOLO para servicios SMS)
-  async function checkAndDisplay2FACode(email, liveToken) {
+  async function checkAndDisplay2FACode(email, liveToken, serviceId) {
     if (!email) {
       return Promise.resolve();
     }
@@ -1781,13 +1799,15 @@ document.addEventListener("DOMContentLoaded", function () {
       return Promise.resolve(false); // No hacer petición si no es un email válido (evita 404 con URLs)
     }
     
-    // SOLO buscar código 2FA si el servicio seleccionado es SMS
-    if (!isSelectedServiceSMS()) {
+    // El botón SMS sigue igual. Los demás solo si el servidor autorizó el 2FA del botón.
+    if (!isSelectedServiceSMS() && !serviceId) {
       return Promise.resolve(false);
     }
     
     try {
-      const response = await fetch(`/api/2fa/code/${encodeURIComponent(email)}`);
+      let twofaUrl = `/api/2fa/code/${encodeURIComponent(email)}`;
+      if (serviceId) twofaUrl += `?service_id=${encodeURIComponent(serviceId)}`;
+      const response = await fetch(twofaUrl);
       if (liveToken != null && liveToken !== searchToken) return false;
       
       // Si es 204 (No Content), significa que no hay configuración 2FA (no es un error)

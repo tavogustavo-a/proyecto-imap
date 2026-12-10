@@ -762,6 +762,53 @@ def create_app(config_class_passed=None):
                         dialect,
                     )
 
+                scols = _cols("services")
+                if "consult_sms_2fa" not in scols:
+                    if dialect == "postgresql":
+                        sms2_sql = (
+                            "ALTER TABLE services ADD COLUMN consult_sms_2fa "
+                            "BOOLEAN NOT NULL DEFAULT FALSE"
+                        )
+                    else:
+                        sms2_sql = (
+                            "ALTER TABLE services ADD COLUMN consult_sms_2fa "
+                            "INTEGER NOT NULL DEFAULT 0"
+                        )
+                    db.session.execute(text(sms2_sql))
+                    db.session.commit()
+                    app.logger.info(
+                        "Esquema: columna consult_sms_2fa añadida a services (%s)",
+                        dialect,
+                    )
+
+                scols = _cols("services")
+                for col_name in ("consult_all_2fa", "consult_all_sms"):
+                    if col_name in scols:
+                        continue
+                    if dialect == "postgresql":
+                        col_sql = (
+                            "ALTER TABLE services ADD COLUMN " + col_name + " "
+                            "BOOLEAN NOT NULL DEFAULT FALSE"
+                        )
+                    else:
+                        col_sql = (
+                            "ALTER TABLE services ADD COLUMN " + col_name + " "
+                            "INTEGER NOT NULL DEFAULT 0"
+                        )
+                    db.session.execute(text(col_sql))
+                    db.session.commit()
+                    scols = _cols("services")
+                    app.logger.info(
+                        "Esquema: columna %s añadida a services (%s)",
+                        col_name,
+                        dialect,
+                    )
+
+                from app.models.service import ServiceLinked2faEmail, ServiceLinkedSmsEmail
+
+                ServiceLinked2faEmail.__table__.create(db.engine, checkfirst=True)
+                ServiceLinkedSmsEmail.__table__.create(db.engine, checkfirst=True)
+
                 try:
                     from app.store.email_notify_prefs import ensure_store_notify_prefs_columns
 
@@ -1361,6 +1408,15 @@ def create_app(config_class_passed=None):
     def handle_500(err):
         if _wants_json_error():
             return jsonify({'error': 'server_error', 'message': 'Error interno'}), 500
-        return render_template('errors/500.html', home_url=_error_home_url()), 500
+        try:
+            return render_template('errors/500.html', home_url=_error_home_url()), 500
+        except Exception:
+            return (
+                "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"UTF-8\">"
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                "<title>Algo salió mal</title></head><body>"
+                "<h1>Algo salió mal</h1><p>Vuelve a intentar en unos segundos.</p>"
+                "<p><a href=\"/tienda/\">Ir a la tienda</a></p></body></html>"
+            ), 500
 
     return app

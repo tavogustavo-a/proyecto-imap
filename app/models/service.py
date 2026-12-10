@@ -46,6 +46,21 @@ class ServiceModel(db.Model):
 
     # Modos: off / on-no-usuarios / on-usuarios / on-no-usuarios-no-visible / sms
     visibility_mode = db.Column(db.String(30), default="off")
+    consult_sms_2fa = db.Column(db.Boolean, default=False, nullable=False)
+    consult_all_2fa = db.Column(db.Boolean, default=False, nullable=False)
+    consult_all_sms = db.Column(db.Boolean, default=False, nullable=False)
+    linked_2fa_emails = db.relationship(
+        "ServiceLinked2faEmail",
+        backref="service",
+        cascade="all, delete-orphan",
+        lazy="dynamic",
+    )
+    linked_sms_emails = db.relationship(
+        "ServiceLinkedSmsEmail",
+        backref="service",
+        cascade="all, delete-orphan",
+        lazy="dynamic",
+    )
 
     # Relación many-to-many con RegexModel y FilterModel
     regexes = db.relationship(
@@ -104,3 +119,26 @@ class ServiceModel(db.Model):
             data['service_icon_names'] = [icon.icon_name for icon in self.service_icons]
             # --- FIN NUEVO ---
         return data
+
+
+class ServiceLinked2faEmail(db.Model):
+    __tablename__ = "service_linked_2fa_emails"
+    __table_args__ = (
+        db.UniqueConstraint("service_id", "email", name="uq_service_linked_2fa_email"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    service_id = db.Column(db.Integer, db.ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
+    email = db.Column(db.String(255), nullable=False, index=True)
+
+
+class ServiceLinkedSmsEmail(db.Model):
+    __tablename__ = "service_linked_sms_emails"
+    __table_args__ = (
+        db.UniqueConstraint("service_id", "sms_config_id", "email", name="uq_service_linked_sms_email"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    service_id = db.Column(db.Integer, db.ForeignKey("services.id", ondelete="CASCADE"), nullable=False, index=True)
+    sms_config_id = db.Column(db.Integer, db.ForeignKey("sms_configs.id", ondelete="CASCADE"), nullable=False, index=True)
+    email = db.Column(db.String(255), nullable=False, index=True)

@@ -113,8 +113,9 @@
         <label for="addEmailsInput" class="sr-only">Nuevos Correos</label>
         {# Aplicadas clases display, margen, textarea-wide #}
         <textarea id="addEmailsInput" name="add_emails_input" rows="2" class="d-block mx-auto mt-05 mb-05 textarea-wide" placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: nuevo1@ejemplo.com, nuevo2@ejemplo.com..." autocomplete="off"></textarea>
-        <div class="text-center">
+        <div class="text-center d-flex justify-content-center align-items-center flex-wrap gap-05">
           <button type="button" id="addEmailsBtn" class="btn-blue">Añadir Correos</button>
+          <button type="button" id="addEmails2faBtn" class="btn-blue">Añadir correo 2FA</button>
         </div>
         {# Aplicadas clases margen y texto #}
         <div class="text-center mt-05">
@@ -284,5 +285,5 @@
 <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
-<script src="{{ url_for('static', filename='js/admin_user_emails.js') }}?v=20261207-subusuarios-modal"></script>
+<script src="{{ url_for('static', filename='js/admin_user_emails.js') }}?v=20261210-marca-2fa"></script>
 {% endblock scripts %}

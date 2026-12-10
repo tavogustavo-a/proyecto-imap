@@ -91,6 +91,7 @@
                   <button
                     class="service-btn"
                     data-service-id="{{ srv.id }}"
+                    data-consult-extra="{% if srv.consult_sms_2fa and srv.visibility_mode != 'sms' %}1{% else %}0{% endif %}"
                     data-bg-color="{{ srv.border_color }}"
                     data-gradient-color="{{ srv.gradient_color if srv.gradient_color else '#2563eb' }}"
                     data-click-color1="{{ srv.click_color1 if srv.click_color1 else '#031faa' }}"
@@ -119,6 +120,7 @@
                   <button
                     class="service-btn"
                     data-service-id="{{ srv.id }}"
+                    data-consult-extra="{% if srv.consult_sms_2fa and srv.visibility_mode != 'sms' %}1{% else %}0{% endif %}"
                     data-visibility-mode="sms"
                     data-bg-color="{{ srv.border_color }}"
                     data-gradient-color="{{ srv.gradient_color if srv.gradient_color else '#2563eb' }}"
@@ -159,6 +161,7 @@
                   <button
                     class="service-btn service-btn-hidden"
                     data-service-id="{{ srv.id }}"
+                    data-consult-extra="{% if srv.consult_sms_2fa and srv.visibility_mode != 'sms' %}1{% else %}0{% endif %}"
                     data-bg-color="{{ srv.border_color }}"
                     data-gradient-color="{{ srv.gradient_color if srv.gradient_color else '#2563eb' }}"
                     data-click-color1="{{ srv.click_color1 if srv.click_color1 else '#031faa' }}"
@@ -186,6 +189,7 @@
                   <button
                     class="service-btn"
                     data-service-id="{{ srv.id }}"
+                    data-consult-extra="{% if srv.consult_sms_2fa and srv.visibility_mode != 'sms' %}1{% else %}0{% endif %}"
                     data-bg-color="{{ srv.border_color }}"
                     data-gradient-color="{{ srv.gradient_color if srv.gradient_color else '#2563eb' }}"
                     data-click-color1="{{ srv.click_color1 if srv.click_color1 else '#031faa' }}"
@@ -213,6 +217,7 @@
                   <button
                     class="service-btn"
                     data-service-id="{{ srv.id }}"
+                    data-consult-extra="{% if srv.consult_sms_2fa and srv.visibility_mode != 'sms' %}1{% else %}0{% endif %}"
                     data-bg-color="{{ srv.border_color }}"
                     data-gradient-color="{{ srv.gradient_color if srv.gradient_color else '#2563eb' }}"
                     data-click-color1="{{ srv.click_color1 if srv.click_color1 else '#031faa' }}"
@@ -240,6 +245,7 @@
                   <button
                     class="service-btn"
                     data-service-id="{{ srv.id }}"
+                    data-consult-extra="{% if srv.consult_sms_2fa and srv.visibility_mode != 'sms' %}1{% else %}0{% endif %}"
                     data-visibility-mode="sms"
                     data-bg-color="{{ srv.border_color }}"
                     data-gradient-color="{{ srv.gradient_color if srv.gradient_color else '#2563eb' }}"

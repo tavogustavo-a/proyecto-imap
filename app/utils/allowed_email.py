@@ -16,6 +16,37 @@ ALLOWED_EMAIL_EXTRACT_RE = re.compile(
 )
 
 
+_2FA_TAIL = re.compile(r'(?:\s*\(\s*2fa\s*\)|\s+2fa)\s*$', re.IGNORECASE)
+
+
+def canonical_stored_email(raw, force_2fa: bool = False) -> str | None:
+    """Guarda el correo en minúsculas. Si lleva 2fa o el botón es 2FA, queda «correo (2fa)»."""
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    marked = force_2fa or bool(_2FA_TAIL.search(text))
+    base_text = _2FA_TAIL.sub('', text).strip()
+    email = normalize_allowed_email(base_text if base_text else text)
+    if not email:
+        return None
+    return f'{email} (2fa)' if marked else email
+
+
+def search_terms_ignoring_2fa(search_text: str) -> list[str]:
+    """Al buscar, 2fa y (2fa) no cuentan: solo es una referencia visual."""
+    terms = []
+    for token in re.split(r'[,\n\r\s]+', search_text or ''):
+        term = token.strip().lower()
+        if not term or term in ('2fa', '(2fa)'):
+            continue
+        term = _2FA_TAIL.sub('', term).strip()
+        if term and term not in ('2fa', '(2fa)'):
+            terms.append(term)
+    return terms
+
+
 def normalize_allowed_email(raw) -> str | None:
     """
     Devuelve email en minúsculas listo para AllowedEmail, o None si no es válido.

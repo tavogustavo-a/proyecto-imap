@@ -175,13 +175,14 @@
         class="d-block mb-05 w-100"
         autocomplete="off"
       ></textarea>
-      <div class="d-flex gap-05 justify-content-center usuarios-bulk-emails-actions">
-        <button type="button" id="bulkAddEmailsBtn" class="btn-green">Añade Masivamente Correos a Usuarios</button>
+      <div class="d-flex flex-row flex-nowrap align-items-center justify-content-center gap-05 usuarios-bulk-emails-actions">
+        <button type="button" id="bulkAddEmailsBtn" class="btn-blue bulk-add-pair-btn">Añade masivamente</button>
+        <button type="button" id="bulkAddEmails2faBtn" class="btn-blue bulk-add-pair-btn">Añadir masivamente 2fa</button>
       </div>
       <div id="bulkAddEmailsMessage" class="mt-05 text-center"></div>
     </div>
     <form id="bulkDeleteEmailsForm" class="usuarios-bulk-emails-block usuarios-bulk-delete-block">
-      <label for="bulkDeleteEmailsInput" class="sr-only">Correos a eliminar</label>
+      <label for="bulkDeleteEmailsInput" class="sr-only">A sacar</label>
       <textarea
         id="bulkDeleteEmailsInput"
         name="bulkDeleteEmailsInput"
@@ -195,10 +196,11 @@
           type="submit"
           id="bulkDeleteEmailsBtn"
           class="btn-red bulk-delete-all-emails-btn"
-          title="Saca Correos Masivamente a Todos los Usuarios"
-          aria-label="Saca Correos Masivamente a Todos los Usuarios"
+          title="Borrar correos de todos"
+          aria-label="Borrar correos de todos"
         >
-          Saca Correos Masivamente a Todos los Usuarios
+          <i class="fas fa-trash bulk-delete-all-emails-btn__icon" aria-hidden="true"></i>
+          <span class="bulk-delete-all-emails-btn__label">Borrar correos de todos</span>
         </button>
       </div>
       <div id="bulkDeleteEmailsMessage" class="mt-05 text-center"></div>
@@ -509,7 +511,7 @@
 {% include 'includes/admin_tools_modal.html' %}
 
 <script src="{{ url_for('static', filename='js/admin_tools_modal.js') }}?v=20261207-herramientas-editar"></script>
-<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261209-sync-rol"></script>
+<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261210-marca-2fa"></script>
 <script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261209-sync-rol" defer></script>
 <script src="{{ url_for('static', filename='js/admin_global_roles.js') }}?v=20261207-icono-usuarios" defer></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>

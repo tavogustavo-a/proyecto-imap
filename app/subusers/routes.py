@@ -622,7 +622,8 @@ def search_subuser_emails_ajax():
             return jsonify({"status":"error","message":"No existe o no te pertenece"}),403
 
     # Procesar texto de búsqueda
-    search_terms = [t.lower() for t in re.split(r"[,\n\r\s]+", search_text) if t.strip()]
+    from app.utils.allowed_email import search_terms_ignoring_2fa
+    search_terms = search_terms_ignoring_2fa(search_text)
 
     if not search_terms:
         # Devolver vacío si no hay términos
@@ -1575,7 +1576,8 @@ def search_current_user_emails_ajax():
     search_text = data.get("search_text", "").strip()
 
     # Procesar texto de búsqueda
-    search_terms = [t.lower() for t in re.split(r"[,\n\r\s]+", search_text) if t.strip()]
+    from app.utils.allowed_email import search_terms_ignoring_2fa
+    search_terms = search_terms_ignoring_2fa(search_text)
 
     if not search_terms:
         email_query = user.allowed_email_entries.filter(db.false()).order_by(AllowedEmail.email.asc())
@@ -1788,30 +1790,46 @@ def add_current_user_emails_ajax():
     if not emails_to_add:
         return jsonify({"status":"error","message":"Faltan emails."}), 400
 
-    normalized_new_emails = list(set(
-        e.strip().lower() 
-        for e in emails_to_add if isinstance(e, str) and e.strip()
-    ))
+    force_2fa = bool(data.get("mark_2fa"))
+    from app.utils.allowed_email import canonical_stored_email
+    normalized_new_emails = sorted({
+        em
+        for e in emails_to_add
+        if isinstance(e, str)
+        for em in [canonical_stored_email(e, force_2fa=force_2fa)]
+        if em
+    })
     
     if not normalized_new_emails:
         return jsonify({"status":"ok", "added_count": 0, "skipped_count": 0, "message":"No emails válidos para añadir."})
 
-    existing_emails = {ae.email for ae in user.allowed_email_entries.filter(AllowedEmail.email.in_(normalized_new_emails)).all()}
-    
-    new_email_objects = []
+    from app.utils.allowed_email import normalize_allowed_email
+    current_rows = list(user.allowed_email_entries.all())
+    by_base = {}
+    for row in current_rows:
+        base = normalize_allowed_email(row.email)
+        if base:
+            by_base[base] = row
     actually_added_count = 0
     skipped_count = 0
     for email in normalized_new_emails:
-        if email not in existing_emails:
-            new_email_objects.append(AllowedEmail(user_id=user_id, email=email))
-            actually_added_count += 1
-        else:
-            skipped_count += 1
-    
-    if not new_email_objects:
-        return jsonify({"status":"ok", "added_count": 0, "skipped_count": skipped_count, "message":"Todos los correos proporcionados ya existían."})
+        base = normalize_allowed_email(email)
+        existing = by_base.get(base) if base else None
+        if existing is not None:
+            if email.endswith(' (2fa)') and not (existing.email or '').lower().endswith(' (2fa)'):
+                existing.email = email
+                actually_added_count += 1
+            else:
+                skipped_count += 1
+            continue
+        row = AllowedEmail(user_id=user_id, email=email)
+        db.session.add(row)
+        if base:
+            by_base[base] = row
+        actually_added_count += 1
 
-    db.session.bulk_save_objects(new_email_objects)
+    if actually_added_count == 0:
+        return jsonify({"status":"ok", "added_count": 0, "skipped_count": skipped_count, "message":"Todos los correos proporcionados ya existían."})
     
     try:
         db.session.commit()

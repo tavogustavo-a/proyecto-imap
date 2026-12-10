@@ -3,11 +3,8 @@
 document.addEventListener("DOMContentLoaded", function() {
     // ALIAS
     let currentServiceIdForAlias=null;
-    const aliasPopup=document.getElementById("aliasPopup");
     const aliasNameInput=document.getElementById("aliasNameInput");
     const aliasCreateBtn=document.getElementById("aliasCreateBtn");
-    const aliasCancelBtn=document.getElementById("aliasCancelBtn");
-  
     const editAliasPopup=document.getElementById("editAliasPopup");
     const editAliasId=document.getElementById("editAliasId");
     const editAliasName=document.getElementById("editAliasName");
@@ -216,9 +213,10 @@ document.addEventListener("DOMContentLoaded", function() {
       currentAliasIdForIcons = null;
     }
   
-    if(aliasCreateBtn && aliasCancelBtn && aliasPopup){
+    if(aliasCreateBtn){
       aliasCreateBtn.addEventListener("click",()=>{
-        if(!currentServiceIdForAlias) {
+        const serviceId = aliasCreateBtn.getAttribute("data-service-id") || currentServiceIdForAlias;
+        if(!serviceId) {
             return;
         }
         const n = aliasNameInput ? aliasNameInput.value.trim() : '';
@@ -227,9 +225,8 @@ document.addEventListener("DOMContentLoaded", function() {
           return;
         }
         const payload={
-          service_id:parseInt(currentServiceIdForAlias),
+          service_id:parseInt(serviceId, 10),
           alias_name:n
-          // El color se usa el predeterminado del backend (#000000)
         };
         fetch("/admin/create_alias_ajax",{
           method:"POST",
@@ -242,26 +239,13 @@ document.addEventListener("DOMContentLoaded", function() {
           .then(r=>r.json())
           .then(data=>{
             if(data.status==="ok"){
-              if (aliasPopup) {
-                aliasPopup.classList.remove("modal-visible");
-                aliasPopup.classList.add("modal-hidden");
-              }
               if (aliasNameInput) aliasNameInput.value = "";
-              currentServiceIdForAlias=null;
               updateDescriptionsFromServicesPayload(data);
             } else {
               alert("Error: "+data.message);
             }
           })
           .catch(err=>{});
-      });
-      aliasCancelBtn.addEventListener("click",()=>{
-        if (aliasPopup) {
-          aliasPopup.classList.remove("modal-visible");
-          aliasPopup.classList.add("modal-hidden");
-        }
-        if (aliasNameInput) aliasNameInput.value = ''; // Limpiar el campo
-        currentServiceIdForAlias=null;
       });
     }
   
@@ -483,19 +467,6 @@ document.addEventListener("DOMContentLoaded", function() {
     }
   
     document.addEventListener("click",(e)=>{
-      // +Alias
-      if(e.target.classList.contains("open-alias-popup")){
-        e.preventDefault();
-        currentServiceIdForAlias = e.target.getAttribute("data-service-id");
-        if(aliasNameInput) aliasNameInput.value="";
-
-        // Mostrar con clases CSS
-        if(aliasPopup) { 
-            aliasPopup.classList.remove("modal-hidden");
-            aliasPopup.classList.add("modal-visible");
-        }
-      }
-  
       // Edit alias
       if(e.target.classList.contains("edit-alias-btn") || e.target.closest(".edit-alias-btn")){
         e.preventDefault();
@@ -581,6 +552,132 @@ document.addEventListener("DOMContentLoaded", function() {
     // --- Listeners Navegación --- 
     if(btnVolver) btnVolver.addEventListener("click", () => navigateToUrl(btnVolver));
 
+    const consultSms2fa = document.getElementById("consultSms2fa");
+    const consultSms2faLinks = document.getElementById("consultSms2faLinks");
+    const consultSms2faOverlay = document.getElementById("consultSms2faOverlay");
+    const consultSms2faPopup = document.getElementById("consultSms2faPopup");
+    const consultSms2faSaveBtn = document.getElementById("consultSms2faSaveBtn");
+    const consultSms2faTitle = document.getElementById("consultSms2faTitle");
+    const consultAll2fa = document.getElementById("consultAll2fa");
+    const consultAllSms = document.getElementById("consultAllSms");
+    const linkEmails2faBtn = document.getElementById("linkEmails2faBtn");
+    const linkEmailsSmsBtn = document.getElementById("linkEmailsSmsBtn");
+    let consultSms2faPending = null;
+    let consultModalTarget = null;
+    function applyConsultAllButtons() {
+      if (linkEmails2faBtn) linkEmails2faBtn.disabled = !!(consultAll2fa && consultAll2fa.checked);
+      if (linkEmailsSmsBtn) linkEmailsSmsBtn.disabled = !!(consultAllSms && consultAllSms.checked);
+    }
+    function showConsultSms2faModal() {
+      if (!consultSms2faOverlay || !consultSms2faPopup) return;
+      consultSms2faOverlay.classList.remove("modal-hidden");
+      consultSms2faOverlay.classList.add("modal-visible");
+      consultSms2faOverlay.removeAttribute("inert");
+      consultSms2faOverlay.setAttribute("aria-hidden", "false");
+      consultSms2faPopup.classList.remove("modal-hidden");
+      consultSms2faPopup.classList.add("modal-visible");
+    }
+    function hideConsultSms2faModal() {
+      if (!consultSms2faOverlay || !consultSms2faPopup) return;
+      const active = document.activeElement;
+      if (active && consultSms2faOverlay.contains(active)) {
+        active.blur();
+      }
+      consultSms2faOverlay.classList.add("modal-hidden");
+      consultSms2faOverlay.classList.remove("modal-visible");
+      consultSms2faOverlay.setAttribute("inert", "");
+      consultSms2faOverlay.setAttribute("aria-hidden", "true");
+      consultSms2faPopup.classList.add("modal-hidden");
+      consultSms2faPopup.classList.remove("modal-visible");
+      const back = consultModalTarget && consultModalTarget.box;
+      if (back && document.contains(back)) back.focus();
+    }
+    function saveConsultFlag(box, enabled) {
+      const serviceId = (box && box.getAttribute("data-service-id")) || (consultSms2fa && consultSms2fa.getAttribute("data-service-id")) || "";
+      const field = (box && box.getAttribute("data-field")) || "consult_sms_2fa";
+      return fetch("/admin/edit_service/" + serviceId + "/consult_sms_2fa", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify({ enabled: !!enabled, field: field })
+      }).then(function (res) { return res.json(); });
+    }
+    function askConsultFlag(box, enabling, onText, offText) {
+      if (!box) return;
+      box.checked = !enabling;
+      consultSms2faPending = enabling;
+      consultModalTarget = { box: box, onText: onText, offText: offText };
+      if (consultSms2faTitle) consultSms2faTitle.textContent = enabling ? onText : offText;
+      showConsultSms2faModal();
+    }
+    if (consultSms2fa && consultSms2faLinks) {
+      consultSms2fa.setAttribute("data-field", "consult_sms_2fa");
+      consultSms2fa.addEventListener("change", function () {
+        askConsultFlag(
+          consultSms2fa,
+          consultSms2fa.checked,
+          "¿Quieres activar 2fa y sms en el botón?",
+          "¿Quieres apagar la consulta de 2fa y sms?"
+        );
+      });
+    }
+    if (consultAll2fa) {
+      consultAll2fa.addEventListener("change", function () {
+        askConsultFlag(
+          consultAll2fa,
+          consultAll2fa.checked,
+          "¿Quieres activar consultar todos los 2fa?",
+          "¿Quieres apagar consultar todos los 2fa?"
+        );
+      });
+    }
+    if (consultAllSms) {
+      consultAllSms.addEventListener("change", function () {
+        askConsultFlag(
+          consultAllSms,
+          consultAllSms.checked,
+          "¿Quieres activar consultar todos los sms?",
+          "¿Quieres apagar consultar todos los sms?"
+        );
+      });
+    }
+    applyConsultAllButtons();
+    initLinkEmailsModal();
+    function cancelConsultSms2fa() {
+      hideConsultSms2faModal();
+      consultSms2faPending = null;
+      consultModalTarget = null;
+    }
+    const consultSms2faCancelBtn = document.getElementById("consultSms2faCancelBtn");
+    const consultSms2faCloseBtn = document.getElementById("consultSms2faCloseBtn");
+    if (consultSms2faCancelBtn) consultSms2faCancelBtn.addEventListener("click", cancelConsultSms2fa);
+    if (consultSms2faCloseBtn) consultSms2faCloseBtn.addEventListener("click", cancelConsultSms2fa);
+    if (consultSms2faSaveBtn) {
+      consultSms2faSaveBtn.addEventListener("click", function () {
+        const enabling = consultSms2faPending !== false;
+        const box = (consultModalTarget && consultModalTarget.box) || consultSms2fa;
+        consultSms2faSaveBtn.disabled = true;
+        saveConsultFlag(box, enabling).then(function (data) {
+          consultSms2faSaveBtn.disabled = false;
+          if (!data || data.status !== "ok") {
+            alert((data && data.message) || "No se pudo guardar.");
+            return;
+          }
+          if (box) box.checked = enabling;
+          if (box === consultSms2fa && consultSms2faLinks) consultSms2faLinks.hidden = !enabling;
+          applyConsultAllButtons();
+          hideConsultSms2faModal();
+          consultSms2faPending = null;
+          consultModalTarget = null;
+        }).catch(function () {
+          consultSms2faSaveBtn.disabled = false;
+          alert("No se pudo guardar.");
+        });
+      });
+    }
+
     applyAliasBorders(editServiceAliasesContainer || document);
 
     // --- Cerrar popups al hacer clic fuera ---
@@ -595,12 +692,6 @@ document.addEventListener("DOMContentLoaded", function() {
       // Edit Alias Popup
       if (editAliasPopup && editAliasPopup.classList.contains('popup-visible') && !editAliasPopup.contains(event.target) && !event.target.classList.contains('edit-alias-btn')) {
         editAliasPopup.classList.remove('popup-visible');
-      }
-      // Alias Popup
-      if (aliasPopup && aliasPopup.classList.contains('modal-visible') && !aliasPopup.contains(event.target) && !event.target.classList.contains('open-alias-popup')) {
-        aliasPopup.classList.remove("modal-visible");
-        aliasPopup.classList.add("modal-hidden");
-        currentServiceIdForAlias = null;
       }
     });
 
@@ -690,6 +781,226 @@ document.addEventListener("DOMContentLoaded", function() {
     // Guardar valor inicial
     if (visibilitySelect) {
         visibilitySelect.dataset.originalValue = visibilitySelect.value;
+    }
+
+    function initLinkEmailsModal() {
+      const linkEmailsOverlay = document.getElementById("linkEmailsOverlay");
+      const linkEmailsTitle = document.getElementById("linkEmailsTitle");
+      const linkEmailsBody = document.getElementById("linkEmailsBody");
+      const linkEmailsPhoneWrap = document.getElementById("linkEmailsPhoneWrap");
+      const linkEmailsPhone = document.getElementById("linkEmailsPhone");
+      const linkEmailsPagination = document.getElementById("linkEmailsPagination");
+      const linkEmailsStatus = document.getElementById("linkEmailsStatus");
+      const linkEmailsSave = document.getElementById("linkEmailsSave");
+      const linkEmailsSearch = document.getElementById("linkEmailsSearch");
+      const linkEmailsPageSize = document.getElementById("linkEmailsPageSize");
+      let linkKind = "";
+      let linkEmails = [];
+      let linkSelected = {};
+      let linkPage = 1;
+
+      function currentPageSize(total) {
+        const raw = linkEmailsPageSize ? linkEmailsPageSize.value : "10";
+        if (raw === "all") return Math.max(total, 1);
+        const size = parseInt(raw, 10);
+        return size > 0 ? size : 10;
+      }
+      function visibleEmails() {
+        const query = ((linkEmailsSearch && linkEmailsSearch.value) || "").trim().toLowerCase();
+        if (!query) return linkEmails.slice();
+        return linkEmails.filter(function (mail) { return mail.indexOf(query) !== -1; });
+      }
+      function pageSlice() {
+        const list = visibleEmails();
+        const size = currentPageSize(list.length);
+        const pages = Math.max(1, Math.ceil(list.length / size));
+        if (linkPage > pages) linkPage = pages;
+        const start = (linkPage - 1) * size;
+        return { list: list, size: size, pages: pages, rows: list.slice(start, start + size) };
+      }
+
+      function serviceId() {
+        return (consultSms2fa && consultSms2fa.getAttribute("data-service-id")) || "";
+      }
+      function setStatus(text, danger) {
+        if (!linkEmailsStatus) return;
+        linkEmailsStatus.textContent = text || "";
+        linkEmailsStatus.className = "videos-prod-modal-status m-0" + (danger ? " text-danger" : "");
+      }
+      function closeModal() {
+        if (!linkEmailsOverlay) return;
+        const active = document.activeElement;
+        if (active && linkEmailsOverlay.contains(active)) active.blur();
+        linkEmailsOverlay.classList.add("d-none");
+        linkEmailsOverlay.setAttribute("aria-hidden", "true");
+      }
+      function paintPage() {
+        if (!linkEmailsBody) return;
+        while (linkEmailsBody.firstChild) linkEmailsBody.removeChild(linkEmailsBody.firstChild);
+        const view = pageSlice();
+        const pages = view.pages;
+        if (!view.list.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 2;
+          td.textContent = "No hay correos.";
+          tr.appendChild(td);
+          linkEmailsBody.appendChild(tr);
+        }
+        view.rows.forEach(function (mail, index) {
+          const tr = document.createElement("tr");
+          tr.className = index % 2 ? "videos-prod-item videos-prod-item--alt" : "videos-prod-item";
+          const name = document.createElement("td");
+          name.textContent = mail;
+          const cell = document.createElement("td");
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.checked = !!linkSelected[mail];
+          box.addEventListener("change", function () { linkSelected[mail] = box.checked; });
+          cell.appendChild(box);
+          tr.appendChild(name);
+          tr.appendChild(cell);
+          linkEmailsBody.appendChild(tr);
+        });
+        if (!linkEmailsPagination) return;
+        while (linkEmailsPagination.firstChild) linkEmailsPagination.removeChild(linkEmailsPagination.firstChild);
+        if (view.list.length <= view.size) return;
+        const prev = document.createElement("button");
+        prev.type = "button";
+        prev.className = "btn-panel btn-blue";
+        prev.textContent = "< Anterior";
+        prev.disabled = linkPage <= 1;
+        prev.addEventListener("click", function () {
+          if (linkPage > 1) { linkPage -= 1; paintPage(); }
+        });
+        const info = document.createElement("span");
+        info.textContent = "Página " + linkPage + " de " + pages;
+        const next = document.createElement("button");
+        next.type = "button";
+        next.className = "btn-panel btn-blue";
+        next.textContent = "Siguiente >";
+        next.disabled = linkPage >= pages;
+        next.addEventListener("click", function () {
+          if (linkPage < pages) { linkPage += 1; paintPage(); }
+        });
+        linkEmailsPagination.appendChild(prev);
+        linkEmailsPagination.appendChild(info);
+        linkEmailsPagination.appendChild(next);
+      }
+      function applyPayload(data) {
+        linkEmails = (data && data.emails) || [];
+        linkSelected = {};
+        ((data && data.selected) || []).forEach(function (mail) { linkSelected[mail] = true; });
+        linkPage = 1;
+        if (linkEmailsSearch) linkEmailsSearch.value = "";
+        if (linkKind === "sms" && linkEmailsPhone) {
+          const current = String((data && data.sms_config_id) || "");
+          if (!linkEmailsPhone.options.length && data.phones) {
+            data.phones.forEach(function (phone) {
+              const opt = document.createElement("option");
+              opt.value = String(phone.id);
+              opt.textContent = phone.label || String(phone.id);
+              linkEmailsPhone.appendChild(opt);
+            });
+          }
+          if (current) linkEmailsPhone.value = current;
+        }
+        paintPage();
+      }
+      function loadEmails(smsConfigId) {
+        setStatus("Cargando...");
+        let url = "/admin/edit_service/" + serviceId() + "/link_emails?kind=" + encodeURIComponent(linkKind);
+        if (linkKind === "sms" && smsConfigId) url += "&sms_config_id=" + encodeURIComponent(smsConfigId);
+        fetch(url, { headers: { "X-CSRFToken": getCsrfToken() } })
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            if (!data || data.status !== "ok") {
+              setStatus((data && data.message) || "No se pudo cargar.", true);
+              return;
+            }
+            setStatus("");
+            applyPayload(data);
+          })
+          .catch(function () { setStatus("No se pudo cargar.", true); });
+      }
+      function openModal(kind) {
+        if (!linkEmailsOverlay) return;
+        linkKind = kind;
+        if (linkEmailsTitle) linkEmailsTitle.textContent = kind === "sms" ? "Vincular correos sms" : "Vincular correos 2fa";
+        if (linkEmailsPhoneWrap) linkEmailsPhoneWrap.hidden = kind !== "sms";
+        if (linkEmailsPhone && kind === "2fa") {
+          while (linkEmailsPhone.firstChild) linkEmailsPhone.removeChild(linkEmailsPhone.firstChild);
+        }
+        linkEmailsOverlay.classList.remove("d-none");
+        linkEmailsOverlay.setAttribute("aria-hidden", "false");
+        loadEmails(kind === "sms" && linkEmailsPhone ? linkEmailsPhone.value : "");
+      }
+      if (linkEmails2faBtn) {
+        linkEmails2faBtn.addEventListener("click", function () {
+          if (!linkEmails2faBtn.disabled) openModal("2fa");
+        });
+      }
+      if (linkEmailsSmsBtn) {
+        linkEmailsSmsBtn.addEventListener("click", function () {
+          if (!linkEmailsSmsBtn.disabled) openModal("sms");
+        });
+      }
+      const closeBtn = document.getElementById("linkEmailsClose");
+      if (closeBtn) closeBtn.addEventListener("click", closeModal);
+      if (linkEmailsOverlay) {
+        linkEmailsOverlay.addEventListener("click", function (event) {
+          if (event.target === linkEmailsOverlay) closeModal();
+        });
+      }
+      const markAll = document.getElementById("linkEmailsMarkAll");
+      const unmarkAll = document.getElementById("linkEmailsUnmarkAll");
+      if (markAll) markAll.addEventListener("click", function () {
+        pageSlice().rows.forEach(function (mail) { linkSelected[mail] = true; });
+        paintPage();
+      });
+      if (unmarkAll) unmarkAll.addEventListener("click", function () {
+        pageSlice().rows.forEach(function (mail) { linkSelected[mail] = false; });
+        paintPage();
+      });
+      if (linkEmailsSearch) {
+        linkEmailsSearch.addEventListener("input", function () {
+          linkPage = 1;
+          paintPage();
+        });
+      }
+      if (linkEmailsPageSize) {
+        linkEmailsPageSize.addEventListener("change", function () {
+          linkPage = 1;
+          paintPage();
+        });
+      }
+      if (linkEmailsPhone) {
+        linkEmailsPhone.addEventListener("change", function () { loadEmails(linkEmailsPhone.value); });
+      }
+      if (linkEmailsSave) {
+        linkEmailsSave.addEventListener("click", function () {
+          const chosen = linkEmails.filter(function (mail) { return linkSelected[mail]; });
+          linkEmailsSave.disabled = true;
+          setStatus("Guardando...");
+          const body = { kind: linkKind, emails: chosen };
+          if (linkKind === "sms" && linkEmailsPhone) body.sms_config_id = Number(linkEmailsPhone.value);
+          fetch("/admin/edit_service/" + serviceId() + "/link_emails", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+            body: JSON.stringify(body)
+          }).then(function (res) { return res.json(); }).then(function (data) {
+            linkEmailsSave.disabled = false;
+            if (!data || data.status !== "ok") {
+              setStatus((data && data.message) || "No se pudo guardar.", true);
+              return;
+            }
+            closeModal();
+          }).catch(function () {
+            linkEmailsSave.disabled = false;
+            setStatus("No se pudo guardar.", true);
+          });
+        });
+      }
     }
 
 });

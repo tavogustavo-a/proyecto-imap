@@ -1,7 +1,7 @@
 <!-- app/templates/edit_service.html -->
 {% extends "base.html" %}
 
-{% block title %}Editar Servicio{% endblock %}
+{% block title %}Editar botón{% endblock %}
 
 {% block head %}
 {{ super() }}
@@ -16,7 +16,7 @@
   <!-- ======================= TARJETA 1: Editar Servicio ======================= -->
   <div class="admin-card">
     <div class="d-flex justify-content-between align-items-center mb-1 edit-service-header-container">
-      <h2 class="m-0 heading-service-edit">Editar Servicio</h2>
+      <h2 class="m-0 heading-service-edit">Editar botón</h2>
       <div class="edit-service-header-buttons">
         <button id="btnVolverEditSrv" type="button" class="btn-blue" data-url="{{ url_for('admin_bp.services_page') }}">Volver</button>
       </div>
@@ -28,20 +28,6 @@
         <label for="service_name_input" class="edit-service-field-label">Nombre del Servicio:</label><br>
         {# Aplicada clase específica #}
         <input id="service_name_input" type="text" name="service_name" value="{{ srv.name }}" class="service-name-input">
-      </div>
-      <div class="mb-1 edit-service-field-block">
-        <label for="match_key_input" class="service-match-key-label edit-service-field-label">
-          <span>Clave entre proyectos (opcional):</span>
-          <button
-            type="button"
-            class="btn-panel btn-blue admin-global-api-info-btn service-match-key-info-btn"
-            title="Misma cadena en ambos proyectos enlaza el botón aunque el nombre visible o el id numérico no coincidan."
-            aria-label="Misma cadena en ambos proyectos enlaza el botón aunque el nombre visible o el id numérico no coincidan."
-          >
-            <i class="fas fa-info-circle" aria-hidden="true"></i>
-          </button>
-        </label><br>
-        <input id="match_key_input" type="text" name="match_key" value="{{ srv.match_key or '' }}" class="service-name-input" maxlength="64" placeholder="misma clave en el otro servidor si el nombre difiere">
       </div>
       <div class="position-visibility-container edit-service-meta-row">
         <div>
@@ -58,7 +44,30 @@
           </select>
         </div>
         <div class="d-flex align-items-center flex-wrap gap-1-5 justify-content-center edit-service-buttons">
-          <button type="submit" class="btn-green">Guardar</button>
+          <button type="submit" id="editServiceSaveBtn" class="btn-blue">Guardar</button>
+        </div>
+      </div>
+      <div class="edit-service-consult-row">
+        <label for="consultSms2fa" class="edit-service-consult-label">
+          <input type="checkbox" id="consultSms2fa" name="consult_sms_2fa" value="1" data-service-id="{{ srv.id }}" {% if srv.consult_sms_2fa %}checked{% endif %}>
+          El botón consultará 2fa y sms
+        </label>
+      </div>
+      <div id="consultSms2faLinks" class="edit-service-consult-links" {% if not srv.consult_sms_2fa %}hidden{% endif %}>
+        <h3 class="edit-service-section-title">Vincula los correos 2fa y sms</h3>
+        <div class="edit-service-link-actions">
+          <button type="button" id="linkEmails2faBtn" class="btn-blue" {% if srv.consult_all_2fa %}disabled{% endif %}>Vincular correos 2fa</button>
+          <button type="button" id="linkEmailsSmsBtn" class="btn-blue" {% if srv.consult_all_sms %}disabled{% endif %}>Vincular correos sms</button>
+        </div>
+        <div class="edit-service-consult-extra">
+          <label for="consultAll2fa" class="edit-service-consult-label">
+            <input type="checkbox" id="consultAll2fa" data-field="consult_all_2fa" data-service-id="{{ srv.id }}" {% if srv.consult_all_2fa %}checked{% endif %}>
+            Consultar todos los 2fa
+          </label>
+          <label for="consultAllSms" class="edit-service-consult-label">
+            <input type="checkbox" id="consultAllSms" data-field="consult_all_sms" data-service-id="{{ srv.id }}" {% if srv.consult_all_sms %}checked{% endif %}>
+            Consultar todos los sms
+          </label>
         </div>
       </div>
     </form>
@@ -101,8 +110,10 @@
     {% endif %}
     </div>
     <div class="edit-service-descripciones-create-wrap mt-1">
-      <button type="button" class="open-alias-popup btn-blue" data-service-id="{{ srv.id }}">
-        + Crear descripciones
+      <label for="aliasNameInput" class="sr-only">Nombre del alias</label>
+      <input type="text" id="aliasNameInput" class="popup-input alias-name-input" placeholder="Nombre del alias" autocomplete="off">
+      <button type="button" id="aliasCreateBtn" class="btn-blue" data-service-id="{{ srv.id }}">
+        Crear descripciones
       </button>
     </div>
   </div> <!-- FIN TARJETA 2 -->
@@ -143,19 +154,6 @@
 
 </div> <!-- FIN Contenedor General -->
 
-<!-- POPUPS con clases CSS -->
-<div id="aliasPopup" class="popup-base popup-small">
-  <h4 class="mt-0 text-center">Crear descripciones</h4>
-  <div class="mb-05">
-    <label for="aliasNameInput">Nombre del alias:</label>
-    <input type="text" id="aliasNameInput" class="popup-input alias-name-input">
-  </div>
-  <div class="d-flex justify-content-center gap-05 mt-1">
-    <button id="aliasCreateBtn" class="popup-button-confirm">Crear</button>
-    <button id="aliasCancelBtn" class="popup-button-cancel">Cancelar</button>
-  </div>
-</div>
-
 <div id="editAliasPopup" class="popup-base popup-small">
   <h4 class="mt-0">Editar Alias</h4>
   <input type="hidden" id="editAliasId">
@@ -166,6 +164,53 @@
   <div class="d-flex justify-content-center gap-05 mt-1">
     <button id="editAliasSaveBtn" class="popup-button-confirm">Guardar</button>
     <button id="editAliasCancelBtn" class="popup-button-cancel">Cancelar</button>
+  </div>
+</div>
+
+<div id="linkEmailsOverlay" class="modal-overlay admin-tools-modal-overlay d-none" role="presentation">
+  <div class="modal-balance-content videos-prod-modal link-emails-modal" role="dialog" aria-modal="true" aria-labelledby="linkEmailsTitle">
+    <div class="videos-prod-modal-head">
+      <h4 id="linkEmailsTitle" class="m-0">Vincular correos</h4>
+      <button type="button" id="linkEmailsClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
+    </div>
+    <div id="linkEmailsPhoneWrap" class="link-emails-phone-wrap" hidden>
+      <select id="linkEmailsPhone" class="link-emails-phone-select" aria-label="Teléfono SMS"></select>
+    </div>
+    <div class="link-emails-toolbar">
+      <label for="linkEmailsSearch" class="sr-only">Buscar correo</label>
+      <input type="search" id="linkEmailsSearch" placeholder="Buscar correo..." autocomplete="off">
+      <label for="linkEmailsPageSize" class="sr-only">Mostrar cantidad</label>
+      <select id="linkEmailsPageSize" class="usuarios-per-page-select" autocomplete="off">
+        <option value="10" selected>10</option>
+        <option value="20">20</option>
+        <option value="50">50</option>
+        <option value="100">100</option>
+        <option value="all">Todos</option>
+      </select>
+    </div>
+    <div class="videos-prod-modal-table-wrap link-emails-table-wrap">
+      <table class="videos-prod-modal-table">
+        <tbody id="linkEmailsBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination-buttons link-emails-pagination" id="linkEmailsPagination"></div>
+    <p id="linkEmailsStatus" class="videos-prod-modal-status m-0"></p>
+    <div class="videos-prod-modal-actions">
+      <button type="button" id="linkEmailsMarkAll" class="btn-panel btn-blue">Marcar Todos</button>
+      <button type="button" id="linkEmailsUnmarkAll" class="btn-panel btn-orange">Desmarcar Todos</button>
+      <button type="button" id="linkEmailsSave" class="btn-panel btn-green">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="consultSms2faOverlay" class="popup-overlay modal-hidden edit-service-confirm-overlay" aria-hidden="true" inert>
+  <div id="consultSms2faPopup" class="popup-base popup-small edit-service-confirm-popup modal-hidden" role="dialog" aria-modal="true" aria-labelledby="consultSms2faTitle">
+    <button type="button" id="consultSms2faCloseBtn" class="consult-sms2fa-close" aria-label="Cerrar">&times;</button>
+    <p id="consultSms2faTitle" class="edit-service-confirm-text text-center mt-0 mb-1">¿Quieres activar 2fa y sms en el botón?</p>
+    <div class="edit-service-confirm-actions d-flex justify-content-center flex-wrap gap-05">
+      <button type="button" id="consultSms2faCancelBtn" class="btn-red">Cancelar</button>
+      <button type="button" id="consultSms2faSaveBtn" class="btn-blue">Guardar</button>
+    </div>
   </div>
 </div>
 
@@ -186,6 +231,6 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261028-alias-icon-blue"></script>
+<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-vincular-pagina"></script>
 
 {% endblock %}

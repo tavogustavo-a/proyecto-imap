@@ -899,6 +899,10 @@ def search_and_apply_filters(
         # Solo el ADMIN_USER oficial tiene acceso total, aunque la cuenta esté apagada.
         if user.username == admin_username and user.parent_id is None:
             is_admin_official = True
+        elif getattr(user, "enabled", True):
+            from app.api import _has_soporte_licencias_flag
+            if _has_soporte_licencias_flag(user):
+                is_admin_official = True
     if not is_admin_official and public_access and user is None:
         # Acceso público: usar todos los filtros/regex habilitados globalmente (como admin)
         is_admin_official = True
