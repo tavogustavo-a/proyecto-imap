@@ -4499,11 +4499,11 @@ html body .link-emails-modal #linkEmailsSearch:focus-visible {
 
 /* ? NUEVO: Estilos para c�digo 2FA - CSP Compliant */
 .twofa-code-display {
-  background: #f8f9fa;
+  background: transparent;
   border: none;
-  border-radius: 8px;
-  padding: 1rem;
-  margin: 1rem 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
   text-align: center;
 }
 
@@ -4520,11 +4520,12 @@ html body .link-emails-modal #linkEmailsSearch:focus-visible {
 }
 
 .twofa-code-value {
-  font-size: 1.8rem;
-  font-weight: bold;
-  color: var(--ui-static-2);
-  font-family: 'Courier New', monospace;
-  margin-bottom: 0.25rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #444;
+  font-family: inherit;
+  margin: 0 0 0.5rem 0;
+  line-height: 1.2;
 }
 
 .twofa-code-email {
@@ -4551,7 +4552,9 @@ html body .link-emails-modal #linkEmailsSearch:focus-visible {
 }
 
 .twofa-copy-btn {
-  padding: 0.5rem 1rem;
+  padding: 0.55rem 1.6rem !important;
+  margin: 0 !important;
+  text-transform: uppercase;
 }
 
 /* --- Ajustes M�viles para Regex Results --- */
@@ -6311,10 +6314,11 @@ a.btn-search.btn-rounded:hover {
 
 .twofa-code-top-row-flex {
   display: flex !important;
+  flex-direction: column !important;
   justify-content: center !important;
   align-items: center !important;
-  gap: 1rem !important;
-  margin-bottom: 0.75rem !important;
+  gap: 0.5rem !important;
+  margin-bottom: 0 !important;
 }
 
 .twofa-code-value-no-margin {
@@ -6323,8 +6327,11 @@ a.btn-search.btn-rounded:hover {
 
 .twofa-timer-centered {
   text-align: center !important;
-  margin-top: 0 !important;
+  margin-top: 0.75rem !important;
+  margin-bottom: 0 !important;
   width: 100% !important;
+  font-size: 0.9rem !important;
+  font-weight: 600 !important;
 }
 
 /* Clases para popups y overlays */
