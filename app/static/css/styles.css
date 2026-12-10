@@ -6560,19 +6560,35 @@ a.btn-search.btn-rounded:hover {
 
 .service-item-container .service-icon-wrapper {
   position: relative;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.7rem;
+  height: 1.7rem;
+  min-width: 1.7rem;
   margin: 0;
+  padding: 2px;
   vertical-align: middle;
   line-height: 0;
   flex: 0 0 auto;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  overflow: visible;
 }
 
 .service-item-container .service-icon-img {
   display: block;
-  max-height: 1.45rem !important;
-  height: 1.45rem !important;
-  width: auto;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
   margin: 0;
+  object-fit: contain;
+  border: none !important;
+  border-radius: 2px;
+  background: transparent;
 }
 
 .service-item-container .delete-service-icon-btn {

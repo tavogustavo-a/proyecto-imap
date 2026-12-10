@@ -839,6 +839,7 @@ document.addEventListener("DOMContentLoaded", function() {
         while (linkEmailsBody.firstChild) linkEmailsBody.removeChild(linkEmailsBody.firstChild);
         const view = pageSlice();
         const pages = view.pages;
+        const start = (linkPage - 1) * view.size;
         if (!view.list.length) {
           const tr = document.createElement("tr");
           const td = document.createElement("td");
