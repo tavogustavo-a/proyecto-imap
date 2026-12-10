@@ -854,7 +854,11 @@ document.addEventListener("DOMContentLoaded", function() {
           name.textContent = mail;
           const cell = document.createElement("td");
           const box = document.createElement("input");
+          const boxKey = "link-email-" + String(start + index);
           box.type = "checkbox";
+          box.id = boxKey;
+          box.name = boxKey;
+          box.setAttribute("aria-label", mail);
           box.checked = !!linkSelected[mail];
           box.addEventListener("change", function () { linkSelected[mail] = box.checked; });
           cell.appendChild(box);

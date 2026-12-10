@@ -904,10 +904,13 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
     )
     payload = {"fetch_2fa": bool(decision["allow_2fa"])}
     if decision["allow_sms"]:
-        configs = SMSConfig.query.filter(
-            SMSConfig.id.in_(decision["sms_config_ids"]),
-            SMSConfig.is_enabled.is_(True),
-        ).all()
+        if decision.get("sms_all_configs"):
+            configs = SMSConfig.query.filter_by(is_enabled=True).all()
+        else:
+            configs = SMSConfig.query.filter(
+                SMSConfig.id.in_(decision["sms_config_ids"] or [0]),
+                SMSConfig.is_enabled.is_(True),
+            ).all()
         messages = _sms_rows_for_configs(configs) if configs else []
         phones = list({msg.get("sms_config_phone", "") for msg in messages if msg.get("sms_config_phone")})
         payload["extra_sms"] = {
