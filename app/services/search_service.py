@@ -894,12 +894,12 @@ def search_and_apply_filters(
     # 2) Determinar si el usuario es el ADMIN_USER oficial (único con acceso total)
     # O si es acceso público sin login (public_access=True, user=None)
     is_admin_official = False
-    if user and user.enabled:
+    if user:
         admin_username = current_app.config.get("ADMIN_USER", "admin")
-        # Solo el ADMIN_USER oficial tiene acceso total
+        # Solo el ADMIN_USER oficial tiene acceso total, aunque la cuenta esté apagada.
         if user.username == admin_username and user.parent_id is None:
             is_admin_official = True
-    elif public_access and user is None:
+    if not is_admin_official and public_access and user is None:
         # Acceso público: usar todos los filtros/regex habilitados globalmente (como admin)
         is_admin_official = True
 

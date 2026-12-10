@@ -260,6 +260,7 @@ def search_users_ajax():
             "position": u.position,
             "can_search_any": u.can_search_any,
             "global_role_id": u.global_role_id,
+            "global_role_name": role_labels.get(u.global_role_id, ("", ""))[0] if u.global_role_id else "",
             "can_create_subusers": u.can_create_subusers,
             "can_add_own_emails": u.can_add_own_emails if u.can_add_own_emails is not None else False,
             "can_bulk_delete_emails": u.can_bulk_delete_emails if u.can_bulk_delete_emails is not None else False,
@@ -612,6 +613,32 @@ def delete_user_ajax():
         return jsonify({"status": "error", "message": f"Error interno del servidor: {str(e)}"}), 500
 
 
+def _assign_global_role(user, raw_role):
+    """Pone o quita el rol y copia su configuración. El mismo camino en editar y en la tabla."""
+    from app.store.global_roles import GlobalRole, ensure_global_roles_schema, read_role_settings
+
+    ensure_global_roles_schema()
+    old_id = user.global_role_id
+    if raw_role in (None, "", 0, "0", False):
+        new_id = None
+    else:
+        try:
+            new_id = int(raw_role)
+        except (TypeError, ValueError):
+            raise ValueError("El rol no es válido.")
+        if GlobalRole.query.get(new_id) is None:
+            raise ValueError("Ese rol no existe.")
+    if old_id and old_id != new_id:
+        old_role = GlobalRole.query.get(old_id)
+        if old_role and old_role.tipo_ready and old_role.roles_ready:
+            _sync_role_tool_access(read_role_settings(old_role), [], [user])
+    user.global_role_id = new_id
+    applied = GlobalRole.query.get(new_id) if new_id else None
+    if applied and applied.tipo_ready and applied.roles_ready:
+        _apply_global_role_settings(applied, [user])
+    return applied
+
+
 @admin_bp.route("/update_user_ajax", methods=["POST"])
 @admin_required
 def update_user_ajax():
@@ -721,20 +748,16 @@ def update_user_ajax():
         if "unique_allowed_emails" in data:
             user_to_update.unique_allowed_emails = bool(data.get("unique_allowed_emails"))
 
+        applied_role = None
         if "global_role_id" in data:
-            from app.store.global_roles import GlobalRole, ensure_global_roles_schema
-            ensure_global_roles_schema()
-            raw_role = data.get("global_role_id")
-            if raw_role in (None, "", 0, "0"):
-                user_to_update.global_role_id = None
-            else:
-                try:
-                    role_id = int(raw_role)
-                except (TypeError, ValueError):
-                    return jsonify({"status": "error", "message": "El rol no es válido."}), 400
-                if GlobalRole.query.get(role_id) is None:
-                    return jsonify({"status": "error", "message": "Ese rol no existe."}), 400
-                user_to_update.global_role_id = role_id
+            try:
+                applied_role = _assign_global_role(user_to_update, data.get("global_role_id"))
+            except ValueError as role_error:
+                db.session.rollback()
+                return jsonify({"status": "error", "message": str(role_error)}), 400
+        elif user_to_update.global_role_id:
+            from app.store.global_roles import GlobalRole
+            applied_role = GlobalRole.query.get(user_to_update.global_role_id)
 
         if "email_notify_enabled" in data and hasattr(user_to_update, 'email_notify_enabled'):
             user_to_update.email_notify_enabled = bool(data.get("email_notify_enabled"))
@@ -754,10 +777,6 @@ def update_user_ajax():
         if hasattr(user_to_update, 'email_notify_enabled') and not user_has_valid_notify_email(user_to_update):
             user_to_update.email_notify_enabled = False
 
-        applied_role = None
-        if user_to_update.global_role_id:
-            from app.store.global_roles import GlobalRole
-            applied_role = GlobalRole.query.get(user_to_update.global_role_id)
         role_owns_config = bool(applied_role and applied_role.tipo_ready and applied_role.roles_ready)
         if role_owns_config:
             new_can_sub = old_can_sub
@@ -782,7 +801,7 @@ def update_user_ajax():
             for su in subusers:
                 db.session.delete(su)
         # --- FIN: Lógica de Inicialización/Limpieza --- 
-        if role_owns_config:
+        if role_owns_config and "global_role_id" not in data:
             _apply_global_role_settings(applied_role, [user_to_update])
         db.session.commit()
         updated_users = _get_principal_users_data(admin_username)
@@ -1895,11 +1914,20 @@ def update_permissions_bulk_ajax():
                 errors.append(f"No se pueden modificar permisos del usuario admin")
                 continue
             
+            if "global_role_id" in permissions:
+                try:
+                    _assign_global_role(user, permissions.get("global_role_id"))
+                except ValueError as role_error:
+                    errors.append(str(role_error))
+                    continue
+
             # Guardar el estado anterior de can_create_subusers antes de actualizar
             old_can_create_subusers = user.can_create_subusers
             
             # Actualizar cada permiso válido
             for perm_key, perm_value in permissions.items():
+                if perm_key == "global_role_id":
+                    continue
                 if perm_key in valid_permissions:
                     if perm_key == 'can_create_subusers' and user.global_role_id:
                         continue

@@ -493,9 +493,10 @@ document.addEventListener("DOMContentLoaded", function() {
             return;
           }
           user[perm.key] = value;
-          if (perm.key === 'unique_allowed_emails') {
-            const editBtn = document.querySelector('.edit-user-btn[data-id="' + user.id + '"]');
-            if (editBtn) editBtn.dataset.uniqueemails = value ? 'true' : 'false';
+          if (window.syncEditUserFromPerms) {
+            const mirrored = {};
+            mirrored[perm.key] = value;
+            window.syncEditUserFromPerms(user.id, mirrored);
           }
         });
       });
@@ -569,6 +570,10 @@ document.addEventListener("DOMContentLoaded", function() {
         if (editSelect) fillRoleSelect(editSelect, editSelect.value);
         const createSelect = document.getElementById('newUserGlobalRole');
         if (createSelect) fillRoleSelect(createSelect, createSelect.value);
+        document.querySelectorAll('select.perm-user-role-select').forEach(function (select) {
+          if (select === editSelect || select === createSelect) return;
+          fillRoleSelect(select, select.dataset.roleValue || select.value);
+        });
       })
       .catch(function () {});
   }
@@ -627,6 +632,9 @@ document.addEventListener("DOMContentLoaded", function() {
             paintButton();
           } else {
             supportPrev = chosen;
+            if (window.syncEditUserFromPerms) {
+              window.syncEditUserFromPerms(user.id, supportChatFlags(chosen));
+            }
           }
         });
       });
@@ -659,6 +667,38 @@ document.addEventListener("DOMContentLoaded", function() {
     });
     line.appendChild(button);
     line.appendChild(menu);
+    parent.appendChild(line);
+  }
+
+  function appendRoleChoiceRow(parent, user) {
+    const line = document.createElement('div');
+    line.className = 'perm-user-role-row';
+    const select = document.createElement('select');
+    select.className = 'perm-user-role-select';
+    select.id = 'perm-role-' + user.id;
+    select.name = 'perm_role_' + user.id;
+    select.setAttribute('aria-label', 'Rol de ' + (user.username || ''));
+    select.dataset.roleValue = user.global_role_id ? String(user.global_role_id) : '';
+    fillRoleSelect(select, select.dataset.roleValue);
+    select.addEventListener('change', function () {
+      const chosen = this.value;
+      const previous = user.global_role_id ? String(user.global_role_id) : '';
+      const box = this;
+      saveUserPermissionsNow(user.id, { global_role_id: chosen || null }).then(function (ok) {
+        if (!ok) {
+          box.value = previous;
+          return;
+        }
+        user.global_role_id = chosen ? Number(chosen) : null;
+        box.dataset.roleValue = chosen || '';
+        if (window.syncEditUserFromPerms) {
+          window.syncEditUserFromPerms(user.id, { global_role_id: chosen || '' });
+        }
+        if (window.refreshUserList) window.refreshUserList();
+        if (window.refreshPermUsers) window.refreshPermUsers();
+      });
+    });
+    line.appendChild(select);
     parent.appendChild(line);
   }
 
@@ -2466,6 +2506,7 @@ document.addEventListener("DOMContentLoaded", function() {
       tdRoles.className = 'text-center';
       const rolesStack = document.createElement('div');
       rolesStack.className = 'user-roles-stack';
+      appendRoleChoiceRow(rolesStack, user);
       if (tipoPrecioSaldo === 'usd' || tipoPrecioSaldo === 'cop') {
         const debtLimitBtn = document.createElement('button');
         debtLimitBtn.type = 'button';
@@ -2536,6 +2577,7 @@ document.addEventListener("DOMContentLoaded", function() {
     fetchAllUsers(true).then(function (users) {
       allUsersForPrices = users;
       filterUsersForPrices();
+      if (window.syncEditUserFromServerList) window.syncEditUserFromServerList(users);
     }).catch(function () {});
   };
 

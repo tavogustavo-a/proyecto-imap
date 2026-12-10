@@ -6,7 +6,7 @@
 {% block head %}
 <meta name="csrf_token" content="{{ csrf_token() }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_permissions.css') }}?v=20261208-rol-junto">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/manage_permissions.css') }}?v=20261209-sync-rol">
 <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
 {% endblock %}
 
@@ -509,8 +509,8 @@
 {% include 'includes/admin_tools_modal.html' %}
 
 <script src="{{ url_for('static', filename='js/admin_tools_modal.js') }}?v=20261207-herramientas-editar"></script>
-<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261208-rol-junto"></script>
-<script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261208-rol-junto" defer></script>
+<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261209-sync-rol"></script>
+<script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261209-sync-rol" defer></script>
 <script src="{{ url_for('static', filename='js/admin_global_roles.js') }}?v=20261207-icono-usuarios" defer></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>

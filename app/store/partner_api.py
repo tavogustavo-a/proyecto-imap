@@ -1500,11 +1500,12 @@ def partner_codes_search(user):
     from app.api import (
         MAIL_PERMISSION_MESSAGE,
         _email_reserved_for_other_user,
+        _is_site_admin,
         user_mail_not_on_list,
     )
     from app.services.search_service import MailPermissionDenied, search_linked_projects_only
 
-    if _email_reserved_for_other_user(user, email):
+    if not _is_site_admin(user) and _email_reserved_for_other_user(user, email):
         return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
     if user_mail_not_on_list(user, email, require_link=True):
         try:
@@ -1827,7 +1828,14 @@ def _partner_totp_for_email(email):
 @_csrf_exempt
 @partner_auth_required
 def partner_codes_2fa(user):
-    from app.api import EMAIL_REGEX, _email_reserved_for_other_user, _is_support_user, _user_has_allowed_email
+    from app.api import (
+        EMAIL_REGEX,
+        MAIL_PERMISSION_MESSAGE,
+        _email_reserved_for_other_user,
+        _is_site_admin,
+        _is_support_user,
+        _user_has_allowed_email,
+    )
 
     if not _rate_limit(f'codes:{user.id}', LIMIT_CODES_PER_MIN):
         return _err(
@@ -1839,14 +1847,15 @@ def partner_codes_2fa(user):
     email = str(data.get('email') or '').strip().lower()
     if not email or not EMAIL_REGEX.match(email):
         return _err('bad_request', 'Envía un email válido a consultar.', 400)
-    if not _is_support_user(user) and _email_reserved_for_other_user(user, email):
-        return _err('forbidden', 'No tienes permiso para consultar este correo.', 403)
-    if not getattr(user, 'can_search_any', False) and not _user_has_allowed_email(user, email):
-        return _err('forbidden', 'No tienes permiso para consultar este correo.', 403)
+    if not _is_site_admin(user):
+        if not _is_support_user(user) and _email_reserved_for_other_user(user, email):
+            return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
+        if not getattr(user, 'can_search_any', False) and not _user_has_allowed_email(user, email):
+            return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
     from app.api import _user_can_use_email_2fa
 
     if not _user_can_use_email_2fa(user):
-        return _err('forbidden', 'No tienes permiso para consultar 2FA.', 403)
+        return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
     totp = _partner_totp_for_email(email)
     if not totp:
         return _ok({'email': email, 'found': False, 'result': None})

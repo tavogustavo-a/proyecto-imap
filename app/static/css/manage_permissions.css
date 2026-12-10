@@ -1096,6 +1096,12 @@ html body .perm-config-stack button.btn-panel.btn-blue.perm-support-chat-btn:foc
   color: #111;
   font-size: 0.78rem;
 }
+.user-roles-stack .perm-user-role-select {
+  width: 100%;
+  max-width: none;
+  height: 1.7rem;
+  box-sizing: border-box;
+}
 .perm-config-stack .user-roles-productos {
   margin-top: 0.2rem;
 }

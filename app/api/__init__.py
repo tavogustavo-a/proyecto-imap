@@ -31,15 +31,26 @@ MAIL_PERMISSION_MESSAGE = (
 NO_MAILBOX_MESSAGE = "No hay buzones. Contacta al administrador."
 
 
+def _is_site_admin(user) -> bool:
+    """La cuenta administrador del sitio. Consulta cualquier correo, también los únicos."""
+    if not user or getattr(user, "parent_id", None) is not None:
+        return False
+    admin_username = current_app.config.get("ADMIN_USER", "admin")
+    return user.username == admin_username
+
+
 def user_mail_not_on_list(user, email_normalized: str, *, require_link: bool = False) -> bool:
     """True si esta consulta no debe entregar el correo.
 
-    Correos únicos: nadie más que ese cliente y sus sub-usuarios, ni el admin.
-    En la página, «consultar cualquiera», admin y soporte consultan el resto.
+    El administrador del sitio consulta todo, también un correo único de un cliente.
+    Para el resto, un correo único solo lo ve ese cliente y sus sub-usuarios.
+    En la página, «consultar cualquiera» y soporte consultan lo que no esté reservado.
     En la API require_link=True: el correo tiene que estar en la lista.
     «Consultar cualquiera» no abre la API.
     """
     if not email_normalized:
+        return False
+    if _is_site_admin(user):
         return False
     if _email_reserved_for_other_user(user, email_normalized):
         return True
@@ -86,6 +97,19 @@ def _user_has_allowed_email(user, email_normalized: str) -> bool:
         ).first() is not None:
             return True
     return False
+
+
+def _email_on_sms_number(email_normalized: str) -> bool:
+    """True si el correo está vinculado a algún número de SMS."""
+    en = (email_normalized or "").strip().lower()
+    if not en:
+        return False
+    return (
+        AllowedSMSNumber.query.filter(
+            func.lower(func.trim(AllowedSMSNumber.phone_number)) == en
+        ).first()
+        is not None
+    )
 
 
 def _user_can_use_email_2fa(user) -> bool:
@@ -686,8 +710,8 @@ def _search_mails_checked():
         return jsonify({"error": "Tu cuenta está inhabilitada. No puedes realizar búsquedas."}), 403
     
     # Correo único de otro cliente: se avisa y no se busca, aunque tenga
-    # consultar cualquiera. Si se busca igual, un fallo deja «sin resultados».
-    if _email_reserved_for_other_user(user, email_normalized):
+    # consultar cualquiera. El administrador del sitio sí consulta ese correo.
+    if not is_admin and _email_reserved_for_other_user(user, email_normalized):
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
     # Quien no tiene consultar cualquiera necesita el correo en su lista
@@ -729,13 +753,8 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
     # SEGUNDO: Validar permisos del usuario y determinar si es admin
     # IMPORTANTE: Solo el ADMIN_USER oficial tiene acceso total
     # Las 2 condiciones de autorización externa NO otorgan privilegios especiales aquí
-    is_admin_user = False
-    if user and user.enabled:
-        admin_username = current_app.config.get("ADMIN_USER", "admin")
-        # Solo el ADMIN_USER oficial tiene acceso total
-        if user.username == admin_username and user.parent_id is None:
-            is_admin_user = True
-        
+    is_admin_user = _is_site_admin(user)
+    if user and (user.enabled or is_admin_user):
         # Correos únicos: reservados para su dueño (y sub-usuarios); soporte exento
         if not is_admin_user and not _is_support_user(user) and _email_reserved_for_other_user(user, email_normalized):
             return jsonify({"error": "No tienes permiso al consultar este correo."}), 403
@@ -905,20 +924,19 @@ def get_2fa_code_for_email(email):
         if not user:
             return jsonify({"error": "Sesión inválida."}), 401
 
-        admin_username = current_app.config.get("ADMIN_USER", "admin")
-        is_admin = user.username == admin_username and user.parent_id is None
+        is_admin = _is_site_admin(user)
 
         if not is_admin:
             if not user.enabled:
-                return jsonify({"error": "No tienes permiso al consultar este correo."}), 403
+                return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
             if not _user_can_use_email_2fa(user):
-                return jsonify({"error": "No tienes permiso para consultar 2FA."}), 403
+                return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
             # Correos únicos: reservados para su dueño (y sub-usuarios); soporte exento
             if not _is_support_user(user) and _email_reserved_for_other_user(user, email_normalized):
-                return jsonify({"error": "No tienes permiso al consultar este correo."}), 403
+                return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
             if not user.can_search_any:
                 if not _user_has_allowed_email(user, email_normalized):
-                    return jsonify({"error": "No tienes permiso al consultar este correo."}), 403
+                    return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
         configs = TwoFAConfig.query.filter(TwoFAConfig.is_enabled == True).all()
         matching_config = None
@@ -928,8 +946,11 @@ def get_2fa_code_for_email(email):
                 matching_config = cfg
                 break
 
-        # Sin configuración 2FA para este correo
+        # Sin configuración 2FA para este correo.
+        # El admin, si además no está en ningún número, ve el aviso de 2FA.
         if not matching_config:
+            if is_admin and not _email_on_sms_number(email_normalized):
+                return jsonify({"error": "No tienes permiso para consultar 2FA."}), 403
             return "", 204
 
         secret_key_raw = matching_config.secret_key
@@ -1418,7 +1439,7 @@ def external_search():
     # --- VALIDACIONES DE CORREOS (misma idea que search_mails: sin usar TwoFAConfig) ---
     # Aplicar las mismas validaciones que search_mails
     # IMPORTANTE: El admin del proyecto B NO tiene restricciones (incluso si está inhabilitado)
-    if _email_reserved_for_other_user(user, email_normalized):
+    if not _is_site_admin(user) and _email_reserved_for_other_user(user, email_normalized):
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
     if user_mail_not_on_list(user, email_normalized, require_link=True):
         from app.services.search_service import MailPermissionDenied

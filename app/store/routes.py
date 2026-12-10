@@ -17467,6 +17467,35 @@ def delete_many_allowed_sms_numbers():
         db.session.rollback()
         return jsonify({'success': False, 'message': 'Error al eliminar los correos.'}), 500
 
+def _sms_line_label(phone, name):
+    phone = (phone or '').strip()
+    name = (name or '').strip()
+    if phone and name and name.lower() != phone.lower():
+        return f'{phone} ({name})'
+    return phone or name or 'número sin identificar'
+
+
+def _sms_removed_emails_message(found, missing):
+    """found: email -> [etiquetas de número]. missing: correos que no estaban."""
+    lines = []
+    for email, labels in found.items():
+        labels = [label for label in labels if label]
+        if len(labels) <= 1:
+            number = labels[0] if labels else 'un número SMS'
+            lines.append(f'{email} se eliminó del número {number}.')
+        else:
+            listed = ', '.join(labels[:-1]) + ' y ' + labels[-1]
+            lines.append(f'{email} se eliminó de los números {listed}.')
+    for email in missing:
+        lines.append(f'{email} no estaba en ningún número.')
+    if not lines:
+        return 'No se encontró ese correo en ningún número SMS.'
+    if len(found) == 1 and not missing:
+        return lines[0]
+    removed = len(found)
+    return f'Se eliminaron {removed} correo(s):\n' + '\n'.join(lines)
+
+
 @store_bp.route('/admin/sms/allowed-numbers/delete-from-all', methods=['POST'])
 @admin_required
 def delete_allowed_sms_numbers_from_all():
@@ -17493,14 +17522,41 @@ def delete_allowed_sms_numbers_from_all():
         return jsonify({'success': False, 'message': 'No hay correos válidos para eliminar.'}), 400
 
     try:
+        matches = (
+            db.session.query(
+                AllowedSMSNumber.phone_number,
+                SMSConfig.phone_number,
+                SMSConfig.name,
+            )
+            .outerjoin(SMSConfig, SMSConfig.id == AllowedSMSNumber.sms_config_id)
+            .filter(AllowedSMSNumber.phone_number.in_(all_numbers))
+            .all()
+        )
+        found = {}
+        for email_value, line_phone, line_name in matches:
+            email_key = (email_value or '').strip().lower()
+            if not email_key:
+                continue
+            label = _sms_line_label(line_phone, line_name)
+            bucket = found.setdefault(email_key, [])
+            if label not in bucket:
+                bucket.append(label)
+        requested = []
+        for num in phone_numbers:
+            if isinstance(num, str) and num.strip():
+                key = num.strip().lower()
+                if key not in requested:
+                    requested.append(key)
+        missing = [email for email in requested if email not in found]
         deleted_count = AllowedSMSNumber.query.filter(
             AllowedSMSNumber.phone_number.in_(all_numbers)
         ).delete(synchronize_session=False)
         db.session.commit()
+        message = _sms_removed_emails_message(found, missing)
         return jsonify({
-            'success': True,
+            'success': deleted_count > 0,
             'deleted_count': deleted_count,
-            'message': f'Se eliminaron {deleted_count} correo(s) de todos los números SMS.',
+            'message': message,
         })
     except Exception:
         db.session.rollback()

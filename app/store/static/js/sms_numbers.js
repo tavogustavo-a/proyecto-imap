@@ -619,6 +619,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function showBulkDeleteSmsMessage(message, isError) {
         if (!bulkDeleteSmsEmailsMessage) return;
         bulkDeleteSmsEmailsMessage.textContent = message;
+        bulkDeleteSmsEmailsMessage.style.whiteSpace = "pre-line";
         bulkDeleteSmsEmailsMessage.className = "mt-05 text-center " + (isError ? "text-danger" : "text-success");
     }
 

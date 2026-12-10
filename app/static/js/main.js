@@ -1803,7 +1803,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         
         // Para otros errores (403, etc.), intentar obtener el mensaje de error
-        let errorMessage = 'No tienes permiso al consultar este correo.';
+        let errorMessage = 'No tienes permiso al consultar este correo. Contacta al administrador.';
         try {
           const errorData = await response.json();
           if (errorData.error) {
@@ -1811,6 +1811,11 @@ document.addEventListener("DOMContentLoaded", function () {
           }
         } catch (e) {
           // Si no se puede parsear como JSON, usar el mensaje por defecto
+        }
+
+        // El aviso de 2FA del admin no debe tapar códigos SMS ya pintados.
+        if (errorMessage === 'No tienes permiso para consultar 2FA.' && resultsDiv && resultsDiv.children.length > 0) {
+          return Promise.resolve(false);
         }
         
         // Preparar el mensaje de error pero NO mostrar el contenedor todavía

@@ -35,6 +35,102 @@ document.addEventListener("DOMContentLoaded", function() {
   const editUserPhone = document.getElementById("editUserPhone");
   const editUserEmail = document.getElementById("editUserEmail");
 
+  const EDIT_PERM_FIELDS = {
+    can_search_any: "cansearch",
+    can_create_subusers: "cancreatesubusers",
+    can_bulk_delete_emails: "canbulkdeleteemails",
+    can_manage_2fa_emails: "canmanage2faemails",
+    unique_allowed_emails: "uniqueemails",
+    is_support: "issupport",
+    can_chat: "canchat",
+    can_manage_subusers: "canmanagesubusers"
+  };
+
+  function syncEditRoleLocks() {
+    const role = document.getElementById("editUserGlobalRole");
+    const locked = !!(role && role.value);
+    if (editUserCanCreateSubusers) editUserCanCreateSubusers.disabled = locked;
+    const tools = document.getElementById("editUserAdminToolsBtn");
+    if (tools) {
+      tools.disabled = locked;
+      tools.classList.toggle("role-locked", locked);
+    }
+  }
+
+  function supportChatFromFlags(fields) {
+    if (fields.is_support) return "soporte";
+    if (fields.can_manage_subusers) return "chat-sub";
+    if (fields.can_chat) return "chat";
+    return "";
+  }
+
+  window.syncEditUserFromPerms = function (userId, fields) {
+    fields = fields || {};
+    const editBtn = document.querySelector('.edit-user-btn[data-id="' + userId + '"]');
+    if (editBtn) {
+      Object.keys(EDIT_PERM_FIELDS).forEach(function (key) {
+        if (!Object.prototype.hasOwnProperty.call(fields, key)) return;
+        editBtn.dataset[EDIT_PERM_FIELDS[key]] = fields[key] ? "true" : "false";
+      });
+      if (Object.prototype.hasOwnProperty.call(fields, "global_role_id")) {
+        const roleId = fields.global_role_id;
+        editBtn.dataset.globalroleid = roleId == null || roleId === "" ? "" : String(roleId);
+      }
+    }
+    if (!editUserId || String(editUserId.value) !== String(userId)) return;
+    if (!editUserPopup || !editUserPopup.classList.contains("popup-show")) return;
+    if (Object.prototype.hasOwnProperty.call(fields, "can_search_any") && editUserCanSearchAny) {
+      editUserCanSearchAny.checked = !!fields.can_search_any;
+    }
+    if (Object.prototype.hasOwnProperty.call(fields, "can_create_subusers") && editUserCanCreateSubusers) {
+      editUserCanCreateSubusers.checked = !!fields.can_create_subusers;
+    }
+    const bulk = document.getElementById("editUserCanBulkDeleteEmails");
+    if (bulk && Object.prototype.hasOwnProperty.call(fields, "can_bulk_delete_emails")) {
+      bulk.checked = !!fields.can_bulk_delete_emails;
+    }
+    const twofa = document.getElementById("editUserCanManage2FAEmails");
+    if (twofa && Object.prototype.hasOwnProperty.call(fields, "can_manage_2fa_emails")) {
+      twofa.checked = !!fields.can_manage_2fa_emails;
+    }
+    const unique = document.getElementById("editUserUniqueAllowedEmails");
+    if (unique && Object.prototype.hasOwnProperty.call(fields, "unique_allowed_emails")) {
+      unique.checked = !!fields.unique_allowed_emails;
+    }
+    const roleSelect = document.getElementById("editUserGlobalRole");
+    if (roleSelect && Object.prototype.hasOwnProperty.call(fields, "global_role_id")) {
+      const roleId = fields.global_role_id == null ? "" : String(fields.global_role_id);
+      roleSelect.value = roleId;
+      if (roleSelect.value !== roleId) roleSelect.value = "";
+    }
+    const supportKeys = ["is_support", "can_chat", "can_manage_subusers"];
+    if (supportKeys.some(function (key) { return Object.prototype.hasOwnProperty.call(fields, key); })) {
+      const support = document.getElementById("editUserSupportChat");
+      if (support) support.value = supportChatFromFlags(fields);
+    }
+    syncEditRoleLocks();
+  };
+
+  window.syncEditUserFromServerList = function (users) {
+    if (!editUserId || !editUserId.value) return;
+    if (!editUserPopup || !editUserPopup.classList.contains("popup-show")) return;
+    const user = (users || []).find(function (row) {
+      return String(row.id) === String(editUserId.value);
+    });
+    if (!user) return;
+    window.syncEditUserFromPerms(user.id, {
+      can_search_any: user.can_search_any,
+      can_create_subusers: user.can_create_subusers,
+      can_bulk_delete_emails: user.can_bulk_delete_emails,
+      can_manage_2fa_emails: user.can_manage_2fa_emails,
+      unique_allowed_emails: user.unique_allowed_emails,
+      is_support: user.is_support,
+      can_chat: user.can_chat,
+      can_manage_subusers: user.can_manage_subusers,
+      global_role_id: user.global_role_id || ""
+    });
+  };
+
   // Volver al Panel
   const btnVolverPanelTopUser = document.getElementById("btnVolverPanelTopUser");
   const btnVolverPanelBottomUser = document.getElementById("btnVolverPanelBottomUser");
@@ -117,6 +213,15 @@ document.addEventListener("DOMContentLoaded", function() {
         }
       })
       .catch(err => console.error("Error fetchUsers:", err));
+  }
+
+  window.refreshUserList = function () {
+    return fetchUsers(currentPage);
+  };
+
+  const editUserGlobalRoleSelect = document.getElementById("editUserGlobalRole");
+  if (editUserGlobalRoleSelect) {
+    editUserGlobalRoleSelect.addEventListener("change", syncEditRoleLocks);
   }
 
   // Buscar usuarios (submit limpia búsqueda y recarga)
@@ -219,11 +324,15 @@ document.addEventListener("DOMContentLoaded", function() {
       .then(data => {
         if (data.status === "ok") {
           fetchUsers(1);
+          if (window.refreshPermUsers) window.refreshPermUsers();
           // limpiar
           newUsername.value = "";
           newUserPassword.value = "";
           newUserPosition.value = "1";
-          newUserCanSearchAny.checked = false;
+          if (newUserGlobalRole) newUserGlobalRole.value = "";
+          if (typeof newUserCanSearchAny !== "undefined" && newUserCanSearchAny) {
+            newUserCanSearchAny.checked = false;
+          }
           newUserFullName.value = "";
           newUserPhone.value = "";
           newUserEmail.value = "";
@@ -322,11 +431,8 @@ document.addEventListener("DOMContentLoaded", function() {
       .then(res => res.json())
       .then(data => {
         if (data.status === "ok") {
-          const roleSelect = document.getElementById("perm-role-" + userIdVal);
-          if (roleSelect) roleSelect.value = payload.global_role_id || "";
-          const uniqueBox = document.getElementById("perm-" + userIdVal + "-unique_allowed_emails");
-          if (uniqueBox) uniqueBox.checked = !!payload.unique_allowed_emails;
           fetchUsers(currentPage);
+          if (window.refreshPermUsers) window.refreshPermUsers();
           // Ocultar popup y overlay al guardar correctamente
           editUserPopup.classList.remove('popup-show');
           editUserPopup.classList.add('popup-hide');
@@ -510,7 +616,6 @@ document.addEventListener("DOMContentLoaded", function() {
       editUserPosition.value = position;
       editUserCanSearchAny.checked = canSearch;
       editUserCanCreateSubusers.checked = canCreateSubusers;
-      editUserCanCreateSubusers.disabled = !!(target.getAttribute("data-globalroleid") || "");
       const editUserCanAddOwnEmailsCheckbox = document.getElementById("editUserCanAddOwnEmails");
       if (editUserCanAddOwnEmailsCheckbox) editUserCanAddOwnEmailsCheckbox.checked = canAddOwnEmails;
       const editUserCanBulkDeleteEmailsCheckbox = document.getElementById("editUserCanBulkDeleteEmails");
@@ -543,6 +648,7 @@ document.addEventListener("DOMContentLoaded", function() {
       editUserFullName.value = fullName;
       editUserPhone.value = phone;
       editUserEmail.value = email;
+      syncEditRoleLocks();
 
       // Mostrar popup y overlay correctamente
       showEditUserPopup();
