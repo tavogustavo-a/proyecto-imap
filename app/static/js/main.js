@@ -816,7 +816,21 @@ document.addEventListener("DOMContentLoaded", function () {
             } else {
               // Página normal: botón SMS como antes, o el 2FA que este botón tenga configurado.
               const extraSms = data.extra_sms && data.extra_sms.sms_messages;
-              if (extraSms && extraSms.length) {
+              const buttonWantsExtra = selectedButtonOffersExtraConsult();
+              if (data.twofa && data.twofa.code) {
+                if (spinner) {
+                  spinner.classList.add('d-none');
+                  spinner.classList.remove('d-block');
+                }
+                if (resultsDiv) {
+                  resultsDiv.classList.remove('d-none');
+                  resultsDiv.classList.add('d-block');
+                }
+                display2FACode(data.twofa.code, data.twofa.time_remaining, emailSearched);
+                if (extraSms && extraSms.length) {
+                  renderSMSMessages(extraSms, data.extra_sms.sms_config_phone, emailSearched, true);
+                }
+              } else if (extraSms && extraSms.length) {
                 if (spinner) {
                   spinner.classList.add('d-none');
                   spinner.classList.remove('d-block');
@@ -825,8 +839,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (data.fetch_2fa) {
                   checkAndDisplay2FACode(emailSearched, token, consultServiceId);
                 }
-              } else if (isSelectedServiceSMS() || data.fetch_2fa) {
-                checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? consultServiceId : null).then((hasContent) => {
+              } else if (isSelectedServiceSMS() || data.fetch_2fa || buttonWantsExtra) {
+                checkAndDisplay2FACode(emailSearched, token, (data.fetch_2fa || buttonWantsExtra) ? consultServiceId : null).then((hasContent) => {
                   if (token !== searchToken) return;
                   // Ocultar el spinner después de que termine la verificación 2FA
                   if (spinner) {
@@ -1026,10 +1040,12 @@ document.addEventListener("DOMContentLoaded", function () {
           if (!isImap2DynamicPage && data.extra_sms && data.extra_sms.sms_messages && data.extra_sms.sms_messages.length) {
             renderSMSMessages(data.extra_sms.sms_messages, data.extra_sms.sms_config_phone, emailSearched, true);
           }
-          if (!isImap2DynamicPage && (isSelectedServiceSMS() || data.fetch_2fa)) {
+          if (!isImap2DynamicPage && data.twofa && data.twofa.code) {
+            display2FACode(data.twofa.code, data.twofa.time_remaining, emailSearched);
+          } else if (!isImap2DynamicPage && isSelectedServiceSMS()) {
             setTimeout(() => {
               if (token !== searchToken) return;
-              checkAndDisplay2FACode(emailSearched, token, data.fetch_2fa ? consultServiceId : null);
+              checkAndDisplay2FACode(emailSearched, token, null);
             }, 200);
           }
 
@@ -2000,11 +2016,10 @@ document.addEventListener("DOMContentLoaded", function () {
         if (isImap2DynamicPage) {
           const imapServerId = ajaxSearchForm.getAttribute("data-imap-server-id");
           checkAndDisplayImap2TwoFACode(email, parseInt(imapServerId));
-        } else {
-          // SOLO actualizar código 2FA si el servicio seleccionado es SMS
-          if (isSelectedServiceSMS()) {
-            checkAndDisplay2FACode(email);
-          }
+        } else if (isSelectedServiceSMS() || selectedButtonOffersExtraConsult()) {
+          const sidEl = document.getElementById("selectedServiceId");
+          const sid = selectedButtonOffersExtraConsult() && sidEl ? sidEl.value : null;
+          checkAndDisplay2FACode(email, null, sid);
         }
       }
       if (timer) {

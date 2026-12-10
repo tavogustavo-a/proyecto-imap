@@ -170,7 +170,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const page = pagination.page || 1;
         const totalPages = pagination.total_pages || 1;
         
-        paginationInfoNumbers.textContent = `Página ${page} de ${totalPages}.`;
+        paginationInfoNumbers.innerHTML = '<i class="fas fa-file-alt sms-page-info-icon" aria-hidden="true"></i> ' + page + '/' + totalPages;
+        paginationInfoNumbers.setAttribute('aria-label', 'Página ' + page + ' de ' + totalPages);
+        paginationInfoNumbers.title = 'Página ' + page + ' de ' + totalPages;
         
         if (prevPageBtnNumbers) {
             prevPageBtnNumbers.disabled = !pagination.has_prev;

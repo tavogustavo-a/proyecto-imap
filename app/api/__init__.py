@@ -699,7 +699,7 @@ def _search_mails_checked():
         payload = {"results": [mail_result]} if mail_result else {"results": []}
         if public_service:
             payload["consult_service_id"] = public_service.id
-        payload.update(_button_extra_payload(public_service, email_to_search, None))
+        payload.update(_button_extras_for_page(public_service, email_to_search, None))
         return jsonify(payload), 200
 
     # Usuario logueado: obligar a elegir servicio (botón/categoría) para no mezclar regex/filtros
@@ -742,7 +742,7 @@ def _search_mails_checked():
             return jsonify({"results": [mail_result]}), 200
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
-    # Llamada con user
+    # 2FA o SMS se pintan junto al regex. El filtro, si coincide, reemplaza al regex.
     logged_service = ServiceModel.query.get(service_id) if service_id else None
     mail_result = search_and_apply_filters(
         email_to_search,
@@ -750,7 +750,7 @@ def _search_mails_checked():
         user=user,
     )
     payload = {"results": [mail_result]} if mail_result else {"results": []}
-    payload.update(_button_extra_payload(logged_service, email_to_search, user))
+    payload.update(_button_extras_for_page(logged_service, email_to_search, user))
     return jsonify(payload), 200
 
 def _sms_rows_for_configs(enabled_configs):
@@ -886,6 +886,10 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
         for_api=for_api,
     )
     payload = {"fetch_2fa": bool(decision["allow_2fa"])}
+    if decision["allow_2fa"]:
+        totp = _totp_for_email(email_normalized)
+        if totp:
+            payload["twofa"] = totp
     if decision["allow_sms"] and decision.get("sms_config_ids"):
         configs = SMSConfig.query.filter(
             SMSConfig.id.in_(decision["sms_config_ids"]),
@@ -898,6 +902,23 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
             "sms_config_phone": ", ".join(phones),
             "email_searched": email_to_search,
         }
+    return payload
+
+
+def _button_extras_for_page(service, email_to_search, user):
+    """2FA y SMS del botón, para pintarlos junto al regex. El filtro no se toca."""
+    if not service or (getattr(service, "visibility_mode", None) or "") == "sms":
+        return {}
+    extra = _button_extra_payload(service, email_to_search, user)
+    payload = {}
+    twofa = extra.get("twofa") or {}
+    if twofa.get("code"):
+        payload["twofa"] = twofa
+        payload["fetch_2fa"] = True
+    elif extra.get("fetch_2fa"):
+        payload["fetch_2fa"] = True
+    if extra.get("extra_sms"):
+        payload["extra_sms"] = extra["extra_sms"]
     return payload
 
 
@@ -980,6 +1001,24 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
             "is_sms_result": True
         }]
     }), 200
+
+def _totp_for_email(email_normalized):
+    """Código 2FA actual, o None si ese correo no tiene configuración."""
+    resp = _twofa_json(email_normalized, admin_notice=False)
+    status = 200
+    if isinstance(resp, tuple):
+        resp, status = resp
+    if status != 200:
+        return None
+    data = resp.get_json(silent=True) or {}
+    if not data.get("success") or not data.get("code"):
+        return None
+    return {
+        "code": data["code"],
+        "time_remaining": data.get("time_remaining"),
+        "email": email_normalized,
+    }
+
 
 def _twofa_json(email_normalized, admin_notice=False):
     import pyotp

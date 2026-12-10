@@ -1284,10 +1284,7 @@ def _mail_internal_date_utc(mail: dict) -> datetime:
 
 
 def _should_prefer_mail_over(current_best: dict, challenger: dict, *, challenger_has_filter: bool) -> bool:
-    """
-    True si challenger debe reemplazar current_best.
-    Gana el más reciente; a igual fecha, filtro > regex.
-    """
+    """Gana el más reciente. Si es el mismo correo, el filtro reemplaza al regex."""
     best_dt = _mail_internal_date_utc(current_best)
     chall_dt = _mail_internal_date_utc(challenger)
     if chall_dt > best_dt:
