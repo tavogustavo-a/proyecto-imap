@@ -893,6 +893,7 @@ document.addEventListener("DOMContentLoaded", function() {
         ((data && data.selected) || []).forEach(function (mail) { linkSelected[mail] = true; });
         linkPage = 1;
         if (linkEmailsSearch) linkEmailsSearch.value = "";
+        syncLinkSearchClear();
         if (linkKind === "sms" && linkEmailsPhone) {
           const current = String((data && data.sms_config_id) || "");
           if (!linkEmailsPhone.options.length && data.phones) {
@@ -962,9 +963,24 @@ document.addEventListener("DOMContentLoaded", function() {
         pageSlice().rows.forEach(function (mail) { linkSelected[mail] = false; });
         paintPage();
       });
+      const linkEmailsSearchClear = document.getElementById("linkEmailsSearchClear");
+      function syncLinkSearchClear() {
+        if (!linkEmailsSearchClear || !linkEmailsSearch) return;
+        linkEmailsSearchClear.hidden = !linkEmailsSearch.value;
+      }
       if (linkEmailsSearch) {
         linkEmailsSearch.addEventListener("input", function () {
           linkPage = 1;
+          syncLinkSearchClear();
+          paintPage();
+        });
+      }
+      if (linkEmailsSearchClear && linkEmailsSearch) {
+        linkEmailsSearchClear.addEventListener("click", function () {
+          linkEmailsSearch.value = "";
+          linkEmailsSearch.focus();
+          linkPage = 1;
+          syncLinkSearchClear();
           paintPage();
         });
       }

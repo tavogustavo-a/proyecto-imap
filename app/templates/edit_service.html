@@ -177,8 +177,11 @@
       <select id="linkEmailsPhone" class="link-emails-phone-select" aria-label="Teléfono SMS"></select>
     </div>
     <div class="link-emails-toolbar">
-      <label for="linkEmailsSearch" class="sr-only">Buscar correo</label>
-      <input type="search" id="linkEmailsSearch" placeholder="Buscar correo..." autocomplete="off">
+      <div class="link-emails-search-wrap">
+        <label for="linkEmailsSearch" class="sr-only">Buscar correo</label>
+        <input type="text" id="linkEmailsSearch" placeholder="Buscar correo..." autocomplete="off">
+        <button type="button" id="linkEmailsSearchClear" class="link-emails-search-clear" hidden aria-label="Borrar búsqueda">&times;</button>
+      </div>
       <label for="linkEmailsPageSize" class="sr-only">Mostrar cantidad</label>
       <select id="linkEmailsPageSize" class="usuarios-per-page-select" autocomplete="off">
         <option value="10" selected>10</option>
@@ -231,6 +234,6 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-vincular-pagina"></script>
+<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-buscar-x-propia"></script>
 
 {% endblock %}

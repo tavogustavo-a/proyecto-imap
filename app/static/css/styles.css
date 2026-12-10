@@ -3330,10 +3330,36 @@ html body .link-emails-modal #linkEmailsPageSize {
   appearance: none !important;
   -webkit-appearance: none !important;
 }
-html body .link-emails-modal #linkEmailsSearch {
+.link-emails-search-wrap {
+  position: relative;
   flex: 1 1 auto;
-  width: auto !important;
   min-width: 0;
+}
+html body .link-emails-modal #linkEmailsSearch {
+  display: block;
+  width: 100% !important;
+  min-width: 0;
+  padding-right: 1.5rem !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+.link-emails-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #111;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.link-emails-search-clear[hidden] {
+  display: none !important;
 }
 html body .link-emails-modal #linkEmailsPageSize {
   flex: 0 0 auto;
