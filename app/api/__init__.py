@@ -58,8 +58,6 @@ def user_mail_not_on_list(user, email_normalized: str, *, require_link: bool = F
         and _has_soporte_licencias_flag(user)
     ):
         return False
-    if _email_reserved_for_other_user(user, email_normalized):
-        return True
     if require_link:
         if not user:
             return True
@@ -69,9 +67,19 @@ def user_mail_not_on_list(user, email_normalized: str, *, require_link: bool = F
     admin_username = current_app.config.get("ADMIN_USER", "admin")
     if user.username == admin_username and user.parent_id is None:
         return False
+    on_list = _user_has_allowed_email(user, email_normalized)
+    if not getattr(user, "can_search_any", False) and not on_list:
+        return True
+    try:
+        reserved = _email_reserved_for_other_user(user, email_normalized)
+    except Exception:
+        current_app.logger.exception("correo unico")
+        reserved = False
+    if reserved:
+        return True
     if getattr(user, "can_search_any", False):
         return False
-    return not _user_has_allowed_email(user, email_normalized)
+    return not on_list
 
 
 def _user_has_allowed_email(user, email_normalized: str) -> bool:
@@ -721,14 +729,9 @@ def _search_mails_checked():
     if not is_admin and not user.enabled:
         return jsonify({"error": "Tu cuenta está inhabilitada. No puedes realizar búsquedas."}), 403
     
-    # Correo único de otro cliente: se avisa y no se busca, aunque tenga
-    # consultar cualquiera. El administrador y Soporte licencias sí lo consultan.
-    soporte_libre = bool(user.enabled and _has_soporte_licencias_flag(user))
-    if not is_admin and not soporte_libre and _email_reserved_for_other_user(user, email_normalized):
-        return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
-
     # Quien no tiene consultar cualquiera necesita el correo en su lista
-    # o en un proyecto vinculado.
+    # o en un proyecto vinculado. Esto va antes del correo único: si esa
+    # consulta falla en el servidor, no puede tapar este aviso.
     if user_mail_not_on_list(user, email_normalized):
         from app.services.search_service import MailPermissionDenied
 
