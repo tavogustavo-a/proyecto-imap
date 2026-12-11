@@ -48,12 +48,10 @@ def search_terms_ignoring_2fa(search_text: str) -> list[str]:
 
 
 def delete_emails_from_everyone(raw_emails) -> int:
-    """Quita el correo de todas las listas, también si está guardado como «correo (2fa)», y de las configuraciones 2FA."""
+    """Quita el correo de las listas de usuarios y sub-usuarios, también si está como «correo (2fa)». No toca SMS, 2FA ni los botones."""
     from sqlalchemy import func
 
-    from app import db
     from app.models.user import AllowedEmail
-    from app.store.models import TwoFAConfig
 
     bases = []
     seen = set()
@@ -72,18 +70,7 @@ def delete_emails_from_everyone(raw_emails) -> int:
     deleted = AllowedEmail.query.filter(
         func.lower(func.trim(AllowedEmail.email)).in_(variants)
     ).delete(synchronize_session=False)
-    removed_2fa = 0
-    for cfg in TwoFAConfig.query.all():
-        current = cfg.get_emails_list()
-        kept = [email for email in current if normalize_allowed_email(email) not in seen]
-        if len(kept) == len(current):
-            continue
-        removed_2fa += len(current) - len(kept)
-        if kept:
-            cfg.emails = ", ".join(kept)
-        else:
-            db.session.delete(cfg)
-    return int(deleted or 0) + removed_2fa
+    return int(deleted or 0)
 
 
 def normalize_allowed_email(raw) -> str | None:
