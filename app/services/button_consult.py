@@ -55,31 +55,18 @@ def decide_button_extra(
         return bool(user_has_email)
 
     allow_2fa = False
-    # Admin, o los dos permisos juntos, y Consultar sin restricciones: el 2FA
-    # no depende de tener el correo en su lista ni vinculado al botón.
-    # El correo único de otro cliente ya quedó bloqueado antes, salvo admin
-    # o Soporte licencias junto con Consultar sin restricciones.
-    if consulta_libre or (can_search_any and not for_api):
-        allow_2fa = True
-    elif consult_all_2fa and (public or user_has_2fa_mark):
-        allow_2fa = True
-    elif logged_button and user_has_2fa_mark:
+    # Consultar todos abre cualquier 2FA. Si está apagado, el correo tiene
+    # que estar chuleado en Vincular correos 2fa. El admin y Consultar sin
+    # restricciones no saltan ese requisito.
+    if consult_all_2fa and _person_ok_2fa():
         allow_2fa = True
     elif mail and mail in linked_2fa and _person_ok_2fa():
         allow_2fa = True
 
     sms_ids = []
-    # En un botón de usuarios logueados, admin, soporte, consultar sin
-    # restricciones o quien tiene el correo (también marcado 2fa) ven el SMS
-    # de los números donde ese correo está. No abre números ajenos.
-    logged_sms = logged_button and _person_ok_sms() and (
-        consult_all_sms
-        or consulta_libre
-        or can_search_any
-        or user_has_email
-        or user_has_2fa_mark
-    )
-    if logged_sms or (consult_all_sms and _person_ok_sms()):
+    # Consultar todos los sms abre los números donde está ese correo.
+    # Si está apagado, solo los correos chuleados en Vincular correos sms.
+    if consult_all_sms and _person_ok_sms():
         sms_ids = list(on_numbers)
     elif _person_ok_sms():
         chosen = []
