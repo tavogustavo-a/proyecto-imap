@@ -47,6 +47,45 @@ def search_terms_ignoring_2fa(search_text: str) -> list[str]:
     return terms
 
 
+def delete_emails_from_everyone(raw_emails) -> int:
+    """Quita el correo de todas las listas, también si está guardado como «correo (2fa)», y de las configuraciones 2FA."""
+    from sqlalchemy import func
+
+    from app import db
+    from app.models.user import AllowedEmail
+    from app.store.models import TwoFAConfig
+
+    bases = []
+    seen = set()
+    for raw in raw_emails or []:
+        base = normalize_allowed_email(raw)
+        if not base or base in seen:
+            continue
+        seen.add(base)
+        bases.append(base)
+    if not bases:
+        return 0
+    variants = []
+    for base in bases:
+        variants.append(base)
+        variants.append(f"{base} (2fa)")
+    deleted = AllowedEmail.query.filter(
+        func.lower(func.trim(AllowedEmail.email)).in_(variants)
+    ).delete(synchronize_session=False)
+    removed_2fa = 0
+    for cfg in TwoFAConfig.query.all():
+        current = cfg.get_emails_list()
+        kept = [email for email in current if normalize_allowed_email(email) not in seen]
+        if len(kept) == len(current):
+            continue
+        removed_2fa += len(current) - len(kept)
+        if kept:
+            cfg.emails = ", ".join(kept)
+        else:
+            db.session.delete(cfg)
+    return int(deleted or 0) + removed_2fa
+
+
 def normalize_allowed_email(raw) -> str | None:
     """
     Devuelve email en minúsculas listo para AllowedEmail, o None si no es válido.

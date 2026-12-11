@@ -1744,10 +1744,8 @@ def delete_emails_from_all_users_ajax():
         return jsonify({"status":"ok", "message":"No emails validos para eliminar."})
 
     try:
-        # Eliminar de TODOS los usuarios (principales y sub-usuarios) usando IN clause
-        deleted_count = AllowedEmail.query.filter(
-            AllowedEmail.email.in_(normalized_emails)
-        ).delete(synchronize_session=False)
+        from app.utils.allowed_email import delete_emails_from_everyone
+        deleted_count = delete_emails_from_everyone(normalized_emails)
 
         db.session.commit()
 
