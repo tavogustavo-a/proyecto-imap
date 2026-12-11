@@ -10974,7 +10974,18 @@ body.theme-active.tema3:has(.perm-page) {
 }
 
 .search-page .consulta-logged-title span {
-  color: var(--ui-static-2);
+  color: var(--ui-static-1);
+}
+
+body:not(.dark-mode) .main-message-wrapper .consulta-logged-title,
+body:not(.dark-mode) .main-message-wrapper .consulta-logged-title span,
+body:not(.dark-mode) .search-page .consulta-logged-title,
+body:not(.dark-mode) .search-page .consulta-logged-title span {
+  color: var(--ui-static-1) !important;
+  background-image: var(--ui-static-bg) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
 }
 
 .search-page .consulta-logged-note {
@@ -11004,22 +11015,6 @@ body.theme-active.tema3:has(.perm-page) {
   -webkit-background-clip: border-box !important;
   background-clip: border-box !important;
   -webkit-text-fill-color: #fff !important;
-}
-
-@media (prefers-color-scheme: dark) {
-  .search-page .consulta-logged-title,
-  .search-page .consulta-logged-title span,
-  .search-page .consulta-perm,
-  .main-message-wrapper .consulta-logged-title,
-  .main-message-wrapper .consulta-logged-title span,
-  .main-message-wrapper .consulta-perm {
-    color: #fff !important;
-    background: none !important;
-    background-image: none !important;
-    -webkit-background-clip: border-box !important;
-    background-clip: border-box !important;
-    -webkit-text-fill-color: #fff !important;
-  }
 }
 
 .dark-mode .search-page .admin-card,
