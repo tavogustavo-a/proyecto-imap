@@ -644,11 +644,17 @@ def search_mails():
 
 def _mail_sources_open(include_imap2):
     """True si hay buzón prendido o algún IMAP prendido para consultar."""
-    from app.models.imap import IMAPServer
     from app.services.email_buzon_service import is_email_buzon_globally_enabled
 
     if is_email_buzon_globally_enabled():
         return True
+    return _any_imap_on(include_imap2)
+
+
+def _any_imap_on(include_imap2):
+    """Un IMAP apagado no existe para la consulta. Solo cuenta enabled=True."""
+    from app.models.imap import IMAPServer
+
     if IMAPServer.query.filter_by(enabled=True).first():
         return True
     if include_imap2 and IMAPServer2.query.filter_by(enabled=True).first():
@@ -706,7 +712,7 @@ def _search_mails_checked():
             public_access=True,
             mailbox_only=True,
         )
-        if mail_result is None:
+        if mail_result is None and _any_imap_on(False):
             mail_result = search_and_apply_filters(
                 email_to_search,
                 public_service.id if public_service else service_id,
@@ -771,7 +777,7 @@ def _search_mails_checked():
         user=user,
         mailbox_only=True,
     )
-    if mail_result is None:
+    if mail_result is None and _any_imap_on(True):
         mail_result = search_and_apply_filters(
             email_to_search,
             service_id,
