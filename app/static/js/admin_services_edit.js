@@ -831,8 +831,46 @@ document.addEventListener("DOMContentLoaded", function() {
         if (!linkEmailsOverlay) return;
         const active = document.activeElement;
         if (active && linkEmailsOverlay.contains(active)) active.blur();
+        const bulkInput = document.getElementById("linkEmailsBulkInput");
+        if (bulkInput) bulkInput.value = "";
         linkEmailsOverlay.classList.add("d-none");
         linkEmailsOverlay.setAttribute("aria-hidden", "true");
+      }
+      function addBulkEmails() {
+        const input = document.getElementById("linkEmailsBulkInput");
+        const raw = input ? input.value : "";
+        const wanted = raw.split(/[,\n\r\s]+/).map(function (item) {
+          return item.trim().toLowerCase();
+        }).filter(function (item) { return item.indexOf("@") !== -1; });
+        if (!wanted.length) {
+          setStatus("Escribe al menos un correo.", true);
+          return;
+        }
+        const known = {};
+        linkEmails.forEach(function (mail) { known[String(mail).trim().toLowerCase()] = mail; });
+        let marked = 0;
+        let missing = 0;
+        const seen = {};
+        wanted.forEach(function (mail) {
+          if (seen[mail]) return;
+          seen[mail] = true;
+          if (!known[mail]) {
+            missing += 1;
+            return;
+          }
+          linkSelected[known[mail]] = true;
+          marked += 1;
+        });
+        paintPage();
+        if (!marked && missing) {
+          setStatus("Ninguno de esos correos está en esta lista.", true);
+          return;
+        }
+        let text = "Se marcaron " + marked + " correo" + (marked === 1 ? "" : "s") + ".";
+        if (missing) text += " " + missing + " no están en la lista.";
+        text += " Pulsa Guardar para vincularlos.";
+        setStatus(text, false);
+        if (input) input.value = "";
       }
       function paintPage() {
         if (!linkEmailsBody) return;
@@ -958,6 +996,8 @@ document.addEventListener("DOMContentLoaded", function() {
           if (event.target === linkEmailsOverlay) closeModal();
         });
       }
+      const bulkShow = document.getElementById("linkEmailsBulkShow");
+      if (bulkShow) bulkShow.addEventListener("click", addBulkEmails);
       const markAll = document.getElementById("linkEmailsMarkAll");
       const unmarkAll = document.getElementById("linkEmailsUnmarkAll");
       if (markAll) markAll.addEventListener("click", function () {

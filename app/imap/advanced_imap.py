@@ -81,7 +81,10 @@ def search_in_all_servers(to_address, servers, limit_days=2):
         return []
 
     jobs = [pool.spawn(worker, app_instance, srv, to_address, limit_days) for srv in servers]
-    gevent.joinall(jobs)
+    gevent.joinall(jobs, timeout=4)
+    for job in jobs:
+        if not job.ready():
+            job.kill(block=False)
 
     results = []
     for job in jobs:

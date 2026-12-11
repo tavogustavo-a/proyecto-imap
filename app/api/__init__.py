@@ -698,16 +698,26 @@ def _search_mails_checked():
         # Botones de no logueados: consulta libre en esta página, también si el
         # correo es único de un usuario. La API no usa este camino.
         public_service = _public_consult_service(service_id)
+        extras = _button_extras_for_page(public_service, email_to_search, None)
         mail_result = search_and_apply_filters(
             email_to_search,
             public_service.id if public_service else service_id,
             user=None,
             public_access=True,
+            mailbox_only=True,
         )
+        if mail_result is None:
+            mail_result = search_and_apply_filters(
+                email_to_search,
+                public_service.id if public_service else service_id,
+                user=None,
+                public_access=True,
+                skip_linked=True,
+            )
         payload = {"results": [mail_result]} if mail_result else {"results": []}
         if public_service:
             payload["consult_service_id"] = public_service.id
-        payload.update(_button_extras_for_page(public_service, email_to_search, None))
+        payload.update(extras)
         return jsonify(_show_2fa_without_mail(payload)), 200
 
     # Usuario logueado: obligar a elegir servicio (botón/categoría) para no mezclar regex/filtros
@@ -752,15 +762,24 @@ def _search_mails_checked():
             return jsonify({"results": [mail_result]}), 200
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
-    # 2FA o SMS se pintan junto al regex. El filtro, si coincide, reemplaza al regex.
+    # 2FA y SMS primero, en la base. El buzón después. IMAP solo si falta regex o filtro.
     logged_service = ServiceModel.query.get(service_id) if service_id else None
+    extras = _button_extras_for_page(logged_service, email_to_search, user)
     mail_result = search_and_apply_filters(
         email_to_search,
         service_id,
         user=user,
+        mailbox_only=True,
     )
+    if mail_result is None:
+        mail_result = search_and_apply_filters(
+            email_to_search,
+            service_id,
+            user=user,
+            skip_linked=True,
+        )
     payload = {"results": [mail_result]} if mail_result else {"results": []}
-    payload.update(_button_extras_for_page(logged_service, email_to_search, user))
+    payload.update(extras)
     return jsonify(_show_2fa_without_mail(payload)), 200
 
 def _sms_rows_for_configs(enabled_configs):

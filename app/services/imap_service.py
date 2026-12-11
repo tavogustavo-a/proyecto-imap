@@ -267,7 +267,7 @@ def search_imap_with_days(server, to_address, limit_days=2):
     folder_list = server.folders.split(",")
 
     try:
-        with IMAPClient(host=server.host, port=server.port, ssl=True, ssl_context=context, timeout=30) as client:
+        with IMAPClient(host=server.host, port=server.port, ssl=True, ssl_context=context, timeout=4) as client:
             client.login(server.username, password)
 
             for folder_name in folder_list:
@@ -284,33 +284,33 @@ def search_imap_with_days(server, to_address, limit_days=2):
                     search_criteria = ['TO', to_address, 'SENTSINCE', since_date]
 
                 message_ids = client.search(search_criteria)
-                if message_ids:
-                    fetched = client.fetch(message_ids, [b'RFC822', b'INTERNALDATE'])
-                    for _, data_dict in fetched.items():
-                        raw_bytes = data_dict.get(b'RFC822')
-                        if not raw_bytes:
-                            continue
+                if not message_ids:
+                    continue
+                message_ids = sorted(message_ids)[-10:]
+                fetched = client.fetch(message_ids, [b'RFC822', b'INTERNALDATE'])
+                for _, data_dict in fetched.items():
+                    raw_bytes = data_dict.get(b'RFC822')
+                    if not raw_bytes:
+                        continue
+                    try:
+                        parsed_mail = parse_raw_email(raw_bytes)
+                    except (UnicodeDecodeError, UnicodeEncodeError) as e:
+                        print(f"Error de codificación al parsear email: {e}")
                         try:
+                            if isinstance(raw_bytes, str):
+                                raw_bytes = raw_bytes.encode('utf-8', errors='replace')
                             parsed_mail = parse_raw_email(raw_bytes)
-                        except (UnicodeDecodeError, UnicodeEncodeError) as e:
-                            # Log específico para errores de codificación
-                            print(f"Error de codificación al parsear email: {e}")
-                            # Intentar con manejo más agresivo de errores
-                            try:
-                                if isinstance(raw_bytes, str):
-                                    raw_bytes = raw_bytes.encode('utf-8', errors='replace')
-                                parsed_mail = parse_raw_email(raw_bytes)
-                            except Exception:
-                                parsed_mail = None
-                        except Exception as e:
-                            print(f"Error general al parsear email: {e}")
+                        except Exception:
                             parsed_mail = None
-                        
-                        if parsed_mail:
-                            internal_date = data_dict.get(b'INTERNALDATE')
-                            if internal_date:
-                                parsed_mail["internal_date"] = internal_date
-                            results.append(parsed_mail)
+                    except Exception as e:
+                        print(f"Error general al parsear email: {e}")
+                        parsed_mail = None
+
+                    if parsed_mail:
+                        internal_date = data_dict.get(b'INTERNALDATE')
+                        if internal_date:
+                            parsed_mail["internal_date"] = internal_date
+                        results.append(parsed_mail)
 
     except gaierror:
         # Error de DNS: no se pudo resolver el hostname

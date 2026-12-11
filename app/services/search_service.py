@@ -1029,9 +1029,12 @@ def search_and_apply_filters(
         # Correos que ya están. No se espera uno nuevo.
         try:
             from gevent import Timeout as GeventTimeout
-            all_mails = search_in_all_servers(to_address, servers, limit_days=2)
+            with GeventTimeout(4):
+                all_mails = search_in_all_servers(to_address, servers, limit_days=2)
             found_mail = _process_mails(all_mails, final_filters, final_regexes, user, to_address)
-        except (Exception, GeventTimeout):
+        except GeventTimeout:
+            found_mail = None
+        except Exception:
             current_app.logger.exception("busqueda imap")
             db.session.rollback()
             found_mail = None

@@ -203,6 +203,20 @@
       <button type="button" id="linkEmailsUnmarkAll" class="btn-panel btn-orange">Desmarcar Todos</button>
       <button type="button" id="linkEmailsSave" class="btn-panel btn-green">Guardar</button>
     </div>
+    <div class="link-emails-bulk">
+      <label for="linkEmailsBulkInput" class="sr-only">Correos a añadir</label>
+      <textarea
+        id="linkEmailsBulkInput"
+        name="linkEmailsBulkInput"
+        rows="4"
+        placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@ejemplo.com, correo2@ejemplo.com..."
+        class="d-block mb-05 w-100"
+        autocomplete="off"
+      ></textarea>
+      <div class="link-emails-bulk-actions">
+        <button type="button" id="linkEmailsBulkShow" class="btn-panel btn-blue">Añadir masivamente</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -234,6 +248,6 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-cargar-correos"></script>
+<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-vincular-campo"></script>
 
 {% endblock %}
