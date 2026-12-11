@@ -90,8 +90,7 @@
   /* Buscar = mismo ancho que los 2 textareas de correos */
   .usuarios-bulk-emails-section .search-input-wrapper,
   .usuarios-bulk-emails-section #bulkAddEmailsUserSearch,
-  .usuarios-bulk-emails-section #bulkAddEmailsInput,
-  .usuarios-bulk-emails-section #bulkDeleteEmailsInput {
+  .usuarios-bulk-emails-section #bulkAddEmailsInput {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -179,21 +178,9 @@
         <button type="button" id="bulkAddEmailsBtn" class="btn-blue bulk-add-pair-btn">Añade masivamente</button>
         <button type="button" id="bulkAddEmails2faBtn" class="btn-blue bulk-add-pair-btn">Añadir masivamente 2fa</button>
       </div>
-      <div id="bulkAddEmailsMessage" class="mt-05 text-center"></div>
-    </div>
-    <form id="bulkDeleteEmailsForm" class="usuarios-bulk-emails-block usuarios-bulk-delete-block">
-      <label for="bulkDeleteEmailsInput" class="sr-only">A sacar</label>
-      <textarea
-        id="bulkDeleteEmailsInput"
-        name="bulkDeleteEmailsInput"
-        rows="4"
-        placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@test.com, correo2@test.com..."
-        class="d-block mb-05 w-100 usuarios-bulk-emails-field usuarios-bulk-delete-field"
-        autocomplete="off"
-      ></textarea>
       <div class="d-flex gap-05 justify-content-center usuarios-bulk-emails-actions">
         <button
-          type="submit"
+          type="button"
           id="bulkDeleteEmailsBtn"
           class="btn-red bulk-delete-all-emails-btn"
           title="Borrar correos de todos"
@@ -203,8 +190,9 @@
           <span class="bulk-delete-all-emails-btn__label">Borrar correos de todos</span>
         </button>
       </div>
+      <div id="bulkAddEmailsMessage" class="mt-05 text-center"></div>
       <div id="bulkDeleteEmailsMessage" class="mt-05 text-center"></div>
-    </form>
+    </div>
   </div>
 
   <div class="admin-card mt-2">
@@ -511,7 +499,7 @@
 {% include 'includes/admin_tools_modal.html' %}
 
 <script src="{{ url_for('static', filename='js/admin_tools_modal.js') }}?v=20261207-herramientas-editar"></script>
-<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261210-marca-2fa"></script>
+<script src="{{ url_for('static', filename='js/admin_users.js') }}?v=20261210-campo-unico"></script>
 <script src="{{ url_for('static', filename='js/manage_permissions.js') }}?v=20261209-sync-rol" defer></script>
 <script src="{{ url_for('static', filename='js/admin_global_roles.js') }}?v=20261207-icono-usuarios" defer></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>

@@ -42,7 +42,7 @@
       padding: 0 0.25rem !important;
       font-size: 0.72rem !important;
     }
-    #bulkDeleteEmailsSubuserForm .bulk-delete-all-emails-btn {
+    #subuserAddEmailsSection .bulk-delete-all-emails-btn {
       height: 30px !important;
       min-height: 30px !important;
       padding: 0 0.45rem !important;
@@ -153,29 +153,9 @@
         <button type="button" id="subuserAddEmailsBtn" class="btn-blue">Añadir correos</button>
         <button type="button" id="subuserAddEmails2faBtn" class="btn-blue">Añadir correos 2FA</button>
       </div>
-      <div class="text-center mt-05">
-        <span id="subuserAddEmailsMsg" class="text-italic text-success text-small"></span>
-      </div>
-    </div>
-
-    <form id="bulkDeleteEmailsSubuserForm" class="mt-1">
-      <label for="bulkDeleteEmailsSubuserInput" class="sr-only">Correos a eliminar</label>
-      <div class="search-textarea-wrapper subuser-delete-emails-textarea-wrap mb-05">
-        <textarea
-          id="bulkDeleteEmailsSubuserInput"
-          rows="2"
-          class="d-block w-100 resize-vertical"
-          placeholder="Ingresa uno o varios correos (separados por comas, espacios o saltos de línea). Ejemplo: correo1@test.com, correo2@test.com..."
-          autocomplete="off"
-        ></textarea>
-        <button type="button" id="clearBulkDeleteEmailsSubuserBtn" class="search-textarea-clear-btn" aria-label="Limpiar campo">
-          <i class="fas fa-times" aria-hidden="true"></i>
-        </button>
-      </div>
-
-      <div class="d-flex gap-05 justify-content-center">
+      <div class="d-flex gap-05 justify-content-center mt-05">
         <button
-          type="submit"
+          type="button"
           id="bulkDeleteEmailsSubuserBtn"
           class="btn-red bulk-delete-all-emails-btn"
           title="Borrar correos de todos (soporte)"
@@ -185,9 +165,11 @@
           Borrar correos de todos (soporte)
         </button>
       </div>
-
+      <div class="text-center mt-05">
+        <span id="subuserAddEmailsMsg" class="text-italic text-success text-small"></span>
+      </div>
       <div id="bulkDeleteEmailsSubuserMessage" class="mt-05 text-center"></div>
-    </form>
+    </div>
   </div>
   {% endif %}
 
@@ -431,7 +413,7 @@
     </div>
   </div>
 </div>
-<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261210-marca-2fa"></script>
+<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261210-campo-unico"></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 {% if session.get('logged_in') and current_user and not is_admin %}
 <div id="anuncioEntryDismissScope" hidden data-user-id="{{ current_user.id }}"></div>

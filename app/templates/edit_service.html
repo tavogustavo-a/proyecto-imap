@@ -56,8 +56,14 @@
       <div id="consultSms2faLinks" class="edit-service-consult-links" {% if not srv.consult_sms_2fa %}hidden{% endif %}>
         <h3 class="edit-service-section-title">Vincula los correos 2fa y sms</h3>
         <div class="edit-service-link-actions">
-          <button type="button" id="linkEmails2faBtn" class="btn-blue" {% if srv.consult_all_2fa %}disabled{% endif %}>Vincular correos 2fa</button>
-          <button type="button" id="linkEmailsSmsBtn" class="btn-blue" {% if srv.consult_all_sms %}disabled{% endif %}>Vincular correos sms</button>
+          <span class="edit-service-link-pair">
+            <button type="button" id="linkEmails2faBtn" class="btn-blue" {% if srv.consult_all_2fa %}disabled{% endif %}>Vincular correos 2fa</button>
+            <button type="button" id="linkEmails2faInfo" class="link-emails-info" aria-label="Información de vincular correos 2fa">ℹ️</button>
+          </span>
+          <span class="edit-service-link-pair">
+            <button type="button" id="linkEmailsSmsBtn" class="btn-blue" {% if srv.consult_all_sms %}disabled{% endif %}>Vincular correos sms</button>
+            <button type="button" id="linkEmailsSmsInfo" class="link-emails-info" aria-label="Información de vincular correos sms">ℹ️</button>
+          </span>
         </div>
         <div class="edit-service-consult-extra">
           <label for="consultAll2fa" class="edit-service-consult-label">
@@ -215,6 +221,7 @@
       ></textarea>
       <div class="link-emails-bulk-actions">
         <button type="button" id="linkEmailsBulkShow" class="btn-panel btn-blue">Añadir masivamente</button>
+        <button type="button" id="linkEmailsBulkRemove" class="btn-panel btn-red">Sacar masivamente</button>
       </div>
     </div>
   </div>
@@ -241,6 +248,15 @@
   </div>
 </div>
 
+<div id="linkEmailsInfoOverlay" class="popup-overlay modal-hidden edit-service-confirm-overlay" aria-hidden="true" inert>
+  <div id="linkEmailsInfoPopup" class="popup-base popup-small edit-service-confirm-popup modal-hidden" role="dialog" aria-modal="true" aria-labelledby="linkEmailsInfoText">
+    <p id="linkEmailsInfoText" class="edit-service-confirm-text text-center mt-0 mb-1"></p>
+    <div class="edit-service-confirm-actions d-flex justify-content-center">
+      <button type="button" id="linkEmailsInfoClose" class="btn-blue">Cerrar</button>
+    </div>
+  </div>
+</div>
+
 <div id="aliasIconGridOverlay" class="popup-overlay">
   <div id="aliasIconGridContainer" class="popup-base popup-medium">
     <h4 class="mt-0">Selecciona un ícono para el alias</h4>
@@ -248,6 +264,6 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-vincular-campo"></script>
+<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-vincular-guardar"></script>
 
 {% endblock %}

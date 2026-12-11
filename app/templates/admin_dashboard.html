@@ -42,38 +42,30 @@
       </div>
     </div>
 
-    <div class="d-flex align-items-center gap-1 flex-wrap mb-1 justify-content-center">
-      <form action="{{ url_for('admin_bp.set_opacity') }}"
-            method="POST"
-            class="d-flex gap-05 align-items-center m-0">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <label for="card_opacity" class="sr-only">Opacidad de tarjetas:</label>
-        <input
-          id="card_opacity"
-          type="range"
-          name="card_opacity"
-          min="0"
-          max="1"
-          step="0.1"
-          value="{{ site_settings.get('card_opacity','0.8') }}"
-          class="vertical-align-middle"
-          autocomplete="off"
-        >
-        <button type="submit" class="btn-blue">Aplicar</button>
-      </form>
-      <form action="{{ url_for('admin_bp.change_theme') }}"
-            method="POST"
-            class="d-flex gap-05 align-items-center m-0">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <label for="theme" class="sr-only">Seleccionar tema:</label>
-        <select name="theme" id="theme" class="admin-select select-auto" autocomplete="off">
-          <option value="tema1">Tema 1</option>
-          <option value="tema2">Tema 2</option>
-          <option value="tema3">Tema 3</option>
-        </select>
-        <button type="submit" class="btn-blue">Cambiar</button>
-      </form>
-    </div>
+    <form action="{{ url_for('admin_bp.change_theme') }}"
+          method="POST"
+          class="admin-theme-row d-flex align-items-center justify-content-center gap-05 mb-1 m-0">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <label for="card_opacity" class="sr-only">Opacidad de tarjetas:</label>
+      <input
+        id="card_opacity"
+        type="range"
+        name="card_opacity"
+        min="0"
+        max="1"
+        step="0.1"
+        value="{{ site_settings.get('card_opacity','0.8') }}"
+        class="admin-theme-range"
+        autocomplete="off"
+      >
+      <label for="theme" class="sr-only">Seleccionar tema:</label>
+      <select name="theme" id="theme" class="admin-select select-auto" autocomplete="off">
+        <option value="tema1" {% if site_settings.get('current_theme','tema1') == 'tema1' %}selected{% endif %}>Tema 1</option>
+        <option value="tema2" {% if site_settings.get('current_theme','tema1') == 'tema2' %}selected{% endif %}>Tema 2</option>
+        <option value="tema3" {% if site_settings.get('current_theme','tema1') == 'tema3' %}selected{% endif %}>Tema 3</option>
+      </select>
+      <button type="submit" class="btn-blue">Cambiar</button>
+    </form>
 
     <hr class="admin-hr">
 

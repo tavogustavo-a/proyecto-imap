@@ -1095,6 +1095,18 @@ noscript p {
 .text-decoration-none { text-decoration: none; }
 .vertical-align-middle { vertical-align: middle; }
 
+.admin-theme-row {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.admin-theme-range {
+  width: 9.5rem;
+  max-width: 42%;
+  margin: 0;
+  vertical-align: middle;
+}
+
 /* Estilos espec�ficos movidos de admin_dashboard.html */
 .twofa-info-box {
   background: #fff;
@@ -3320,7 +3332,26 @@ body .edit-service-page #aliasPopup {
 .link-emails-bulk-actions {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin-top: 0.45rem;
+}
+.edit-service-link-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.edit-service-page .link-emails-info {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  font-size: 0.92rem;
+  line-height: 1;
+  cursor: pointer;
 }
 html body .link-emails-modal #linkEmailsBulkInput {
   display: block !important;
@@ -10939,11 +10970,25 @@ body.theme-active.tema3:has(.perm-page) {
   font-size: 26px !important;
   line-height: 1.1;
   font-weight: 800;
-  color: var(--ui-static-1);
+  color: #fff;
 }
 
 .search-page .consulta-logged-title span {
-  color: var(--ui-static-2);
+  color: #fff;
+}
+
+.search-page .main-message-wrapper .consulta-logged-title,
+.search-page .main-message-wrapper .consulta-logged-title span,
+.search-page .main-message-wrapper .consulta-perm,
+.main-message-wrapper .consulta-logged-title,
+.main-message-wrapper .consulta-logged-title span,
+.main-message-wrapper .consulta-perm {
+  color: #fff !important;
+  background: none !important;
+  background-image: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: #fff !important;
 }
 
 .search-page .consulta-logged-note {

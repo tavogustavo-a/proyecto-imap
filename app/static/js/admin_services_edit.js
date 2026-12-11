@@ -836,41 +836,94 @@ document.addEventListener("DOMContentLoaded", function() {
         linkEmailsOverlay.classList.add("d-none");
         linkEmailsOverlay.setAttribute("aria-hidden", "true");
       }
-      function addBulkEmails() {
+      function pastedEmails() {
         const input = document.getElementById("linkEmailsBulkInput");
         const raw = input ? input.value : "";
-        const wanted = raw.split(/[,\n\r\s]+/).map(function (item) {
-          return item.trim().toLowerCase();
-        }).filter(function (item) { return item.indexOf("@") !== -1; });
+        const seen = {};
+        const wanted = [];
+        raw.split(/[,\n\r\s]+/).forEach(function (item) {
+          const mail = item.trim().toLowerCase();
+          if (mail.indexOf("@") === -1 || seen[mail]) return;
+          seen[mail] = true;
+          wanted.push(mail);
+        });
+        return wanted;
+      }
+      function saveLinks() {
+        const chosen = linkEmails.filter(function (mail) { return linkSelected[mail]; });
+        const body = { kind: linkKind, emails: chosen };
+        if (linkKind === "sms" && linkEmailsPhone) body.sms_config_id = Number(linkEmailsPhone.value);
+        setStatus("Guardando...");
+        return fetch("/admin/edit_service/" + serviceId() + "/link_emails", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
+          body: JSON.stringify(body)
+        }).then(function (res) { return res.json(); }).then(function (data) {
+          if (!data || data.status !== "ok") {
+            setStatus((data && data.message) || "No se pudo guardar.", true);
+            return false;
+          }
+          return true;
+        }).catch(function () {
+          setStatus("No se pudo guardar.", true);
+          return false;
+        });
+      }
+      function applyBulk(select) {
+        const wanted = pastedEmails();
+        const input = document.getElementById("linkEmailsBulkInput");
         if (!wanted.length) {
           setStatus("Escribe al menos un correo.", true);
           return;
         }
         const known = {};
         linkEmails.forEach(function (mail) { known[String(mail).trim().toLowerCase()] = mail; });
-        let marked = 0;
+        const next = {};
+        Object.keys(linkSelected).forEach(function (mail) { if (linkSelected[mail]) next[mail] = true; });
+        let changed = 0;
         let missing = 0;
-        const seen = {};
+        let untouched = 0;
         wanted.forEach(function (mail) {
-          if (seen[mail]) return;
-          seen[mail] = true;
           if (!known[mail]) {
             missing += 1;
             return;
           }
-          linkSelected[known[mail]] = true;
-          marked += 1;
+          const key = known[mail];
+          if (select) {
+            if (!next[key]) changed += 1;
+            else untouched += 1;
+            next[key] = true;
+          } else if (next[key]) {
+            delete next[key];
+            changed += 1;
+          } else {
+            untouched += 1;
+          }
         });
-        paintPage();
-        if (!marked && missing) {
-          setStatus("Ninguno de esos correos está en esta lista.", true);
+        if (!changed) {
+          setStatus(missing && !untouched
+            ? "Ninguno de esos correos está en esta lista."
+            : (select ? "Esos correos ya están vinculados." : "Esos correos no están vinculados."), true);
           return;
         }
-        let text = "Se marcaron " + marked + " correo" + (marked === 1 ? "" : "s") + ".";
-        if (missing) text += " " + missing + " no están en la lista.";
-        text += " Pulsa Guardar para vincularlos.";
-        setStatus(text, false);
-        if (input) input.value = "";
+        const previous = linkSelected;
+        linkSelected = next;
+        paintPage();
+        saveLinks().then(function (ok) {
+          if (!ok) {
+            linkSelected = previous;
+            paintPage();
+            return;
+          }
+          const verb = select ? "Se vincularon " : "Se desvincularon ";
+          let text = verb + changed + " correo" + (changed === 1 ? "" : "s") + ".";
+          if (missing) text += " " + missing + " no están en la lista.";
+          text += select
+            ? " Solo se vinculan correos que ya existen."
+            : " Solo se desvinculan de este botón.";
+          setStatus(text, false);
+          if (input) input.value = "";
+        });
       }
       function paintPage() {
         if (!linkEmailsBody) return;
@@ -997,7 +1050,42 @@ document.addEventListener("DOMContentLoaded", function() {
         });
       }
       const bulkShow = document.getElementById("linkEmailsBulkShow");
-      if (bulkShow) bulkShow.addEventListener("click", addBulkEmails);
+      const bulkRemove = document.getElementById("linkEmailsBulkRemove");
+      if (bulkShow) bulkShow.addEventListener("click", function () { applyBulk(true); });
+      if (bulkRemove) bulkRemove.addEventListener("click", function () { applyBulk(false); });
+      const linkInfoOverlay = document.getElementById("linkEmailsInfoOverlay");
+      const linkInfoPopup = document.getElementById("linkEmailsInfoPopup");
+      const linkInfoText = document.getElementById("linkEmailsInfoText");
+      const linkInfoClose = document.getElementById("linkEmailsInfoClose");
+      function openLinkInfo(kind) {
+        if (!linkInfoOverlay || !linkInfoText) return;
+        linkInfoText.textContent = kind === "sms"
+          ? "Añadir masivamente vincula y guarda los correos que ya están en el número SMS. Sacar masivamente solo los desvincula de este botón. No borra el correo del número."
+          : "Añadir masivamente vincula y guarda los correos que ya existen en 2FA. Sacar masivamente solo los desvincula de este botón. No borra el correo de 2FA.";
+        linkInfoOverlay.classList.remove("modal-hidden");
+        linkInfoOverlay.setAttribute("aria-hidden", "false");
+        linkInfoOverlay.removeAttribute("inert");
+        if (linkInfoPopup) linkInfoPopup.classList.remove("modal-hidden");
+      }
+      function closeLinkInfo() {
+        if (!linkInfoOverlay) return;
+        const active = document.activeElement;
+        if (active && linkInfoOverlay.contains(active)) active.blur();
+        linkInfoOverlay.classList.add("modal-hidden");
+        linkInfoOverlay.setAttribute("aria-hidden", "true");
+        linkInfoOverlay.setAttribute("inert", "");
+        if (linkInfoPopup) linkInfoPopup.classList.add("modal-hidden");
+      }
+      const linkInfo2fa = document.getElementById("linkEmails2faInfo");
+      const linkInfoSms = document.getElementById("linkEmailsSmsInfo");
+      if (linkInfo2fa) linkInfo2fa.addEventListener("click", function () { openLinkInfo("2fa"); });
+      if (linkInfoSms) linkInfoSms.addEventListener("click", function () { openLinkInfo("sms"); });
+      if (linkInfoClose) linkInfoClose.addEventListener("click", closeLinkInfo);
+      if (linkInfoOverlay) {
+        linkInfoOverlay.addEventListener("click", function (event) {
+          if (event.target === linkInfoOverlay) closeLinkInfo();
+        });
+      }
       const markAll = document.getElementById("linkEmailsMarkAll");
       const unmarkAll = document.getElementById("linkEmailsUnmarkAll");
       if (markAll) markAll.addEventListener("click", function () {
@@ -1040,25 +1128,10 @@ document.addEventListener("DOMContentLoaded", function() {
       }
       if (linkEmailsSave) {
         linkEmailsSave.addEventListener("click", function () {
-          const chosen = linkEmails.filter(function (mail) { return linkSelected[mail]; });
           linkEmailsSave.disabled = true;
-          setStatus("Guardando...");
-          const body = { kind: linkKind, emails: chosen };
-          if (linkKind === "sms" && linkEmailsPhone) body.sms_config_id = Number(linkEmailsPhone.value);
-          fetch("/admin/edit_service/" + serviceId() + "/link_emails", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrfToken() },
-            body: JSON.stringify(body)
-          }).then(function (res) { return res.json(); }).then(function (data) {
+          saveLinks().then(function (ok) {
             linkEmailsSave.disabled = false;
-            if (!data || data.status !== "ok") {
-              setStatus((data && data.message) || "No se pudo guardar.", true);
-              return;
-            }
-            closeModal();
-          }).catch(function () {
-            linkEmailsSave.disabled = false;
-            setStatus("No se pudo guardar.", true);
+            if (ok) closeModal();
           });
         });
       }

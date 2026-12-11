@@ -871,13 +871,6 @@ document.addEventListener("DOMContentLoaded", function() {
       syncSubuserAddEmailsClearBtn();
     }
 
-    const clearBulkDeleteEmailsSubuserBtn = document.getElementById("clearBulkDeleteEmailsSubuserBtn");
-    const bulkDeleteEmailsSubuserInputEarly = document.getElementById("bulkDeleteEmailsSubuserInput");
-    function syncBulkDeleteEmailsClearBtn() {
-      if (clearBulkDeleteEmailsSubuserBtn && bulkDeleteEmailsSubuserInputEarly) {
-        clearBulkDeleteEmailsSubuserBtn.classList.toggle("show", !!bulkDeleteEmailsSubuserInputEarly.value.trim());
-      }
-    }
     const clearSubuserTwofaEmailsBtn = document.getElementById("clearSubuserTwofaEmailsBtn");
     const subuserTwofaEmailsInput = document.getElementById("subuser-twofa-emails-input");
     function syncSubuserTwofaEmailsClearBtn() {
@@ -894,17 +887,6 @@ document.addEventListener("DOMContentLoaded", function() {
         subuserTwofaEmailsInput.focus();
       });
       syncSubuserTwofaEmailsClearBtn();
-    }
-
-    if (bulkDeleteEmailsSubuserInputEarly && clearBulkDeleteEmailsSubuserBtn) {
-      bulkDeleteEmailsSubuserInputEarly.addEventListener("input", syncBulkDeleteEmailsClearBtn);
-      clearBulkDeleteEmailsSubuserBtn.addEventListener("click", function (e) {
-        e.preventDefault();
-        bulkDeleteEmailsSubuserInputEarly.value = "";
-        syncBulkDeleteEmailsClearBtn();
-        bulkDeleteEmailsSubuserInputEarly.focus();
-      });
-      syncBulkDeleteEmailsClearBtn();
     }
 
     function paintStoredEmail(parent, email) {
@@ -1020,8 +1002,7 @@ document.addEventListener("DOMContentLoaded", function() {
   // ======= FIN GESTIÓN DE CORREOS DEL USUARIO PRINCIPAL =======
 
   // ======= ELIMINACIÓN MASIVA DE CORREOS DE TODOS LOS USUARIOS =======
-  const bulkDeleteEmailsSubuserForm = document.getElementById("bulkDeleteEmailsSubuserForm");
-  const bulkDeleteEmailsSubuserInput = document.getElementById("bulkDeleteEmailsSubuserInput");
+  const bulkDeleteEmailsSubuserInput = document.getElementById("subuserAddEmailsInput");
   const bulkDeleteEmailsSubuserBtn = document.getElementById("bulkDeleteEmailsSubuserBtn");
   const bulkDeleteEmailsSubuserMessage = document.getElementById("bulkDeleteEmailsSubuserMessage");
 
@@ -1046,8 +1027,8 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   // Manejar envío del formulario
-  if (bulkDeleteEmailsSubuserForm && bulkDeleteEmailsSubuserInput && bulkDeleteEmailsSubuserBtn) {
-    bulkDeleteEmailsSubuserForm.addEventListener("submit", function(e) {
+  if (bulkDeleteEmailsSubuserInput && bulkDeleteEmailsSubuserBtn) {
+    bulkDeleteEmailsSubuserBtn.addEventListener("click", function(e) {
       e.preventDefault();
       
       const text = bulkDeleteEmailsSubuserInput.value.trim();

@@ -388,12 +388,30 @@ def set_opacity():
 @admin_required
 def change_theme():
     theme = request.form.get("theme", "tema1")
+    if theme not in ("tema1", "tema2", "tema3"):
+        theme = "tema1"
     item = SiteSettings.query.filter_by(key="current_theme").first()
     if not item:
         item = SiteSettings(key="current_theme", value=theme)
         db.session.add(item)
     else:
         item.value = theme
+
+    new_opacity = request.form.get("card_opacity")
+    if new_opacity is not None:
+        try:
+            opacity_value = float(new_opacity)
+        except (TypeError, ValueError):
+            opacity_value = 0.8
+        opacity_value = min(1.0, max(0.0, opacity_value))
+        opacity_text = f"{opacity_value:.1f}"
+        opacity_item = SiteSettings.query.filter_by(key="card_opacity").first()
+        if not opacity_item:
+            opacity_item = SiteSettings(key="card_opacity", value=opacity_text)
+            db.session.add(opacity_item)
+        else:
+            opacity_item.value = opacity_text
+
     db.session.commit()
 
     flash(f"Tema cambiado a {theme}", "info")

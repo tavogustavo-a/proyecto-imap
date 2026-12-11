@@ -967,8 +967,7 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   // ======= ELIMINACIÓN MASIVA DE CORREOS DE TODOS LOS USUARIOS =======
-  const bulkDeleteEmailsForm = document.getElementById("bulkDeleteEmailsForm");
-  const bulkDeleteEmailsInput = document.getElementById("bulkDeleteEmailsInput");
+  const bulkDeleteEmailsInput = document.getElementById("bulkAddEmailsInput");
   const bulkDeleteEmailsBtn = document.getElementById("bulkDeleteEmailsBtn");
   const bulkDeleteEmailsMessage = document.getElementById("bulkDeleteEmailsMessage");
 
@@ -1012,8 +1011,8 @@ document.addEventListener("DOMContentLoaded", function() {
   }
 
   // Manejar envío del formulario
-  if (bulkDeleteEmailsForm && bulkDeleteEmailsInput && bulkDeleteEmailsBtn) {
-    bulkDeleteEmailsForm.addEventListener("submit", function(e) {
+  if (bulkDeleteEmailsInput && bulkDeleteEmailsBtn) {
+    bulkDeleteEmailsBtn.addEventListener("click", function(e) {
       e.preventDefault();
       
       const text = bulkDeleteEmailsInput.value.trim();
@@ -1360,7 +1359,7 @@ document.addEventListener("DOMContentLoaded", function() {
     setTimeout(restore, 50);
   }
 
-  [bulkAddEmailsInput, bulkDeleteEmailsInput].forEach(function(field) {
+  [bulkAddEmailsInput].forEach(function(field) {
     if (!field) return;
     field.addEventListener("mousedown", freezeWindowScrollBriefly);
     field.addEventListener("focus", freezeWindowScrollBriefly);
