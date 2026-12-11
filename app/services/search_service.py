@@ -1017,13 +1017,8 @@ def search_and_apply_filters(
     if mailbox_only:
         return None
 
-    # 4) Servidores IMAP solo si están activos (enabled=True; en admin suele mostrarse como OFF)
-    servers = []
-    
-    imap_servers = IMAPServer.query.filter_by(enabled=True).all()
-    servers.extend(imap_servers)
-    if not public_access:
-        servers.extend(IMAPServer2.query.filter_by(enabled=True).all())
+    # 4) Solo el IMAP de la plantilla principal. El de la segunda página no entra aquí.
+    servers = IMAPServer.query.filter_by(enabled=True).all()
 
     if servers:
         # Correos que ya están. No se espera uno nuevo.

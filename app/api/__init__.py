@@ -777,7 +777,7 @@ def _search_mails_checked():
         user=user,
         mailbox_only=True,
     )
-    if mail_result is None and _any_imap_on(True):
+    if mail_result is None and _any_imap_on(False):
         mail_result = search_and_apply_filters(
             email_to_search,
             service_id,
