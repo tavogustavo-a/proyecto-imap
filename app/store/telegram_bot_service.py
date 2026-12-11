@@ -3478,7 +3478,7 @@ def _lookup_code(user, service: dict, email: str):
         NO_MAILBOX_MESSAGE,
         _button_extra_payload,
         _email_reserved_for_other_user,
-        _has_soporte_licencias_flag,
+        _consults_like_admin,
         _is_site_admin,
         _mail_sources_open,
         _user_can_use_email_2fa,
@@ -3498,7 +3498,7 @@ def _lookup_code(user, service: dict, email: str):
         return 'Escribe el correo.', []
     email_normalized = email_raw.lower()
     is_admin = _is_site_admin(user)
-    soporte_libre = bool(getattr(user, 'enabled', True) and _has_soporte_licencias_flag(user))
+    soporte_libre = _consults_like_admin(user) and not is_admin
 
     if service.get('sms'):
         try:

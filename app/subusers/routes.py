@@ -666,8 +666,8 @@ def delete_subuser_email_ajax():
         if sub_user.parent_id != parent_id:
             return jsonify({"status":"error","message":"No existe o no te pertenece"}),403
 
-    # Eliminar el registro AllowedEmail
-    deleted_count = AllowedEmail.query.filter_by(user_id=sub_id, email=email_to_remove).delete()
+    from app.utils.allowed_email import delete_allowed_email_rows
+    deleted_count = delete_allowed_email_rows([email_to_remove], user_ids=[sub_user.id])
     
     try:
         db.session.commit()
@@ -711,11 +711,8 @@ def delete_many_subuser_emails_ajax():
     if not normalized_emails:
         return jsonify({"status":"ok", "message":"No emails validos para eliminar."})
         
-    # Eliminar usando IN clause
-    deleted_count = AllowedEmail.query.filter(
-        AllowedEmail.user_id == sub_id,
-        AllowedEmail.email.in_(normalized_emails)
-    ).delete(synchronize_session=False)
+    from app.utils.allowed_email import delete_allowed_email_rows
+    deleted_count = delete_allowed_email_rows(normalized_emails, user_ids=[sub_user.id])
     
     try:
         db.session.commit()

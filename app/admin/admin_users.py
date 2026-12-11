@@ -951,18 +951,11 @@ def delete_allowed_email_ajax():
     subuser_ids = [sub.id for sub in user.subusers] # CORREGIDO: Usar subusers
     # --- FIN: Lógica Añadida ---
 
-    # Eliminar del padre
-    deleted_count_parent = AllowedEmail.query.filter_by(user_id=user_id, email=email_to_delete).delete()
-
-    # --- INICIO: Eliminar de Sub-usuarios ---
+    from app.utils.allowed_email import delete_allowed_email_rows
+    deleted_count_parent = delete_allowed_email_rows([email_to_delete], user_ids=[user.id])
     deleted_count_subusers = 0
     if subuser_ids:
-        # Usar filter() y '==' para comparación exacta de email
-        deleted_count_subusers = AllowedEmail.query.filter(
-            AllowedEmail.user_id.in_(subuser_ids),
-            AllowedEmail.email == email_to_delete
-        ).delete(synchronize_session=False)
-    # --- FIN: Eliminar de Sub-usuarios ---
+        deleted_count_subusers = delete_allowed_email_rows([email_to_delete], user_ids=subuser_ids)
 
     try:
         db.session.commit()
@@ -1016,21 +1009,11 @@ def delete_many_emails_ajax():
     subuser_ids = [sub.id for sub in user.subusers] # CORREGIDO: Usar subusers
     # -----------------------------------
 
-    # Eliminar del padre usando un IN clause
-    deleted_count_parent = 0
-    if normalized_emails: # Solo ejecutar si hay emails que borrar
-        deleted_count_parent = AllowedEmail.query.filter(
-            AllowedEmail.user_id == user_id,
-            AllowedEmail.email.in_(normalized_emails)
-        ).delete(synchronize_session=False)
-    
-    # Eliminar de sub-usuarios usando IN clause
+    from app.utils.allowed_email import delete_allowed_email_rows
+    deleted_count_parent = delete_allowed_email_rows(normalized_emails, user_ids=[user.id])
     deleted_count_subusers = 0
-    if subuser_ids and normalized_emails:
-        deleted_count_subusers = AllowedEmail.query.filter(
-            AllowedEmail.user_id.in_(subuser_ids),
-            AllowedEmail.email.in_(normalized_emails)
-        ).delete(synchronize_session=False)
+    if subuser_ids:
+        deleted_count_subusers = delete_allowed_email_rows(normalized_emails, user_ids=subuser_ids)
 
     try:
         db.session.commit()

@@ -55,7 +55,13 @@ def decide_button_extra(
         return bool(user_has_email)
 
     allow_2fa = False
-    if consult_all_2fa and (consulta_libre or public or can_search_any or user_has_2fa_mark):
+    # Admin, o los dos permisos juntos, y Consultar sin restricciones: el 2FA
+    # no depende de tener el correo en su lista ni vinculado al botón.
+    # El correo único de otro cliente ya quedó bloqueado antes, salvo admin
+    # o Soporte licencias junto con Consultar sin restricciones.
+    if consulta_libre or (can_search_any and not for_api):
+        allow_2fa = True
+    elif consult_all_2fa and (public or user_has_2fa_mark):
         allow_2fa = True
     elif logged_button and user_has_2fa_mark:
         allow_2fa = True

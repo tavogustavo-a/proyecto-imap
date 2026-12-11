@@ -39,24 +39,33 @@ def _is_site_admin(user) -> bool:
     return user.username == admin_username
 
 
+def _consults_like_admin(user) -> bool:
+    """Consulta de correos como el admin: la cuenta del sitio, o los dos permisos juntos.
+
+    Hacen falta «Consultar sin restricciones» y «Soporte licencias».
+    Solo uno de los dos no abre todos los correos.
+    """
+    if _is_site_admin(user):
+        return True
+    if not user or not getattr(user, "enabled", True):
+        return False
+    return bool(getattr(user, "can_search_any", False) and _has_soporte_licencias_flag(user))
+
+
 def user_mail_not_on_list(user, email_normalized: str, *, require_link: bool = False) -> bool:
     """True si esta consulta no debe entregar el correo.
 
-    El administrador del sitio y quien tiene «Soporte licencias» consultan todo
-    en la página, también un correo único de un cliente.
+    Como el admin solo consulta quien tiene los dos permisos a la vez.
+    «Consultar sin restricciones» solo no abre un correo único de otro cliente.
+    «Soporte licencias» solo no abre correos que no estén en su lista.
     En la API require_link=True el correo sigue teniendo que estar en la lista,
-    salvo la cuenta administrador. «Consultar cualquiera» no abre la API.
+    salvo la cuenta administrador.
     """
     if not email_normalized:
         return False
     if _is_site_admin(user):
         return False
-    if (
-        not require_link
-        and user
-        and getattr(user, "enabled", True)
-        and _has_soporte_licencias_flag(user)
-    ):
+    if not require_link and _consults_like_admin(user):
         return False
     if require_link:
         if not user:
@@ -893,9 +902,7 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
     if (getattr(service, "visibility_mode", None) or "") == "sms":
         return {}
     email_normalized = (email_to_search or "").strip().lower()
-    consulta_libre = _is_site_admin(user) or bool(
-        user and getattr(user, "enabled", True) and _has_soporte_licencias_flag(user)
-    )
+    consulta_libre = _consults_like_admin(user)
     linked_2fa = {
         row.email
         for row in ServiceLinked2faEmail.query.filter_by(service_id=service.id).all()
@@ -996,12 +1003,9 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
             has_2fa_config = True
             break
 
-    # Admin y Soporte licencias consultan como el administrador.
-    # Un correo único de otro cliente sigue bloqueado para el resto,
-    # aunque tengan Consultar sin restricciones.
-    is_admin_user = _is_site_admin(user) or bool(
-        getattr(user, "enabled", True) and _has_soporte_licencias_flag(user)
-    )
+    # Como el admin solo si tiene Consultar sin restricciones y Soporte licencias.
+    # Solo Consultar sin restricciones no abre un correo único de otro cliente.
+    is_admin_user = _consults_like_admin(user)
     if not is_admin_user and _email_reserved_for_other_user(user, email_normalized):
         return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
     if not is_admin_user and not user.can_search_any:
@@ -1130,9 +1134,7 @@ def get_2fa_code_for_email(email):
                 return "", 204
             gate_mode = (button_service.visibility_mode or "")
             gate_public = gate_mode in ("on-no-usuarios", "on-no-usuarios-no-visible") and gate_user is None
-            gate_libre = _is_site_admin(gate_user) or bool(
-                gate_user and getattr(gate_user, "enabled", True) and _has_soporte_licencias_flag(gate_user)
-            )
+            gate_libre = _consults_like_admin(gate_user)
             if not gate_public and not gate_libre:
                 if not gate_user or not getattr(gate_user, "enabled", True):
                     return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
@@ -1151,10 +1153,7 @@ def get_2fa_code_for_email(email):
         if not user:
             return jsonify({"error": "Sesión inválida."}), 401
 
-        is_admin = _is_site_admin(user)
-        consulta_libre = is_admin or bool(
-            getattr(user, "enabled", True) and _has_soporte_licencias_flag(user)
-        )
+        consulta_libre = _consults_like_admin(user)
 
         if not consulta_libre:
             if not user.enabled:

@@ -4970,6 +4970,8 @@ body.dark-mode .filter-match .filter-single-cta a {
   max-width: 100%;
   width: 100%;
   display: block !important;
+  padding-top: 0.7rem;
+  box-sizing: border-box;
 }
 .usuarios-page #userListContainer .user-list-track {
   display: flex;
@@ -4983,7 +4985,7 @@ body.dark-mode .filter-match .filter-single-cta a {
   border: none;
   border-radius: 8px;
   overflow: visible;
-  padding-top: 0.55rem;
+  padding-top: 0;
   background: #fff;
 }
 .usuarios-page #userListContainer .user-item {

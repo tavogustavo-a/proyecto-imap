@@ -47,30 +47,39 @@ def search_terms_ignoring_2fa(search_text: str) -> list[str]:
     return terms
 
 
-def delete_emails_from_everyone(raw_emails) -> int:
-    """Quita el correo de las listas de usuarios y sub-usuarios, también si está como «correo (2fa)». No toca SMS, 2FA ni los botones."""
-    from sqlalchemy import func
+def delete_allowed_email_rows(raw_emails, user_ids=None) -> int:
+    """Quita el correo de las listas indicadas, en cualquier forma guardada, también «correo (2fa)».
 
+    user_ids=None recorre todos los usuarios y sub-usuarios.
+    No toca SMS, la configuración 2FA ni los correos vinculados a un botón.
+    """
     from app.models.user import AllowedEmail
 
-    bases = []
-    seen = set()
+    bases = set()
     for raw in raw_emails or []:
         base = normalize_allowed_email(raw)
-        if not base or base in seen:
-            continue
-        seen.add(base)
-        bases.append(base)
+        if base:
+            bases.add(base)
     if not bases:
         return 0
-    variants = []
-    for base in bases:
-        variants.append(base)
-        variants.append(f"{base} (2fa)")
-    deleted = AllowedEmail.query.filter(
-        func.lower(func.trim(AllowedEmail.email)).in_(variants)
-    ).delete(synchronize_session=False)
+    query = AllowedEmail.query
+    if user_ids is not None:
+        ids = [int(uid) for uid in user_ids]
+        if not ids:
+            return 0
+        query = query.filter(AllowedEmail.user_id.in_(ids))
+    rows = query.with_entities(AllowedEmail.id, AllowedEmail.email).all()
+    matched = [row_id for row_id, stored in rows if normalize_allowed_email(stored) in bases]
+    deleted = 0
+    for start in range(0, len(matched), 400):
+        chunk = matched[start:start + 400]
+        deleted += AllowedEmail.query.filter(AllowedEmail.id.in_(chunk)).delete(synchronize_session=False)
     return int(deleted or 0)
+
+
+def delete_emails_from_everyone(raw_emails) -> int:
+    """Quita el correo de todos los usuarios y sub-usuarios. No toca SMS ni botones."""
+    return delete_allowed_email_rows(raw_emails, user_ids=None)
 
 
 def normalize_allowed_email(raw) -> str | None:
