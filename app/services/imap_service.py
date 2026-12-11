@@ -288,6 +288,21 @@ def search_imap_with_days(server, to_address, limit_days=2):
                     continue
                 message_ids = sorted(message_ids)[-10:]
                 fetched = client.fetch(message_ids, [b'RFC822', b'INTERNALDATE'])
+                for data in fetched.values():
+                    raw = data.get(b'RFC822')
+                    if not raw:
+                        continue
+                    try:
+                        parsed = parse_raw_email(raw)
+                    except Exception:
+                        continue
+                    if not parsed:
+                        continue
+                    internal = data.get(b'INTERNALDATE')
+                    if internal is not None:
+                        parsed["internal_date"] = internal
+                    parsed["to"] = to_address
+                    results.append(parsed)
     except gaierror:
         # Error de DNS: no se pudo resolver el hostname
         # Silenciar el error completamente (no loguear)
