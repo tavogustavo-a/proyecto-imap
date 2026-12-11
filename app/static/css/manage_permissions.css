@@ -1033,19 +1033,21 @@ button.role-locked {
   padding: 0 0.35rem;
 }
 .perm-config-row .unique-emails-info-btn {
-  margin-left: 0.2rem;
+  margin-left: 0.02rem;
 }
 .perm-config-row button.btn-panel.btn-blue.admin-global-api-info-btn.unique-emails-info-btn,
 #editUserPopup button.btn-panel.btn-blue.admin-global-api-info-btn.unique-emails-info-btn {
-  width: 0.95rem !important;
-  height: 0.95rem !important;
+  width: auto !important;
+  height: auto !important;
   min-width: 0 !important;
   min-height: 0 !important;
-  max-height: 0.95rem !important;
+  max-height: none !important;
   padding: 0 !important;
-  font-size: 0.62rem !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 0 !important;
   line-height: 1 !important;
-  border-width: 1px !important;
 }
 .perm-config-row button.unique-emails-info-btn i,
 #editUserPopup button.unique-emails-info-btn i {

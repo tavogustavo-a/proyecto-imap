@@ -1989,6 +1989,14 @@ noscript p {
 .login-input {
   width: 220px;
   text-align: center;
+  border: 2px solid #111 !important;
+  outline: none;
+}
+.login-container-zoomed .login-input:focus,
+.login-container-zoomed .login-input:focus-visible {
+  border: 2px solid #111 !important;
+  outline: none;
+  box-shadow: none;
 }
 
 .login-input-password {
@@ -3341,17 +3349,54 @@ body .edit-service-page #aliasPopup {
   align-items: center;
   gap: 0.15rem;
 }
-.edit-service-page .link-emails-info {
-  border: 0;
-  background: none;
-  padding: 0;
-  margin: 0;
-  width: auto;
-  min-width: 0;
-  height: auto;
+.edit-service-page .link-emails-info,
+button.admin-global-api-info-btn,
+button.info-icon.info-icon-square,
+span.info-icon.info-icon-square {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 0 0 0.02rem !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  font-size: 0 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.edit-service-page .link-emails-info::before,
+button.admin-global-api-info-btn::before,
+button.info-icon.info-icon-square::before,
+span.info-icon.info-icon-square::before {
+  content: "ℹ️";
   font-size: 0.92rem;
   line-height: 1;
-  cursor: pointer;
+}
+button.admin-global-api-info-btn i,
+button.info-icon.info-icon-square i {
+  display: none !important;
+}
+.edit-service-page .link-emails-modal #linkEmailsInfo.link-emails-info {
+  font-size: 0.92rem !important;
+  margin-left: 0.02rem !important;
+}
+.edit-service-page .link-emails-modal #linkEmailsInfo.link-emails-info::before {
+  content: none;
+}
+.link-emails-modal .videos-prod-modal-head h4 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 html body .link-emails-modal #linkEmailsBulkInput {
   display: block !important;
@@ -5951,6 +5996,95 @@ body .edit-service-page #editAliasPopup.popup-base.popup-small {
 }
 
 /* POPUPS de email.html: contorno blanco y borde negro */
+#regexModal h4,
+#filtersModal h4,
+#subusersRegexModal h4,
+#subusersFiltersModal h4 {
+  text-align: center;
+}
+#regexModal,
+#filtersModal,
+#subusersRegexModal,
+#subusersFiltersModal {
+  position: relative;
+}
+#regexModal .email-access-modal-x,
+#filtersModal .email-access-modal-x,
+#subusersRegexModal .email-access-modal-x,
+#subusersFiltersModal .email-access-modal-x {
+  position: absolute;
+  top: 0.12rem;
+  right: 0.28rem;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: #e10600;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+#regexModal .email-access-modal-x i,
+#filtersModal .email-access-modal-x i,
+#subusersRegexModal .email-access-modal-x i,
+#subusersFiltersModal .email-access-modal-x i {
+  color: #e10600;
+}
+#regexModal .email-access-modal-actions,
+#filtersModal .email-access-modal-actions,
+#subusersRegexModal .email-access-modal-actions,
+#subusersFiltersModal .email-access-modal-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+#regexModal .modal-list-container,
+#filtersModal .modal-list-container,
+#subusersRegexModal .modal-list-container,
+#subusersFiltersModal .modal-list-container {
+  padding: 0;
+  margin-bottom: 0.45rem;
+  border-radius: 8px;
+  background: #fff;
+  overflow: auto;
+}
+#regexModal .modal-regex-item,
+#filtersModal .modal-filter-item,
+#subusersRegexModal .modal-regex-item,
+#subusersFiltersModal .modal-filter-item {
+  margin: 0;
+  padding: 0.16rem 0.45rem;
+  border-bottom: 1px solid #d5d8e0;
+  background: #fff !important;
+}
+#regexModal .modal-regex-item:nth-child(even),
+#filtersModal .modal-filter-item:nth-child(even),
+#subusersRegexModal .modal-regex-item:nth-child(even),
+#subusersFiltersModal .modal-filter-item:nth-child(even) {
+  background: #e4e7ee !important;
+}
+#regexModal .modal-regex-item:last-child,
+#filtersModal .modal-filter-item:last-child,
+#subusersRegexModal .modal-regex-item:last-child,
+#subusersFiltersModal .modal-filter-item:last-child {
+  border-bottom: none;
+}
+#regexModal .modal-regex-item-label,
+#filtersModal .modal-filter-item-label,
+#subusersRegexModal .modal-regex-item-label,
+#subusersFiltersModal .modal-filter-item-label {
+  gap: 0.35rem;
+  margin: 0;
+}
+#regexModal .modal-regex-item-label strong,
+#filtersModal .modal-filter-item-label strong,
+#subusersRegexModal .modal-regex-item-label strong,
+#subusersFiltersModal .modal-filter-item-label strong {
+  font-weight: 600;
+  font-size: 0.86rem;
+}
 #regexModal.popup-base,
 #filtersModal.popup-base,
 #subusersModal.popup-base,
@@ -5965,7 +6099,102 @@ body .edit-service-page #editAliasPopup.popup-base.popup-small {
 
 /* Campos grandes dentro de los popups de email.html */
 #regexModal .modal-list-container,
-#filtersModal .modal-list-container,
+#filtersModal .modal-list-container {
+  position: relative;
+  padding-top: 0.55rem;
+}
+#subusersModal.popup-base.popup-show {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+}
+#subusersModal .popup-modal-header {
+  display: block;
+  margin: 0 0 0.35rem;
+  padding: 0 1.4rem 0.35rem;
+  border-bottom: none;
+  text-align: center;
+}
+#subusersModal .popup-modal-header h4 {
+  text-align: center;
+  width: 100%;
+}
+#subusersModal #closeSubusersModalBtn.btn-close {
+  position: absolute;
+  top: 0.12rem;
+  right: 0.28rem;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: #e10600;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+#subusersModal #closeSubusersModalBtn.btn-close:hover,
+#subusersModal #closeSubusersModalBtn.btn-close:active {
+  background: none;
+  color: #b00000;
+}
+#regexFiltersAccessInfoModal .popup-modal-header,
+#subusersSectionInfoModal .popup-modal-header,
+#subusersPermInfoModal .popup-modal-header {
+  position: relative;
+  margin: 0 0 0.35rem;
+  padding: 0 1.5rem 0.2rem;
+  border-bottom: none;
+}
+#regexFiltersAccessInfoModal .btn-close,
+#subusersSectionInfoModal .btn-close,
+#subusersPermInfoModal .btn-close {
+  position: absolute;
+  top: -0.35rem;
+  right: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  background: none;
+  color: #e10600;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+#regexFiltersAccessInfoModal .btn-close i,
+#subusersSectionInfoModal .btn-close i,
+#subusersPermInfoModal .btn-close i {
+  color: #e10600;
+}
+#regexFiltersAccessInfoModal .btn-close:hover,
+#regexFiltersAccessInfoModal .btn-close:active,
+#subusersSectionInfoModal .btn-close:hover,
+#subusersSectionInfoModal .btn-close:active,
+#subusersPermInfoModal .btn-close:hover,
+#subusersPermInfoModal .btn-close:active {
+  background: none;
+  color: #b00000;
+}
+#subusersModal .modal-subuser-list-container {
+  max-height: 16rem;
+  margin-bottom: 0;
+  border-radius: 8px;
+  overflow: auto;
+  background: #fff;
+}
+#subusersModal .modal-subuser-list-item {
+  margin: 0;
+  padding: 0.16rem 0.45rem;
+  border-bottom: 1px solid #d5d8e0;
+  background: #fff;
+}
+#subusersModal .modal-subuser-list-item:nth-child(even) {
+  background: #e4e7ee;
+}
+#subusersModal .modal-subuser-list-item:last-child {
+  border-bottom: none;
+}
 #subusersModal .modal-subuser-list-container,
 #subusersRegexModal .modal-list-container,
 #subusersFiltersModal .modal-list-container {
@@ -6423,6 +6652,32 @@ a.btn-search.btn-rounded:hover {
 }
 
 /* Clases para popups y overlays */
+.email-save-notice {
+  position: fixed;
+  top: 1.1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12050;
+  max-width: min(28rem, calc(100vw - 1.5rem));
+  padding: 0.55rem 0.9rem;
+  border-radius: 10px;
+  background: #fff;
+  color: #166534;
+  border: 1px solid #86efac;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 0.92rem;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.email-save-notice.is-in {
+  opacity: 1;
+}
+.email-save-notice.is-error {
+  color: #b00000;
+  border-color: #fca5a5;
+}
 .popup-show {
   display: block !important;
 }
@@ -6673,6 +6928,12 @@ a.btn-search.btn-rounded:hover {
   overflow: visible;
 }
 
+.service-item-container .service-icon-wrapper--side {
+  background: #1e3a8a;
+  border-color: #1e3a8a;
+  border-radius: 8px;
+  padding: 3px;
+}
 .service-item-container .service-icon-img {
   display: block;
   width: 100% !important;
@@ -10355,27 +10616,48 @@ body:not(.theme-active) .site-footer__social-config-btn {
   flex: 1 1 auto;
   min-width: 0;
 }
+.edit-subuser-page .edit-subuser-questions .form-section,
+.edit-subuser-page .edit-subuser-telegram.form-section {
+  position: relative;
+  padding-top: 0.95rem;
+}
+.edit-subuser-page #store-permission-status,
+.edit-subuser-page #coupons-permission-status,
+.edit-subuser-page #announcements-permission-status,
+.edit-subuser-page #chat-permission-status,
+.edit-subuser-page #telegram-permission-status {
+  position: absolute;
+  left: 1.35rem;
+  top: 0.05rem;
+  margin: 0 !important;
+  font-size: 0.75rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  z-index: 4;
+  pointer-events: none;
+}
 .edit-subuser-page button.edit-subuser-help-btn.info-icon-square {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  flex: 0 0 22px !important;
-  width: 22px !important;
-  min-width: 22px !important;
-  max-width: 22px !important;
-  height: 22px !important;
-  min-height: 22px !important;
-  max-height: 22px !important;
-  margin: 0 !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 0 0 0.02rem !important;
   padding: 0 !important;
-  border-radius: 5px !important;
-  background: #1976d2 !important;
-  color: #fff !important;
-  border: 2.5px solid #1976d2 !important;
-  font-size: 0.95rem !important;
-  font-weight: 700 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 0 !important;
   line-height: 1 !important;
-  box-shadow: 0 1px 2px #1976d2aa !important;
+}
+.edit-subuser-page button.edit-subuser-help-btn.info-icon-square::before {
+  font-size: 0.72rem;
 }
 .edit-subuser-q-label,
 .edit-subuser-q .edit-subuser-store-access-label {
@@ -10406,6 +10688,24 @@ body:not(.theme-active) .site-footer__social-config-btn {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem 0.65rem;
+}
+.edit-subuser-telegram .edit-subuser-store-access-main {
+  flex-wrap: nowrap;
+}
+.edit-subuser-telegram .edit-subuser-store-access-label {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 0.35rem;
+}
+.edit-subuser-telegram .edit-subuser-store-access-question {
+  display: inline;
+  white-space: nowrap;
+  flex: 0 1 auto;
+}
+.edit-subuser-telegram .edit-subuser-store-access-label input[type="checkbox"] {
+  margin-top: 0;
 }
 
 .edit-subuser-store-access-label {
@@ -10608,6 +10908,13 @@ body:not(.theme-active) .site-footer__social-config-btn {
 
   .edit-subuser-store-access-label {
     display: contents;
+  }
+  .edit-subuser-telegram .edit-subuser-store-access-label {
+    display: inline-flex;
+  }
+  .edit-subuser-telegram .edit-subuser-store-access-question {
+    display: inline;
+    white-space: nowrap;
   }
 
   .edit-subuser-store-access-label input[type="checkbox"] {

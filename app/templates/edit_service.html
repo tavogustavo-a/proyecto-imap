@@ -56,14 +56,8 @@
       <div id="consultSms2faLinks" class="edit-service-consult-links" {% if not srv.consult_sms_2fa %}hidden{% endif %}>
         <h3 class="edit-service-section-title">Vincula los correos 2fa y sms</h3>
         <div class="edit-service-link-actions">
-          <span class="edit-service-link-pair">
-            <button type="button" id="linkEmails2faBtn" class="btn-blue" {% if srv.consult_all_2fa %}disabled{% endif %}>Vincular correos 2fa</button>
-            <button type="button" id="linkEmails2faInfo" class="link-emails-info" aria-label="Información de vincular correos 2fa">ℹ️</button>
-          </span>
-          <span class="edit-service-link-pair">
-            <button type="button" id="linkEmailsSmsBtn" class="btn-blue" {% if srv.consult_all_sms %}disabled{% endif %}>Vincular correos sms</button>
-            <button type="button" id="linkEmailsSmsInfo" class="link-emails-info" aria-label="Información de vincular correos sms">ℹ️</button>
-          </span>
+          <button type="button" id="linkEmails2faBtn" class="btn-blue" {% if srv.consult_all_2fa %}disabled{% endif %}>Vincular correos 2fa</button>
+          <button type="button" id="linkEmailsSmsBtn" class="btn-blue" {% if srv.consult_all_sms %}disabled{% endif %}>Vincular correos sms</button>
         </div>
         <div class="edit-service-consult-extra">
           <label for="consultAll2fa" class="edit-service-consult-label">
@@ -176,7 +170,7 @@
 <div id="linkEmailsOverlay" class="modal-overlay admin-tools-modal-overlay d-none" role="presentation">
   <div class="modal-balance-content videos-prod-modal link-emails-modal" role="dialog" aria-modal="true" aria-labelledby="linkEmailsTitle">
     <div class="videos-prod-modal-head">
-      <h4 id="linkEmailsTitle" class="m-0">Vincular correos</h4>
+      <h4 id="linkEmailsTitle" class="m-0"><span id="linkEmailsTitleText">Vincular correos</span><button type="button" id="linkEmailsInfo" class="link-emails-info" aria-label="Información de vincular correos">ℹ️</button></h4>
       <button type="button" id="linkEmailsClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
     </div>
     <div id="linkEmailsPhoneWrap" class="link-emails-phone-wrap" hidden>
@@ -264,6 +258,6 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-vincular-guardar"></script>
+<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-info-junto"></script>
 
 {% endblock %}

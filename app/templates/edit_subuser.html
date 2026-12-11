@@ -114,7 +114,6 @@
       >ID de Telegram</button>
       <span id="telegram-permission-status" class="text-success edit-subuser-store-status"></span>
     </div>
-    <small class="text-secondary">Si está activo y tiene un ID, el bot usa los permisos y los correos de este sub-usuario.</small>
   </div>
   {% endif %}
   </section> <!-- FIN TARJETA 1 -->
@@ -317,11 +316,11 @@
 <div id="subuserTelegramModal" class="subuser-telegram-modal" hidden role="dialog" aria-modal="true" aria-labelledby="subuserTelegramTitle">
   <div class="subuser-telegram-modal-card">
     <h4 id="subuserTelegramTitle" class="mt-0 mb-05">ID de Telegram</h4>
+    <p class="text-secondary text-small">Si está activo y tiene un ID, el bot usa los permisos y los correos de este sub-usuario. Si lo borras y guardas, este sub-usuario deja de estar conectado al bot.</p>
     <div class="subuser-telegram-id-row">
       <label for="subuserTelegramIdInput">ID:</label>
       <input type="text" id="subuserTelegramIdInput" class="subuser-telegram-id-input" inputmode="text" autocomplete="off" placeholder="Ej: 5811123456 o varios: 5811,5812" value="{{ sub_user.telegram_chat_id or '' }}">
     </div>
-    <p class="text-secondary text-small">Si lo borras y guardas, este sub-usuario deja de estar conectado al bot.</p>
     <div class="subuser-telegram-menu-block">
       <p class="subuser-telegram-menu-title">Botones del bot</p>
       <div id="subuserTelegramMenuList" class="subuser-telegram-menu-list" role="list"></div>

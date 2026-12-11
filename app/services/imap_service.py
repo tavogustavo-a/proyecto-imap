@@ -288,30 +288,7 @@ def search_imap_with_days(server, to_address, limit_days=2):
                     continue
                 message_ids = sorted(message_ids)[-10:]
                 fetched = client.fetch(message_ids, [b'RFC822', b'INTERNALDATE'])
-                for _, data_dict in fetched.items():
-                    raw_bytes = data_dict.get(b'RFC822')
-                    if not raw_bytes:
-                        continue
-                    try:
-                        parsed_mail = parse_raw_email(raw_bytes)
-                    except (UnicodeDecodeError, UnicodeEncodeError) as e:
-                        print(f"Error de codificación al parsear email: {e}")
-                        try:
-                            if isinstance(raw_bytes, str):
-                                raw_bytes = raw_bytes.encode('utf-8', errors='replace')
-                            parsed_mail = parse_raw_email(raw_bytes)
-                        except Exception:
-                            parsed_mail = None
-                    except Exception as e:
-                        print(f"Error general al parsear email: {e}")
-                        parsed_mail = None
-
-                    if parsed_mail:
-                        internal_date = data_dict.get(b'INTERNALDATE')
-                        if internal_date:
-                            parsed_mail["internal_date"] = internal_date
-                        results.append(parsed_mail)
-
+67543asdfgx
     except gaierror:
         # Error de DNS: no se pudo resolver el hostname
         # Silenciar el error completamente (no loguear)

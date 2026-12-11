@@ -1077,7 +1077,7 @@ document.addEventListener("DOMContentLoaded", function() {
     const items = serviceIcons
       .map(
         (iconObj) => `
-                <span class="service-icon-wrapper">
+                <span class="service-icon-wrapper${String(iconObj.icon_name || "").indexOf("side-l-") !== -1 ? " service-icon-wrapper--side" : ""}">
                   <img src="${decideIconPath(iconObj.icon_name)}" class="service-icon-img" alt="">
                   <button type="button" class="delete-service-icon delete-service-icon-btn" data-icon-id="${iconObj.id}" title="Quitar icono" aria-label="Quitar icono">&times;</button>
                 </span>

@@ -1023,7 +1023,8 @@ document.addEventListener("DOMContentLoaded", function() {
       function openModal(kind) {
         if (!linkEmailsOverlay) return;
         linkKind = kind;
-        if (linkEmailsTitle) linkEmailsTitle.textContent = kind === "sms" ? "Vincular correos sms" : "Vincular correos 2fa";
+        const linkEmailsTitleText = document.getElementById("linkEmailsTitleText");
+        if (linkEmailsTitleText) linkEmailsTitleText.textContent = kind === "sms" ? "Vincular correos sms" : "Vincular correos 2fa";
         if (linkEmailsPhoneWrap) linkEmailsPhoneWrap.hidden = kind !== "sms";
         if (linkEmailsPhone && kind === "2fa") {
           while (linkEmailsPhone.firstChild) linkEmailsPhone.removeChild(linkEmailsPhone.firstChild);
@@ -1076,10 +1077,8 @@ document.addEventListener("DOMContentLoaded", function() {
         linkInfoOverlay.setAttribute("inert", "");
         if (linkInfoPopup) linkInfoPopup.classList.add("modal-hidden");
       }
-      const linkInfo2fa = document.getElementById("linkEmails2faInfo");
-      const linkInfoSms = document.getElementById("linkEmailsSmsInfo");
-      if (linkInfo2fa) linkInfo2fa.addEventListener("click", function () { openLinkInfo("2fa"); });
-      if (linkInfoSms) linkInfoSms.addEventListener("click", function () { openLinkInfo("sms"); });
+      const linkInfoBtn = document.getElementById("linkEmailsInfo");
+      if (linkInfoBtn) linkInfoBtn.addEventListener("click", function () { openLinkInfo(linkKind); });
       if (linkInfoClose) linkInfoClose.addEventListener("click", closeLinkInfo);
       if (linkInfoOverlay) {
         linkInfoOverlay.addEventListener("click", function (event) {

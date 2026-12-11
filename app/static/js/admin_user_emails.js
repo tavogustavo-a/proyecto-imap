@@ -19,6 +19,22 @@ document.addEventListener("DOMContentLoaded", function() {
     return meta ? meta.getAttribute('content') : '';
   }
 
+  function showSaveNotice(message, isError) {
+    let box = document.getElementById("emailSaveNotice");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "emailSaveNotice";
+      box.setAttribute("role", "status");
+      document.body.appendChild(box);
+    }
+    box.textContent = message;
+    box.className = isError ? "email-save-notice is-error is-in" : "email-save-notice is-in";
+    clearTimeout(showSaveNotice._t);
+    showSaveNotice._t = setTimeout(function () {
+      box.classList.remove("is-in");
+    }, 2200);
+  }
+
   function escapeHtml(unsafe) {
     if (!unsafe) return '';
     return unsafe
@@ -739,16 +755,16 @@ document.addEventListener("DOMContentLoaded", function() {
       .then(handleFetchResponse)
       .then(data=>{
         if(data.status==="ok"){
-          alert("Regex principal actualizados.");
+          showSaveNotice("Regex principal actualizados.");
           if(regexModal) {
         regexModal.classList.remove('popup-show');
         regexModal.classList.add('popup-hide');
       }
         } else {
-          alert("Error: " + data.message);
+          showSaveNotice("Error: " + data.message, true);
         }
       })
-      .catch(err=>alert("Error Regex: "+err.message));
+      .catch(err=>showSaveNotice("Error Regex: "+err.message, true));
     });
   }
   // ======= FIN ACCESO REGEX PRINCIPAL =======
@@ -868,16 +884,16 @@ document.addEventListener("DOMContentLoaded", function() {
       .then(handleFetchResponse)
       .then(data=>{
         if(data.status==="ok"){
-          alert("Filtros principal actualizados.");
+          showSaveNotice("Filtros principal actualizados.");
           if(filtersModal) {
         filtersModal.classList.remove('popup-show');
         filtersModal.classList.add('popup-hide');
       }
         } else {
-          alert("Error: " + data.message);
+          showSaveNotice("Error: " + data.message, true);
         }
       })
-      .catch(err=>alert("Error Filtros:"+err.message));
+      .catch(err=>showSaveNotice("Error Filtros:"+err.message, true));
     });
   }
   // ======= FIN ACCESO FILTROS PRINCIPAL =======
@@ -1206,6 +1222,10 @@ document.addEventListener("DOMContentLoaded", function() {
       loadGlobalSubusersRegex();
     });
   }
+  const closeSubusersRegexXBtn = document.getElementById("closeSubusersRegexXBtn");
+  if (closeSubusersRegexXBtn && closeSubusersRegexModalBtn) {
+    closeSubusersRegexXBtn.addEventListener("click", () => closeSubusersRegexModalBtn.click());
+  }
   if(closeSubusersRegexModalBtn){
     closeSubusersRegexModalBtn.addEventListener("click", ()=>{
       if(subusersRegexModal) {
@@ -1298,16 +1318,16 @@ document.addEventListener("DOMContentLoaded", function() {
       .then(handleFetchResponse)
       .then(data => {
         if(data.status === "ok"){
-          alert("Configuración de Regex para sub-usuarios guardada.");
+          showSaveNotice("Configuración de Regex para sub-usuarios guardada.");
           if(subusersRegexModal) {
             subusersRegexModal.classList.remove('popup-show');
             subusersRegexModal.classList.add('popup-hide');
           }
         } else {
-          alert("Error al guardar Regex para sub-usuarios: " + (data.message || 'Error desconocido'));
+          showSaveNotice("Error al guardar Regex para sub-usuarios: " + (data.message || 'Error desconocido'), true);
         }
       })
-      .catch(err => alert("Error de red al guardar Regex para sub-usuarios: " + err.message));
+      .catch(err => showSaveNotice("Error de red al guardar Regex para sub-usuarios: " + err.message, true));
     });
   }
 
@@ -1317,6 +1337,7 @@ document.addEventListener("DOMContentLoaded", function() {
   const subusersFiltersList = document.getElementById("subusersFiltersList");
   const saveSubusersFiltersBtn = document.getElementById("saveSubusersFiltersBtn");
   const closeSubusersFiltersModalBtn = document.getElementById("closeSubusersFiltersModalBtn");
+  const closeSubusersFiltersXBtn = document.getElementById("closeSubusersFiltersXBtn");
 
   if(btnSubusersFilterGlobal){
     btnSubusersFilterGlobal.addEventListener("click", ()=>{
@@ -1326,6 +1347,9 @@ document.addEventListener("DOMContentLoaded", function() {
       }
       loadGlobalSubusersFilters();
     });
+  }
+  if (closeSubusersFiltersXBtn && closeSubusersFiltersModalBtn) {
+    closeSubusersFiltersXBtn.addEventListener("click", () => closeSubusersFiltersModalBtn.click());
   }
   if(closeSubusersFiltersModalBtn){
     closeSubusersFiltersModalBtn.addEventListener("click", ()=>{
@@ -1417,16 +1441,16 @@ document.addEventListener("DOMContentLoaded", function() {
       .then(handleFetchResponse)
       .then(data => {
         if(data.status === "ok"){
-          alert("Configuración de Filtros para sub-usuarios guardada.");
+          showSaveNotice("Configuración de Filtros para sub-usuarios guardada.");
           if(subusersFiltersModal) {
             subusersFiltersModal.classList.remove('popup-show');
             subusersFiltersModal.classList.add('popup-hide');
           }
         } else {
-          alert("Error al guardar Filtros para sub-usuarios: " + (data.message || 'Error desconocido'));
+          showSaveNotice("Error al guardar Filtros para sub-usuarios: " + (data.message || 'Error desconocido'), true);
         }
       })
-      .catch(err => alert("Error de red al guardar Filtros para sub-usuarios: " + err.message));
+      .catch(err => showSaveNotice("Error de red al guardar Filtros para sub-usuarios: " + err.message, true));
     });
   }
 
