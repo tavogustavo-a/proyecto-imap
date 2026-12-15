@@ -4,7 +4,7 @@
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261014-admin-btns">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261215-gp-avisos">
   <meta name="csrf_token" content="{{ csrf_token() }}">
 {% endblock %}
 
@@ -39,6 +39,11 @@
         <button id="menu2ToggleBtn" class="btn-panel btn-blue menu-toggle-btn" title="Menú secundario" aria-label="Abrir segundo menú">&#9776; Menú2</button>
       </div>
     </div>
+    <h2 class="backup-page-title">plex,emby,jellyfin,dramas</h2>
+  </div>
+
+  <div id="panelBemovil" class="store-light maxw-800 mx-auto br-8 admin-panel-bemovil-shell">
+    <h2 class="backup-page-title">Panel Bemovil</h2>
   </div>
 </div>
 {% endblock %}

@@ -1384,7 +1384,6 @@ def _parse_cleanup_folder_form_value(raw):
 def create_cleanup():
     """Crear nueva limpieza automática"""
     try:
-        from datetime import datetime
         from app.models.email_buzon import EmailTag
 
         if request.is_json:
@@ -1403,7 +1402,10 @@ def create_cleanup():
         if not folders:
             return _buzon_form_or_redirect(False, 'Elige al menos una carpeta.')
 
-        cleanup_time = datetime.strptime(cleanup_time_str, '%H:%M').time()
+        try:
+            cleanup_time = EmailCleanup.parse_time_input(cleanup_time_str)
+        except ValueError:
+            return _buzon_form_or_redirect(False, 'Hora inválida. Usa el formato HH:MM.')
 
         for key in folders:
             if key.startswith('tag:'):
@@ -1432,8 +1434,6 @@ def create_cleanup():
 def edit_cleanup(cleanup_id):
     """Editar limpieza automática existente"""
     try:
-        from datetime import datetime
-        
         cleanup = EmailCleanup.query.get_or_404(cleanup_id)
         from app.models.email_buzon import EmailTag
 
@@ -1450,7 +1450,11 @@ def edit_cleanup(cleanup_id):
             flash('Elige al menos una carpeta.', 'error')
             return redirect(url_for('admin_email_buzon.manage_email_buzon'))
 
-        cleanup_time = datetime.strptime(cleanup_time_str, '%H:%M').time()
+        try:
+            cleanup_time = EmailCleanup.parse_time_input(cleanup_time_str)
+        except ValueError:
+            flash('Hora inválida. Usa el formato HH:MM.', 'error')
+            return redirect(url_for('admin_email_buzon.manage_email_buzon'))
 
         for key in folders:
             if key.startswith('tag:'):

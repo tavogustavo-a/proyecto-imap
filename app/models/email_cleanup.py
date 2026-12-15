@@ -77,13 +77,23 @@ class EmailCleanup(db.Model):
         return self.time.strftime('%H:%M')
     
     @classmethod
+    def parse_time_input(cls, time_str):
+        """Acepta HH:MM, HH:MM:SS o 12h (AM/PM). Devuelve time sin segundos."""
+        s = ' '.join((time_str or '').strip().split())
+        if not s:
+            raise ValueError('empty')
+        for fmt in ('%H:%M:%S', '%H:%M', '%I:%M:%S %p', '%I:%M %p'):
+            try:
+                t = datetime.strptime(s, fmt).time()
+                return t.replace(second=0, microsecond=0)
+            except ValueError:
+                continue
+        raise ValueError(s)
+
+    @classmethod
     def parse_time_12h(cls, time_str):
         """Convierte hora en formato 12h (ej: '02:30 PM') a objeto time"""
-        try:
-            return datetime.strptime(time_str, '%I:%M %p').time()
-        except ValueError:
-            # Si falla, intentar formato 24h como fallback
-            return datetime.strptime(time_str, '%H:%M').time()
+        return cls.parse_time_input(time_str)
     
     def get_colombia_datetime(self):
         """Obtiene la fecha/hora actual en timezone de Colombia"""

@@ -234,7 +234,7 @@
     <div class="create-server-fields">
       <div class="create-server-field">
         <label for="cleanupTime">Hora diaria (Colombia):</label>
-        <input type="time" id="cleanupTime" name="cleanup_time" required autocomplete="off" aria-label="Hora diaria para limpieza automática">
+        <input type="time" id="cleanupTime" name="cleanup_time" required step="60" autocomplete="off" aria-label="Hora diaria para limpieza automática">
       </div>
       <div class="create-server-field">
         <label for="cleanupFoldersBtn">Carpetas a limpiar:</label>
@@ -697,7 +697,7 @@
       <input type="hidden" id="csrf_edit_cleanup" name="_csrf_token" value="{{ csrf_token() }}">
       <div class="edit-form-group">
         <label for="editCleanupTime">Hora diaria (Colombia):</label>
-        <input type="time" id="editCleanupTime" name="cleanup_time" required autocomplete="off">
+        <input type="time" id="editCleanupTime" name="cleanup_time" required step="60" autocomplete="off">
         <small>Hora en que se ejecutará la limpieza automática (Timezone Colombia)</small>
       </div>
       <div class="edit-form-group">
@@ -820,7 +820,7 @@
 
 {% block scripts %}
   {{ super() }}
-  <script src="{{ url_for('static', filename='js/email_buzon.js') }}?v=20261102-email-nav" defer></script>
+  <script src="{{ url_for('static', filename='js/email_buzon.js') }}?v=20261215-limpieza-wire" defer></script>
   <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}?v=20241220-original" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>

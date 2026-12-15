@@ -838,62 +838,12 @@ function gestionProductosWireNotifyPrefs(modalOverlay) {
 }
 
 function showAdminLicenciasNotificacionesModal() {
-  var existing = document.getElementById('adminLicenciasNotificacionesModal');
-  if (existing) {
-    existing.remove();
+  var avisos = document.getElementById('gestionarProductosAvisos');
+  if (avisos) {
+    avisos.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
   }
-
-  var html =
-    '<div class="modal-overlay" id="adminLicenciasNotificacionesModal">' +
-    '  <div class="admin-lic-notify-prefs-modal-inner" role="dialog" aria-modal="true" aria-labelledby="adminLicNotifyPrefsTitulo">' +
-    '    <button type="button" class="admin-lic-notify-prefs-modal-close" aria-label="Cerrar">&times;</button>' +
-    '    <div class="admin-lic-notify-prefs-modal-content">' +
-    '      <div class="admin-lic-notify-prefs-modal-header">' +
-    '        <h3 id="adminLicNotifyPrefsTitulo"><i class="fas fa-bell" aria-hidden="true"></i> Notificaciones</h3>' +
-    '      </div>' +
-    '      <div class="admin-lic-notify-prefs-body">' +
-    '        <p class="admin-lic-notify-prefs-hint">Activa o desactiva qué avisos quieres recibir (app / web). Por defecto todos activos.</p>' +
-    '        <div class="admin-lic-notify-prefs-types">' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeLicenseReport" checked autocomplete="off"> <span>Reportes de clientes</span></label>' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeBalanceRecharge" checked autocomplete="off"> <span>Recargas (acreditada / rechazada)</span></label>' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeReservation" checked autocomplete="off"> <span>Reservas</span></label>' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeCustomerRenewal" checked autocomplete="off"> <span>Cuentas para renovar</span></label>' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeStockUpload" checked autocomplete="off"> <span>Cuentas subidas (stock nuevo)</span></label>' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeWaDigest" checked autocomplete="off"> <span>WhatsApp no entregado</span></label>' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyEmailEnabled" autocomplete="off"> <span>Envío email notificaciones</span></label>' +
-    '        </div>' +
-    '        <p class="admin-lic-notify-prefs-section-title admin-lic-notify-prefs-section-title--center"><i class="fas fa-volume-up" aria-hidden="true"></i> Alerta al recibir</p>' +
-    '        <p class="admin-lic-notify-prefs-hint">Desactivados por defecto. Puedes activarlos manualmente.</p>' +
-    '        <div class="admin-lic-notify-prefs-feedback">' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyVibrateEnabled" autocomplete="off"> <span>Vibrar</span></label>' +
-    '          <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifySoundEnabled" autocomplete="off"> <span>Sonar</span></label>' +
-    '        </div>' +
-    '        <p id="adminLicNotifyPrefsSaveStatus" class="admin-lic-notify-prefs-status" role="status" hidden></p>' +
-    '      </div>' +
-    '    </div>' +
-    '  </div>' +
-    '</div>';
-
-  document.body.insertAdjacentHTML('beforeend', html);
-  var modal = document.getElementById('adminLicenciasNotificacionesModal');
-  if (!modal) return;
-
-  function closeModal() {
-    if (modal && modal.parentNode) modal.parentNode.removeChild(modal);
-  }
-
-  modal.addEventListener('click', function (e) {
-    if (e.target === modal) closeModal();
-  });
-  var btnClose = modal.querySelector('.admin-lic-notify-prefs-modal-close');
-  if (btnClose) {
-    btnClose.addEventListener('click', function (e) {
-      e.stopPropagation();
-      closeModal();
-    });
-  }
-
-  adminLicenciasWireNotifyPrefsModal(modal);
+  window.location.href = '/tienda/admin/gestionar-productos#avisos';
 }
 
 function adminLicenciasWireNotifyPrefsModal(modalOverlay) {
@@ -1032,7 +982,7 @@ function adminLicenciasWireNotifyPrefsModal(modalOverlay) {
     })
     .catch(function () {});
 
-  [chkVibrate, chkSound, chkReport, chkRecharge, chkReservation, chkStock, chkWa, chkEmail].forEach(function (el) {
+  [chkVibrate, chkSound, chkReport, chkRecharge, chkReservation, chkCustomerRenewal, chkStock, chkWa, chkEmail].forEach(function (el) {
     if (el) el.addEventListener('change', savePrefs);
   });
 }

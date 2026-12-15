@@ -372,9 +372,15 @@
         }
     }
 
+    function isInlinePage() {
+        return !!document.querySelector('.admin-proveedores-anadir-fuera-page');
+    }
+
     function isModalOpen() {
         var modal = document.getElementById('adminLicProveedorVentasModal');
-        return !!(modal && !modal.hidden);
+        if (!modal) return false;
+        if (modal.classList.contains('is-inline')) return true;
+        return !modal.hidden;
     }
 
     async function refreshFromStatsSignal() {
@@ -567,6 +573,7 @@
     }
 
     function closeModal() {
+        if (isInlinePage()) return;
         var modal = document.getElementById('adminLicProveedorVentasModal');
         if (!modal || modal.hidden) return;
         stopRealtime();
@@ -738,6 +745,19 @@
                 e.preventDefault();
                 openModal(btn);
             });
+        }
+
+        if (isInlinePage()) {
+            var modal = document.getElementById('adminLicProveedorVentasModal');
+            var host = document.getElementById('mpInternosEmbed');
+            if (modal && host) {
+                modal.classList.add('is-inline');
+                host.appendChild(modal);
+                var internosWord = document.querySelector('.mp-internos-word');
+                var infoBtn = document.getElementById('adminLicProveedorVentasInfoBtn');
+                if (internosWord && infoBtn) internosWord.appendChild(infoBtn);
+                openModal(null);
+            }
         }
     }
 

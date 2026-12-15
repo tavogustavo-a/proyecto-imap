@@ -7296,6 +7296,19 @@ select.license-split-editor__status-bad.license-split-editor__status--tier-soluc
     box-sizing: border-box !important;
     align-self: stretch !important;
   }
+  .mobile-menu-store a.btn-panel.btn-blue.mobile-menu-btn.mobile-menu-btn--plex-bemov {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    white-space: nowrap !important;
+    font-size: 0.82rem !important;
+    gap: 0.35rem;
+  }
+  .mobile-menu-store a.mobile-menu-btn--plex-bemov i {
+    display: inline-block !important;
+    flex-shrink: 0;
+  }
   .mobile-menu-btn {
     color: #1976d2 !important;
     background: #ffffff !important;
@@ -16105,6 +16118,13 @@ select.license-split-editor__status-bad.license-split-editor__status--tier-soluc
     text-align: center;
   }
 
+  .plantilla-titulo-left,
+  .worksheet-agregar-filas-icon-btn {
+    position: relative;
+    z-index: 5;
+    pointer-events: auto;
+  }
+
   .worksheet-agregar-filas-icon-btn {
     width: 30px !important;
     min-width: 30px !important;
@@ -16116,11 +16136,47 @@ select.license-split-editor__status-bad.license-split-editor__status--tier-soluc
     justify-content: center !important;
     border-radius: 6px !important;
     margin: 0 !important;
+    cursor: pointer;
   }
 
   .worksheet-agregar-filas-icon-btn i {
     margin: 0 !important;
     font-size: 0.85rem;
+    pointer-events: none;
+  }
+
+  .modal-agregar-tabla {
+    position: fixed;
+    inset: 0;
+    z-index: 12050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .modal-agregar-tabla__panel {
+    background: #fff;
+    padding: 24px 32px;
+    border-radius: 10px;
+    min-width: 260px;
+    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.15);
+    text-align: center;
+    position: relative;
+  }
+  .modal-agregar-tabla__title {
+    margin: 0 0 18px;
+  }
+  .modal-agregar-tabla__input {
+    margin: 0 auto 16px;
+    width: 90%;
+    display: block;
+  }
+  .modal-agregar-tabla__actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
   }
 
   /* Menú / Menú2 más junto a crear plantillas / hojas */
@@ -21125,6 +21181,58 @@ select.license-split-editor__status-bad.license-split-editor__status--tier-soluc
   .cell-copy-flex > .copy-icon {
     flex: 0 0 16px;
     margin-left: 0;
+  }
+
+  #worksheetTableContainer th .th-header-inner {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    gap: 0.2rem;
+    max-width: 100%;
+  }
+  #worksheetTableContainer th .th-header-label,
+  #worksheetTableContainer th .th-gear-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    white-space: nowrap !important;
+    flex-shrink: 0;
+  }
+  #worksheetTableContainer th.col-correo,
+  #worksheetTableContainer th.col-contraseña,
+  #worksheetTableContainer th.col-links {
+    white-space: nowrap !important;
+    max-height: none !important;
+    height: auto !important;
+    min-height: 22px !important;
+    overflow: visible !important;
+  }
+  #worksheetTableContainer td .cell-copy-flex {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #worksheetTableContainer td .cell-copy-flex > input,
+  #worksheetTableContainer td .cell-copy-flex > input[type="text"] {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  #worksheetTableContainer td .cell-copy-flex > .copy-icon {
+    flex: 0 0 16px !important;
+    width: 16px !important;
+    min-width: 16px !important;
+    height: 16px !important;
+    margin: 0 2px 0 2px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
   }
   
   /* ⭐ NUEVO: Asegurar que el icono de copiar sea visible en pantallas reducidas */
@@ -27689,6 +27797,128 @@ body .card.product-texture-bg::before,
   display: none !important;
 }
 
+#saldoClientesModal.modal-overlay {
+  position: fixed;
+}
+#saldoClientesModal > .saldo-clientes-nested-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  z-index: 30 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 16px !important;
+  background: rgba(0, 0, 0, 0.45) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  box-sizing: border-box !important;
+}
+#saldoClientesModal > .saldo-clientes-nested-overlay[hidden] {
+  display: none !important;
+}
+#saldoClientesModal .saldo-clientes-nested-panel {
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  padding: 1.4rem 1.35rem 1.15rem;
+  width: min(92vw, 360px);
+  max-width: 92vw;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  text-align: center;
+  box-sizing: border-box;
+}
+.store-dark #saldoClientesModal .saldo-clientes-nested-panel {
+  background: #1f2937;
+  color: #e5e7eb;
+}
+#saldoClientesModal .saldo-clientes-nested-panel h4 {
+  margin: 0 0 0.85rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #111;
+  padding: 0 1.6rem;
+}
+.store-dark #saldoClientesModal .saldo-clientes-nested-panel h4 {
+  color: #f9fafb;
+}
+#saldoClientesModal .saldo-clientes-nested-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  border: none;
+  background: none;
+  font-size: 1.55rem;
+  line-height: 1;
+  color: #e10600;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+#saldoClientesModal .saldo-clientes-nested-close:hover,
+#saldoClientesModal .saldo-clientes-nested-close:focus-visible {
+  color: #b91c1c;
+  outline: none;
+}
+#saldoClientesModal .saldo-clientes-nested-body {
+  text-align: left;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+#saldoClientesModal .saldo-clientes-nested-user {
+  margin: 0 0 0.65rem;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #334155;
+}
+.store-dark #saldoClientesModal .saldo-clientes-nested-user {
+  color: #cbd5e1;
+}
+#saldoClientesModal .saldo-clientes-nested-input {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 1.05rem;
+  padding: 0.45rem 0.6rem;
+  border: 2px solid #000000;
+  border-radius: 8px;
+  margin: 0 auto;
+}
+.store-dark #saldoClientesModal .saldo-clientes-nested-input {
+  background: #111827;
+  color: #f9fafb;
+  border-color: #000000;
+}
+#saldoClientesModal .saldo-clientes-nested-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #64748b;
+}
+.store-dark #saldoClientesModal .saldo-clientes-nested-hint {
+  color: #94a3b8;
+}
+#saldoClientesModal .saldo-clientes-nested-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+#saldoClientesModal #btnCancelarSaldoClientesAmount {
+  background: #e74c3c !important;
+  color: #fff !important;
+  border: 2px solid #e74c3c !important;
+}
+
 .saldo-clientes-info-tip__lead {
   margin: 0 0 0.45rem;
 }
@@ -28196,73 +28426,11 @@ body .card.product-texture-bg::before,
   color: #fde68a;
 }
 
-/* Modal Admin Licencias → Notificaciones (prefs por tipo + vibrar/sonar) */
-#adminLicenciasNotificacionesModal.modal-overlay {
-  z-index: 12040;
+/* Avisos (Gestionar productos y avisos) */
+#gestionarProductosAvisos .admin-lic-notify-prefs-body {
+  overflow: visible;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-modal-inner {
-  position: relative;
-  width: min(26rem, calc(100vw - 1.5rem));
-  max-height: min(90vh, 36rem);
-  margin: auto;
-  border-radius: 12px;
-  background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.28);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.store-dark #adminLicenciasNotificacionesModal .admin-lic-notify-prefs-modal-inner {
-  background: #0f172a;
-  color: #f1f5f9;
-}
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-modal-header {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 0.85rem 2.2rem;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.35);
-}
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-modal-header h3 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 650;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  width: 100%;
-  text-align: center;
-}
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-modal-close {
-  position: absolute;
-  top: 0.12rem;
-  right: 0.2rem;
-  z-index: 3;
-  width: 1.7rem;
-  height: 1.7rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  background: transparent;
-  font-size: 1.45rem;
-  line-height: 1;
-  cursor: pointer;
-  color: #e74c3c;
-  opacity: 1;
-  font-weight: 700;
-  padding: 0;
-  margin: 0;
-}
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-body {
-  padding: 0.85rem 1rem 1.1rem;
-  overflow: auto;
-}
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-section-title {
+#gestionarProductosAvisos .admin-lic-notify-prefs-section-title {
   margin: 0.55rem 0 0.25rem;
   font-size: 0.72rem;
   font-weight: 700;
@@ -28270,48 +28438,51 @@ body .card.product-texture-bg::before,
   text-transform: uppercase;
   color: #64748b;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-section-title--center {
+#gestionarProductosAvisos .admin-lic-notify-prefs-section-title--center {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   text-align: center;
 }
-.store-dark #adminLicenciasNotificacionesModal .admin-lic-notify-prefs-section-title {
+.store-dark #gestionarProductosAvisos .admin-lic-notify-prefs-section-title {
   color: #94a3b8;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-hint {
+#gestionarProductosAvisos .admin-lic-notify-prefs-hint {
   margin: 0 0 0.55rem;
   font-size: 0.8rem;
   line-height: 1.35;
   color: #64748b;
+  text-align: center;
 }
-.store-dark #adminLicenciasNotificacionesModal .admin-lic-notify-prefs-hint {
+.store-dark #gestionarProductosAvisos .admin-lic-notify-prefs-hint {
   color: #94a3b8;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-types,
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-feedback {
+#gestionarProductosAvisos .admin-lic-notify-prefs-types,
+#gestionarProductosAvisos .admin-lic-notify-prefs-feedback {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 0.45rem;
   margin-bottom: 0.75rem;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-feedback {
+#gestionarProductosAvisos .admin-lic-notify-prefs-feedback {
   flex-direction: row;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem 1.25rem;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-check {
+#gestionarProductosAvisos .admin-lic-notify-prefs-check {
   display: inline-flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: 0.45rem;
   margin: 0;
   cursor: pointer;
   font-size: 0.92rem;
   line-height: 1.3;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-check input[type='checkbox'] {
+#gestionarProductosAvisos .admin-lic-notify-prefs-check input[type='checkbox'] {
   width: 1.05rem;
   height: 1.05rem;
   margin: 0.1rem 0 0;
@@ -28319,21 +28490,21 @@ body .card.product-texture-bg::before,
   accent-color: #2563eb;
   cursor: pointer;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-status {
+#gestionarProductosAvisos .admin-lic-notify-prefs-status {
   margin: 0.35rem 0 0;
   font-size: 0.8rem;
   color: #64748b;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-status--ok {
+#gestionarProductosAvisos .admin-lic-notify-prefs-status--ok {
   color: #15803d;
 }
-#adminLicenciasNotificacionesModal .admin-lic-notify-prefs-status--warn {
+#gestionarProductosAvisos .admin-lic-notify-prefs-status--warn {
   color: #b45309;
 }
-.store-dark #adminLicenciasNotificacionesModal .admin-lic-notify-prefs-status--ok {
+.store-dark #gestionarProductosAvisos .admin-lic-notify-prefs-status--ok {
   color: #86efac;
 }
-.store-dark #adminLicenciasNotificacionesModal .admin-lic-notify-prefs-status--warn {
+.store-dark #gestionarProductosAvisos .admin-lic-notify-prefs-status--warn {
   color: #fde68a;
 }
 
@@ -28411,24 +28582,20 @@ body .card.product-texture-bg::before,
   display: none !important;
 }
 
-#gestionarProductosModal .gestion-productos-list,
-#restaurarArchivadosModal .gestion-productos-list {
+#gestionarProductosModal .table-wrapper-store,
+#restaurarArchivadosModal .table-wrapper-store {
   flex: 1 1 auto !important;
   min-height: 0 !important;
   overflow-y: auto !important;
-  overflow-x: hidden;
+  overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
 
 #gestionarProductosModal .gestion-productos-item,
 #restaurarArchivadosModal .gestion-productos-item {
-  flex-direction: column !important;
-  flex-wrap: nowrap !important;
-  align-items: stretch !important;
-  justify-content: flex-start !important;
-  gap: 0.12rem !important;
-  padding: 0.4rem 0.65rem 0.45rem !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.14) !important;
+  display: table-row !important;
+  padding: 0 !important;
+  border-bottom: none !important;
 }
 
 .store-dark #gestionarProductosModal .gestion-productos-item,
@@ -28527,7 +28694,7 @@ body .card.product-texture-bg::before,
     -webkit-overflow-scrolling: touch;
   }
 
-  .gestion-productos-item {
+  div.gestion-productos-item {
     padding: 0.45rem 0.55rem !important;
     flex-direction: column !important;
     flex-wrap: nowrap !important;
@@ -28589,7 +28756,248 @@ body .card.product-texture-bg::before,
   }
 }
 
-.gestion-productos-item {
+/* Página Gestionar Productos: misma tabla que plantilla Productos */
+.admin-gestionar-productos-page {
+  padding-bottom: 2rem;
+  overflow: visible;
+}
+.admin-gestionar-productos-page #gestionarProductosPage {
+  padding-bottom: 0.85rem;
+}
+
+.store-light #gestionar-productos-table {
+  width: 100%;
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+  border-radius: 0;
+  overflow: hidden;
+  background: #fff;
+  display: table !important;
+}
+#gestionar-productos-table thead {
+  display: table-header-group !important;
+}
+#gestionar-productos-table tbody.gestion-productos-list,
+#gestionar-productos-table tbody {
+  display: table-row-group !important;
+  flex: none !important;
+  overflow: visible !important;
+  gap: 0 !important;
+}
+.store-light #gestionar-productos-table th,
+.store-light #gestionar-productos-table td {
+  border: 1.5px solid #111 !important;
+  color: #111 !important;
+  vertical-align: middle;
+}
+.store-light #gestionar-productos-table th {
+  text-align: center;
+  font-weight: 700;
+  white-space: normal;
+  line-height: 1.15;
+  padding: 8px 6px !important;
+  background: #fff !important;
+  vertical-align: bottom !important;
+}
+.store-light #gestionar-productos-table th.gp-mes-col {
+  width: 4.6em;
+  max-width: 4.6em;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+  line-height: 1.12;
+  font-size: 16px !important;
+}
+.store-light #gestionar-productos-table th.gp-pos-col,
+.store-light #gestionar-productos-table th.gp-gar-col {
+  white-space: nowrap;
+  width: 2.6em;
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+.store-light #gestionar-productos-table td {
+  padding: 6px 8px !important;
+}
+.store-light #gestionar-productos-table tbody tr:nth-child(odd) > td {
+  background: #ffffff !important;
+}
+.store-light #gestionar-productos-table tbody tr:nth-child(even) > td {
+  background: #e6e8ee !important;
+}
+.store-light #gestionar-productos-table tbody tr:hover > td {
+  background: #dcdfe6 !important;
+}
+.store-light #gestionar-productos-table td.name-col,
+.store-light #gestionar-productos-table th.name-col {
+  text-align: left;
+  width: 22%;
+  max-width: 180px;
+}
+.store-light #gestionar-productos-table .product-name-clamp,
+.store-light #gestionar-productos-table .gestion-productos-item-name {
+  display: block;
+  max-width: 170px;
+  font-size: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#gestionar-productos-table .gestion-productos-item[hidden],
+#gestionar-productos-table .gestion-productos-item.gestion-productos-item--search-hidden {
+  display: none !important;
+}
+#gestionar-productos-table .gp-check-col,
+#gestionar-productos-table .gp-num-col,
+#gestionar-productos-table .actions-col {
+  text-align: center;
+  white-space: nowrap;
+}
+#gestionar-productos-table .gestion-productos-reservar,
+#gestionar-productos-table .gestion-productos-renovar-cuenta,
+#gestionar-productos-table .gestion-productos-mes-a-mes {
+  display: inline-flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#gestionar-productos-table .gestion-productos-btn {
+  display: inline-flex !important;
+  margin: 0 auto !important;
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  color: #111 !important;
+  border: none !important;
+  background: transparent !important;
+  padding: 0.1rem 0.25rem !important;
+  cursor: pointer;
+}
+#gestionar-productos-table .gestion-productos-position-span,
+#gestionar-productos-table .gestion-productos-term-label {
+  font-size: inherit !important;
+  font-weight: 700 !important;
+  color: #111 !important;
+  margin: 0 !important;
+  text-transform: none;
+}
+#gestionar-productos-table .action-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  background: transparent;
+}
+#gestionar-productos-table .action-stack .action-btn,
+#gestionar-productos-table .gp-archive-icon-btn {
+  width: auto;
+  min-width: 1.85rem;
+  margin: 0 auto;
+  padding: 0.15rem 0.35rem;
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.admin-gestionar-productos-page #gestionarProductosPage .gestion-productos-search-empty {
+  margin: 0 0.8rem 0.4rem;
+  font-size: 0.85rem;
+  color: #64748b;
+  text-align: center;
+}
+
+.admin-gestionar-productos-page #gestionarProductosAvisos {
+  max-width: 800px;
+  width: min(96vw, 800px);
+  margin: 0.55rem auto 1.1rem;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  box-sizing: border-box;
+}
+.admin-gestionar-productos-page #gestionarProductosAvisos .backup-page-title {
+  margin: 0.45rem 0 0.35rem;
+}
+.admin-gestionar-productos-page #gestionarProductosAvisos .admin-gp-avisos-panel {
+  width: 100%;
+  margin: 0;
+  padding: 0.2rem 1rem 0.75rem;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  box-sizing: border-box;
+  text-align: center;
+}
+.store-dark .admin-gestionar-productos-page #gestionarProductosAvisos .admin-gp-avisos-panel {
+  background: #1f2937;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.admin-gestionar-productos-page #gestionarProductosRenovarDia {
+  max-width: 800px;
+  width: min(96vw, 800px);
+  margin: 0.55rem auto 1.4rem;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  box-sizing: border-box;
+}
+.admin-gestionar-productos-page #gestionarProductosRenovarDia .backup-page-title {
+  margin: 0.45rem 0 0.5rem;
+}
+.admin-gestionar-productos-page #gestionarProductosRenovarDia .admin-gp-renovar-dia-panel {
+  width: 100%;
+  margin: 0;
+  padding: 0.2rem 1.15rem 1rem;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  box-sizing: border-box;
+}
+.store-dark .admin-gestionar-productos-page #gestionarProductosRenovarDia .admin-gp-renovar-dia-panel {
+  background: #1f2937;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.admin-gp-renovar-dia-lead,
+.admin-gp-renovar-dia-list,
+.admin-gp-renovar-dia-question {
+  color: #111;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.store-dark .admin-gp-renovar-dia-lead,
+.store-dark .admin-gp-renovar-dia-list,
+.store-dark .admin-gp-renovar-dia-question {
+  color: #e5e7eb;
+}
+.admin-gp-renovar-dia-lead {
+  margin: 0 0 0.65rem;
+  text-align: left;
+}
+.admin-gp-renovar-dia-list {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+  text-align: left;
+}
+.admin-gp-renovar-dia-list li {
+  margin-bottom: 0.4rem;
+}
+.admin-gp-renovar-dia-question {
+  margin: 0.35rem 0 0.85rem;
+  font-weight: 600;
+  text-align: center;
+}
+.admin-gp-renovar-dia-actions {
+  display: flex;
+  justify-content: center;
+}
+
+div.gestion-productos-item {
   display: flex !important;
   flex-direction: row !important;
   flex-wrap: nowrap !important;
@@ -28637,6 +29045,39 @@ body .card.product-texture-bg::before,
 
 .store-dark .gestion-productos-item-name strong {
   color: #f9fafb;
+}
+
+#gestionar-productos-table tr.gestion-productos-item,
+#gestionar-productos-table tr.gestion-productos-empty-row {
+  display: table-row !important;
+  flex-direction: unset !important;
+  flex-wrap: unset !important;
+  align-items: unset !important;
+  justify-content: unset !important;
+  padding: 0 !important;
+  border-bottom: none !important;
+  background: transparent !important;
+}
+#gestionar-productos-table tr.gestion-productos-item:hover {
+  background: transparent;
+}
+#gestionar-productos-table .gestion-productos-item[hidden],
+#gestionar-productos-table .gestion-productos-item.gestion-productos-item--search-hidden {
+  display: none !important;
+}
+#gestionar-productos-table .gestion-productos-item-name {
+  display: inline !important;
+  flex: none !important;
+  min-width: 0 !important;
+  padding-right: 0 !important;
+}
+#gestionar-productos-table .gestion-productos-item-name strong {
+  font-size: inherit !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  color: #111 !important;
 }
 
 .gestion-productos-item-actions {
@@ -28979,6 +29420,156 @@ body .card.product-texture-bg::before,
   background-color: #ef4444 !important;
   border-color: #dc2626 !important;
   color: #fef2f2 !important;
+}
+
+.gestion-productos-mes-text {
+  font-size: 0.62rem !important;
+  font-weight: 700 !important;
+  color: #1d4ed8;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.store-dark .gestion-productos-mes-text {
+  color: #93c5fd;
+}
+
+.admin-gestionar-productos-page .gestion-productos-item-actions {
+  flex-wrap: wrap !important;
+  row-gap: 0.35rem !important;
+}
+
+.admin-gestionar-productos-page .gestion-productos-renovar-cuenta-text {
+  max-width: none;
+  white-space: nowrap;
+  font-size: 0.65rem !important;
+}
+
+.admin-gestionar-productos-page .gestion-productos-btn-archive {
+  gap: 0.28rem;
+  font-weight: 700 !important;
+}
+
+.modal-overlay.admin-gp-prompt-overlay {
+  z-index: 10050 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+}
+
+.modal-overlay.admin-gp-prompt-overlay > .admin-gp-prompt-panel {
+  position: relative !important;
+  background: #fff !important;
+  border-radius: 12px !important;
+  padding: 1.4rem 1.35rem 1.15rem !important;
+  width: min(92vw, 380px) !important;
+  min-width: 0 !important;
+  max-width: min(92vw, 380px) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22) !important;
+  text-align: center !important;
+  box-sizing: border-box !important;
+  left: auto !important;
+  transform: none !important;
+  margin: 0 auto !important;
+}
+
+.store-dark .modal-overlay.admin-gp-prompt-overlay > .admin-gp-prompt-panel {
+  background: #1f2937 !important;
+  color: #e5e7eb !important;
+}
+
+.admin-gp-prompt-title {
+  margin: 0 0 0.7rem !important;
+  font-size: 1.1rem !important;
+  font-weight: 700 !important;
+  color: #111 !important;
+  padding: 0 1.6rem !important;
+  line-height: 1.3 !important;
+}
+
+.store-dark .admin-gp-prompt-title {
+  color: #f9fafb !important;
+}
+
+.admin-gp-prompt-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  border: none;
+  background: none;
+  font-size: 1.55rem;
+  line-height: 1;
+  color: #e10600;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+
+.admin-gp-prompt-close:hover,
+.admin-gp-prompt-close:focus-visible {
+  color: #b91c1c;
+  outline: none;
+}
+
+.admin-gp-prompt-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #64748b;
+  text-align: center;
+}
+
+.store-dark .admin-gp-prompt-hint {
+  color: #94a3b8;
+}
+
+.admin-gp-prompt-label {
+  display: block;
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #374151;
+  margin: 0 0 0.3rem;
+}
+
+.store-dark .admin-gp-prompt-label {
+  color: #d1d5db;
+}
+
+.admin-gp-prompt-input,
+.admin-gp-prompt-select {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 1.05rem;
+  padding: 0.45rem 0.6rem;
+  border: 2px solid #000000;
+  border-radius: 8px;
+  margin: 0 auto 0.55rem;
+  background: #fff;
+  color: #111;
+}
+
+.store-dark .admin-gp-prompt-input,
+.store-dark .admin-gp-prompt-select {
+  background: #111827;
+  color: #f9fafb;
+  border-color: #000000;
+}
+
+.admin-gp-prompt-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.admin-gp-prompt-cancel {
+  background: #e74c3c !important;
+  color: #fff !important;
+  border: 2px solid #e74c3c !important;
 }
 
 .gestion-productos-btn--muted {
@@ -49577,11 +50168,31 @@ body:has(.admin-licencias-page.admin-licencias-shell:not(.user-licencias-shell))
 }
 
 /* --- proveedores fuera: integración API Multiplataforma --- */
+.admin-proveedores-anadir-fuera-page .mp-internos-title {
+  display: block;
+  text-align: center;
+}
+.admin-proveedores-anadir-fuera-page .mp-internos-word {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 0.35rem;
+}
+.admin-proveedores-anadir-fuera-page > .admin-card {
+  max-width: 800px;
+}
 .admin-proveedores-anadir-fuera-page .admin-proveedores-anadir-fuera-shell,
 .admin-plex-emby-media-page .admin-plex-emby-media-shell,
+.admin-plex-emby-media-page .admin-panel-bemovil-shell,
 .admin-panel-bemovil-page .admin-panel-bemovil-shell {
   padding: 0.85rem 1.15rem 1.2rem;
   box-sizing: border-box;
+}
+.admin-plex-emby-media-page .admin-panel-bemovil-shell {
+  margin-top: 0.75rem;
+}
+.admin-plex-emby-media-page .backup-page-title {
+  margin: 0.55rem 0 0;
 }
 .admin-proveedores-anadir-fuera-page .mp-api-card {
   background: #ffffff;
@@ -49590,6 +50201,48 @@ body:has(.admin-licencias-page.admin-licencias-shell:not(.user-licencias-shell))
   padding: 1rem 1.1rem;
   margin: 0 0.35rem 1rem;
   text-align: center;
+}
+.admin-proveedores-anadir-fuera-page .mp-externos-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 0.7rem;
+  cursor: pointer;
+  user-select: none;
+}
+.admin-proveedores-anadir-fuera-page .mp-externos-title {
+  display: inline;
+  text-align: center;
+}
+.admin-proveedores-anadir-fuera-page .mp-externos-word {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 0.4rem;
+}
+.admin-proveedores-anadir-fuera-page .mp-externos-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  font-size: 0.82rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.admin-proveedores-anadir-fuera-page .mp-externos-info-btn:hover,
+.admin-proveedores-anadir-fuera-page .mp-externos-info-btn:focus-visible {
+  color: #1d4ed8;
+  outline: none;
+}
+.admin-proveedores-anadir-fuera-page .mp-api-provider.is-collapsed > .mp-externos-toggle {
+  margin-bottom: 0;
+}
+.admin-proveedores-anadir-fuera-page .mp-api-provider.is-collapsed > .mp-externos-toggle .mp-api-card-chevron {
+  transform: rotate(-90deg);
 }
 .admin-proveedores-anadir-fuera-page .mp-api-card-title {
   display: flex;
@@ -49635,6 +50288,8 @@ body:has(.admin-licencias-page.admin-licencias-shell:not(.user-licencias-shell))
   transform: rotate(-90deg);
 }
 .admin-proveedores-anadir-fuera-page .mp-api-provider.is-collapsed > .mp-api-card > .mp-api-card-body,
+.admin-proveedores-anadir-fuera-page .mp-api-provider.is-collapsed > .mp-api-card > .mp-api-card-title:not(.mp-api-card-toggle),
+.admin-proveedores-anadir-fuera-page .mp-api-provider.is-collapsed > .mp-api-card > #mpInternosBody,
 .admin-proveedores-anadir-fuera-page .mp-api-provider.is-collapsed > .mp-api-provider-rest {
   display: none !important;
 }
@@ -49683,6 +50338,10 @@ body:has(.admin-licencias-page.admin-licencias-shell:not(.user-licencias-shell))
   width: 100%;
   max-width: 280px;
 }
+.admin-proveedores-anadir-fuera-page .mp-api-field {
+  position: relative;
+  width: 100%;
+}
 .admin-proveedores-anadir-fuera-page .mp-api-form-row label {
   font-size: 0.8rem;
   font-weight: 600;
@@ -49690,18 +50349,50 @@ body:has(.admin-licencias-page.admin-licencias-shell:not(.user-licencias-shell))
 }
 .admin-proveedores-anadir-fuera-page .mp-api-form-row input {
   border: 1.5px solid #94a3b8;
-  border-radius: 6px;
-  padding: 0.4rem 0.6rem;
+  border-radius: 999px;
+  padding: 0.45rem 0.85rem;
+  height: 2.45rem;
   font-size: 0.95rem;
   background: #fff;
   color: #0f172a;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   text-align: center;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.admin-proveedores-anadir-fuera-page .mp-api-field--password input {
+  padding-right: 2.5rem;
 }
 .admin-proveedores-anadir-fuera-page .mp-api-form-row input:focus {
   outline: none;
   border-color: #2563eb;
+}
+.admin-proveedores-anadir-fuera-page .mp-api-password-toggle {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.85rem;
+  height: 1.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #334155;
+  cursor: pointer;
+  border-radius: 999px;
+  line-height: 1;
+}
+.admin-proveedores-anadir-fuera-page .mp-api-password-toggle:hover,
+.admin-proveedores-anadir-fuera-page .mp-api-password-toggle:focus-visible {
+  color: #0f172a;
+  outline: none;
 }
 .admin-proveedores-anadir-fuera-page .mp-api-actions {
   display: flex;
@@ -52021,4 +52712,61 @@ table.tv-table {
 }
 .admin-recarga-imap-toast.is-off {
   border-color: #b91c1c;
+}
+
+/* Hojas: copiar siempre a la derecha de la casilla (anula anchos fijos de contraseña/links). */
+#worksheetTableContainer td .cell-copy-flex,
+#worksheetTableContainer td.col-correo .cell-copy-flex,
+#worksheetTableContainer td.col-contraseña .cell-copy-flex,
+#worksheetTableContainer td.col-links .cell-copy-flex,
+body.worksheet-mode-agregar #worksheetTableContainer td .cell-copy-flex,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-contraseña .cell-copy-flex,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-correo .cell-copy-flex,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-links .cell-copy-flex {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  gap: 2px !important;
+  box-sizing: border-box !important;
+}
+#worksheetTableContainer td .cell-copy-flex > input,
+#worksheetTableContainer td.col-contraseña .cell-copy-flex > input,
+#worksheetTableContainer td.col-contraseña .cell-copy-flex > input.cell-contraseña,
+#worksheetTableContainer td.col-correo .cell-copy-flex > input,
+#worksheetTableContainer td.col-links .cell-copy-flex > input,
+body.worksheet-mode-agregar #worksheetTableContainer td .cell-copy-flex > input,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-contraseña input,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-correo input,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-links input {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+#worksheetTableContainer td .cell-copy-flex > .copy-icon,
+#worksheetTableContainer td.col-contraseña .cell-copy-flex > .copy-icon,
+body.worksheet-mode-agregar #worksheetTableContainer td .cell-copy-flex > .copy-icon {
+  flex: 0 0 16px !important;
+  width: 16px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  margin: 0 3px 0 2px !important;
+  margin-left: auto !important;
+}
+@media (max-width: 768px) {
+  #worksheetTableContainer td.col-contraseña .cell-copy-flex,
+  #worksheetTableContainer td.col-contraseña input.cell-contraseña,
+  #worksheetTableContainer table td.col-contraseña input.form-control.cell-contraseña {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  #worksheetTableContainer td .cell-copy-flex > .copy-icon {
+    margin-left: auto !important;
+  }
 }

@@ -1293,6 +1293,17 @@ function mostrarModalFiltrosPersonalizado(campo, colIndex) {
                         background: rgba(0, 123, 255, 0.1) !important;
                         border: 1px solid rgba(0, 123, 255, 0.2) !important;
                     }
+                    #worksheetTableContainer .copy-icon {
+                        min-width: 16px !important;
+                        min-height: 16px !important;
+                        width: 16px !important;
+                        height: 16px !important;
+                        padding: 0 !important;
+                        margin: 0 2px !important;
+                        background: transparent !important;
+                        border: none !important;
+                        border-radius: 0 !important;
+                    }
                     
                     .copy-icon:active {
                         background: rgba(0, 123, 255, 0.2) !important;
@@ -2209,9 +2220,14 @@ function splitTextAcrossColumns(preservedSelection) {
                         
                         <!-- Panel de duplicados -->
                         <div id='duplicadosPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;max-height:65vh;overflow-y:auto;'>
-                            <div style='display:flex;align-items:center;gap:10px;margin-bottom:8px;'>
-                                <h5 style='margin:0;color:#333;font-size:15px;'>Duplicados</h5>
-                                <label for='duplicadosInput' style='font-weight:bold;color:#333;font-size:13px;'>Datos a analizar:</label>
+                            <div style='display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;'>
+                                <div style='display:flex;align-items:center;gap:10px;'>
+                                    <h5 style='margin:0;color:#333;font-size:15px;'>Duplicados</h5>
+                                    <label for='duplicadosInput' style='font-weight:bold;color:#333;font-size:13px;'>Datos a analizar:</label>
+                                </div>
+                                <button id='btnLimpiarDuplicados' type='button' title='Limpiar' aria-label='Limpiar datos a analizar' style='width:2.2rem;height:2.2rem;padding:0;background:#dc3545;color:#fff;border:none;border-radius:6px;cursor:pointer;'>
+                                    <i class='fas fa-eraser' aria-hidden='true'></i>
+                                </button>
                             </div>
                             
                             <div style='margin-bottom:10px;'>
@@ -2244,9 +2260,14 @@ function splitTextAcrossColumns(preservedSelection) {
                                      style='width:100%;min-height:80px;max-height:150px;padding:8px;border:2px solid #000;border-radius:4px;font-family:monospace;font-size:11px;box-sizing:border-box;overflow-y:auto;background:#fff;white-space:pre-wrap;word-wrap:break-word;'
                                      role='region' aria-live='polite' aria-label='Resultados de análisis de duplicados. Sin color: únicos, azul: repetido 1 vez, amarillo: más repetido'></div>
                                 <div id='duplicadosEstadisticas' style='margin-top:10px;padding:8px;background:#fff3cd;border:2px solid #ffc107;border-radius:6px;font-size:11px;display:block;min-height:30px;'>
-                                    <div style='display:flex;align-items:center;gap:6px;margin-bottom:4px;'>
-                                        <i class='fas fa-chart-bar' style='color:#856404;font-size:13px;'></i>
-                                        <strong style='color:#856404;font-size:12px;'>Estadísticas:</strong>
+                                    <div style='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;'>
+                                        <div style='display:flex;align-items:center;gap:6px;'>
+                                            <i class='fas fa-chart-bar' style='color:#856404;font-size:13px;'></i>
+                                            <strong style='color:#856404;font-size:12px;'>Estadísticas:</strong>
+                                        </div>
+                                        <button id='btnCopiarDuplicados' type='button' title='Copiar' aria-label='Copiar resultados de duplicados' aria-haspopup='dialog' aria-controls='modalCopiarDuplicados' style='width:2rem;height:2rem;padding:0;background:#28a745;color:#fff;border:none;border-radius:6px;cursor:pointer;'>
+                                            <i class='fas fa-copy' aria-hidden='true'></i>
+                                        </button>
                                     </div>
                                     <div style='color:#856404;font-weight:500;line-height:1.4;font-size:12px;'>
                                         <span id='contadorAmarillos'>Esperando análisis...</span>
@@ -2393,6 +2414,19 @@ function splitTextAcrossColumns(preservedSelection) {
                 <button id='btnAplicarDivision' class='btn-panel btn-blue'>
                     <i class='fas fa-check'></i> Aplicar división
                 </button>
+            </div>
+        </div>
+        <div id='modalCopiarDuplicados' hidden style='position:absolute;inset:0;z-index:10;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);padding:16px;box-sizing:border-box;'>
+            <div role='dialog' aria-modal='true' aria-labelledby='modalCopiarDuplicadosTitle' style='background:#fff;padding:22px 24px 18px;border-radius:10px;min-width:260px;max-width:92vw;box-shadow:0 8px 28px rgba(0,0,0,0.22);position:relative;text-align:center;'>
+                <button type='button' id='btnCerrarCopiarDuplicados' title='Cerrar' aria-label='Cerrar' style='position:absolute;top:8px;right:8px;background:none;border:none;font-size:20px;color:#e10600;cursor:pointer;padding:4px 8px;line-height:1;'>
+                    <i class='fas fa-times'></i>
+                </button>
+                <h4 id='modalCopiarDuplicadosTitle' style='margin:0 0 14px;color:#333;font-size:17px;'>Copiar</h4>
+                <div style='display:flex;flex-direction:column;gap:8px;'>
+                    <button type='button' data-dup-copy='azul' class='btn-panel btn-blue' style='width:100%;'>Copiar solo azul</button>
+                    <button type='button' data-dup-copy='amarillo' class='btn-panel' style='width:100%;background:#ffc107;color:#111;border:none;'>Copiar solo amarillo</button>
+                    <button type='button' data-dup-copy='unicos' class='btn-panel' style='width:100%;background:#e9ecef;color:#111;border:1px solid #ced4da;'>Copiar sin amarillo y sin azul</button>
+                </div>
             </div>
         </div>
     `;
@@ -2809,6 +2843,22 @@ function splitTextAcrossColumns(preservedSelection) {
         });
     }
     
+    const btnLimpiarDuplicados = modal.querySelector('#btnLimpiarDuplicados');
+    if (btnLimpiarDuplicados) {
+        btnLimpiarDuplicados.addEventListener('click', function() {
+            const inputEl = modal.querySelector('#duplicadosInput');
+            const resultadoDiv = modal.querySelector('#duplicadosResultado');
+            const contador = modal.querySelector('#contadorAmarillos');
+            if (inputEl) inputEl.value = '';
+            if (resultadoDiv) resultadoDiv.innerHTML = '';
+            if (contador) contador.textContent = 'Esperando análisis...';
+            modal._dupCopy = { azul: [], amarillo: [], unicos: [] };
+            const copyModal = modal.querySelector('#modalCopiarDuplicados');
+            if (copyModal) copyModal.hidden = true;
+            if (inputEl) inputEl.focus();
+        });
+    }
+
     // Event listener para analizar duplicados
     const btnAnalizarDuplicados = modal.querySelector('#btnAnalizarDuplicados');
     if (btnAnalizarDuplicados) {
@@ -3005,7 +3055,80 @@ function splitTextAcrossColumns(preservedSelection) {
                 }
             }
             
+            modal._dupCopy = clasificarLineasDuplicadosDesdeHtml(resultadoHTML);
+            
             showClipboardIndicator(`✅ Análisis completado. ${lineasProcesadas.length} líneas procesadas`);
+        });
+    }
+
+    const btnCopiarDuplicados = modal.querySelector('#btnCopiarDuplicados');
+    const modalCopiarDuplicados = modal.querySelector('#modalCopiarDuplicados');
+    function closeCopiarDuplicadosModal() {
+        if (modalCopiarDuplicados) {
+            modalCopiarDuplicados.hidden = true;
+            modalCopiarDuplicados.style.display = 'none';
+        }
+    }
+    function openCopiarDuplicadosModal() {
+        if (modalCopiarDuplicados) {
+            modalCopiarDuplicados.hidden = false;
+            modalCopiarDuplicados.style.display = 'flex';
+        }
+    }
+    if (btnCopiarDuplicados && modalCopiarDuplicados) {
+        btnCopiarDuplicados.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            openCopiarDuplicadosModal();
+        });
+        const btnCerrarCopiar = modal.querySelector('#btnCerrarCopiarDuplicados');
+        if (btnCerrarCopiar) {
+            btnCerrarCopiar.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeCopiarDuplicadosModal();
+            });
+        }
+        modalCopiarDuplicados.addEventListener('click', function (ev) {
+            if (ev.target === modalCopiarDuplicados) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                closeCopiarDuplicadosModal();
+            }
+            const opt = ev.target.closest('[data-dup-copy]');
+            if (!opt) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            const kind = opt.getAttribute('data-dup-copy');
+            const resultadoDiv = modal.querySelector('#duplicadosResultado');
+            const pack = (resultadoDiv && resultadoDiv.innerHTML)
+                ? clasificarLineasDuplicadosDesdeHtml(resultadoDiv.innerHTML)
+                : (modal._dupCopy || { azul: [], amarillo: [], unicos: [] });
+            const labels = {
+                azul: 'solo azul',
+                amarillo: 'solo amarillo',
+                unicos: 'sin amarillo y sin azul'
+            };
+            const lines = pack[kind] || [];
+            closeCopiarDuplicadosModal();
+            const text = lines.join('\n');
+            const done = function () {
+                if (!lines.length) {
+                    showClipboardIndicator('⚠️ No hay líneas para copiar (' + (labels[kind] || kind) + ')');
+                    return;
+                }
+                showClipboardIndicator('✅ Copiado ' + (labels[kind] || '') + ' (' + lines.length + ')');
+            };
+            const fail = function () {
+                showClipboardIndicator('⚠️ No se pudo copiar');
+            };
+            if (typeof copyToClipboardMobile === 'function') {
+                copyToClipboardMobile(text).then(done).catch(fail);
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done).catch(fail);
+            } else {
+                done();
+            }
         });
     }
     
@@ -4043,6 +4166,11 @@ function saveWorksheetDataUnified(plantilla, options = {}, forceFullSave = false
     }
 
     flushWorksheetInputsToTablaDatos(plantilla);
+
+    if (!forceFullSave && Array.isArray(plantilla.datosOriginales) && Array.isArray(tablaDatos)
+        && tablaDatos.length !== plantilla.datosOriginales.length) {
+        forceFullSave = true;
+    }
     
     const dataToSave = {
         template_id: plantilla.id,
@@ -4487,14 +4615,16 @@ function openAgregarFilasModal() {
     document.querySelectorAll('.modal-agregar-tabla').forEach(el => el.remove());
     const modal = document.createElement('div');
     modal.className = 'modal-agregar-tabla';
-    modal.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.25);z-index:3000;display:flex;align-items:center;justify-content:center;';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Agregar filas');
     modal.innerHTML = `
-        <div style='background:#fff;padding:24px 32px;border-radius:10px;min-width:260px;box-shadow:0 2px 16px #0002;text-align:center;position:relative;'>
-            <h4 style='margin-bottom:18px;'>Agregar filas</h4>
-            <input id='inputCantidadColumnas' type='number' min='1' value='10' class='form-control' placeholder='Cantidad de filas' style='margin:0 auto 16px;width:90%;display:block;border:1px solid #ced4da;border-radius:6px;padding:6px 10px;box-shadow:none;outline:none;background:#fff;'>
-            <div style='display:flex;gap:10px;justify-content:center;align-items:center;width:100%;'>
-                <button id='btnGuardarTabla' class='btn-panel btn-green' type='button'>Guardar</button>
-                <button id='btnCancelarTabla' class='btn-panel btn-red' type='button'>Cancelar</button>
+        <div class="modal-agregar-tabla__panel">
+            <h4 class="modal-agregar-tabla__title">Agregar filas</h4>
+            <input id="inputCantidadColumnas" type="number" min="1" value="10" class="form-control modal-agregar-tabla__input" placeholder="Cantidad de filas">
+            <div class="modal-agregar-tabla__actions">
+                <button id="btnGuardarTabla" class="btn-panel btn-green" type="button">Guardar</button>
+                <button id="btnCancelarTabla" class="btn-panel btn-red" type="button">Cancelar</button>
             </div>
         </div>
     `;
@@ -4520,10 +4650,24 @@ function openAgregarFilasModal() {
             tablaDatos.push(nuevaFila);
         }
         plantilla.datos = tablaDatos;
-        saveWorksheetData(plantilla, () => {}, () => showClipboardIndicator('❌ Error al guardar filas'));
+        saveWorksheetDataUnified(plantilla, {
+            successCallback: function () {},
+            errorCallback: function () { showClipboardIndicator('❌ Error al guardar filas'); }
+        }, true);
         modal.remove();
         reRenderTable(plantilla);
     };
+}
+
+if (!window.__worksheetAgregarFilasDelegated) {
+    window.__worksheetAgregarFilasDelegated = true;
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest && e.target.closest('#btnAbrirAgregarTabla, .worksheet-agregar-filas-icon-btn');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openAgregarFilasModal();
+    }, true);
 }
 
 // Paginación de datos (usado en renderTablaEditable)
@@ -6654,6 +6798,53 @@ function clearCutStyles() {
     });
 }
 
+function clasificarLineasDuplicadosDesdeHtml(resultadoHTML) {
+    const azul = [];
+    const amarillo = [];
+    const unicos = [];
+    String(resultadoHTML || '').split('\n').forEach(function (lineaHtml) {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = lineaHtml;
+        const text = (wrap.textContent || '').replace(/\r/g, '');
+        if (!text.trim()) return;
+        let hasBlue = false;
+        let hasYellow = false;
+        wrap.querySelectorAll('span').forEach(function (span) {
+            const bg = String(span.style.backgroundColor || '').replace(/\s/g, '').toLowerCase();
+            if (bg === 'blue' || bg === 'rgb(0,0,255)') hasBlue = true;
+            if (bg === 'yellow' || bg === 'rgb(255,255,0)') hasYellow = true;
+        });
+        if (hasYellow) amarillo.push(text);
+        else if (hasBlue) azul.push(text);
+        else unicos.push(text);
+    });
+    return { azul: azul, amarillo: amarillo, unicos: unicos };
+}
+
+function clasificarLineasDuplicadosPorColor(inputText) {
+    const lineas = String(inputText || '').split('\n').filter(function (linea) {
+        return linea.trim() !== '';
+    });
+    const frecuencia = new Map();
+    const primera = new Map();
+    lineas.forEach(function (linea, index) {
+        const t = linea.trim();
+        frecuencia.set(t, (frecuencia.get(t) || 0) + 1);
+        if (!primera.has(t)) primera.set(t, index);
+    });
+    const azul = [];
+    const amarillo = [];
+    const unicos = [];
+    lineas.forEach(function (linea, index) {
+        const t = linea.trim();
+        const f = frecuencia.get(t) || 0;
+        if (f === 1) unicos.push(linea);
+        else if (primera.get(t) === index) azul.push(linea);
+        else amarillo.push(linea);
+    });
+    return { azul: azul, amarillo: amarillo, unicos: unicos };
+}
+
 // Mostrar indicador de portapapeles
 function showClipboardIndicator(message) {
     // Crear indicador
@@ -7707,12 +7898,14 @@ function renderEditableCell(campo, valor, filaIdx, colIdx) {
         return generateCellInput(campo, valor, filaIdx, colIdx, 'style="width:48px;"');
     }
     if (campo === 'correo' || campo === 'contraseña' || campo === 'links') {
-        const extraAttrs = campo === 'links' ? `title="${valor || ''}" style="width:85px;"` : '';
+        const extraAttrs = campo === 'links' ? `title="${String(valor || '').replace(/"/g, '&quot;')}"` : '';
         const inputHtml = generateCellInput(campo, valor, filaIdx, colIdx, extraAttrs);
-        
-        // Icono de copiar siempre (modos unificados)
-        let copyIcon = `<span class='copy-icon' id='copy-input-${filaIdx}-${colIdx}' data-valor="${valor || ''}" title="Copiar"><i class="fas fa-copy"></i></span>`;
-        return `<div class='cell-copy-flex' style='display:flex;align-items:center;gap:2px;'>${inputHtml}${copyIcon}</div>`;
+        const safeValor = String(valor || '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;');
+        let copyIcon = `<span class='copy-icon' id='copy-input-${filaIdx}-${colIdx}' data-valor="${safeValor}" title="Copiar"><i class="fas fa-copy"></i></span>`;
+        return `<div class='cell-copy-flex'>${inputHtml}${copyIcon}</div>`;
     }
     if (campo === 'numero') {
         return generateCellInput(campo, valor, filaIdx, colIdx, 'title="Número del 1 al 6 u 8"');
@@ -8143,13 +8336,12 @@ function renderTablaEditable(plantilla, fieldNames, container, idx) {
     // Columna de numeración
     html += `<th class='col-numeracion' data-row-header='true'>#</th>`;
     plantilla.campos.forEach((campo, colIdx) => {
-        let thContent = dynamicFieldNames[campo] || campo;
-        // NOTA: No cambiar automáticamente 'letras' por 'let'
-        // Los nombres se manejan correctamente en optimizedFunctions.getStandardFieldNames()
-        // Engranaje de columna (admin / compartido editable)
+        const label = dynamicFieldNames[campo] || campo;
+        let thContent = `<span class="th-header-inner"><span class="th-header-label">${label}</span>`;
         if (canShowWorksheetColumnGears()) {
-            thContent += ` <span class='th-gear-icon' id='th-gear-${colIdx}' title='Opciones'><i class='fas fa-cog'></i></span>`;
+            thContent += `<span class="th-gear-icon" id="th-gear-${colIdx}" title="Opciones"><i class="fas fa-cog"></i></span>`;
         }
+        thContent += `</span>`;
         
         if (campo === 'numero') {
             html += `<th class="col-numero" data-col-index="${colIdx}">${thContent}</th>`;
@@ -8163,6 +8355,8 @@ function renderTablaEditable(plantilla, fieldNames, container, idx) {
             html += `<th class="col-links" data-col-index="${colIdx}">${thContent}</th>`;
         } else if (campo === 'informacion-adicional') {
             html += `<th class="col-info-adicional" data-col-index="${colIdx}">${thContent}</th>`;
+        } else if (campo === 'correo') {
+            html += `<th class="col-correo" data-col-index="${colIdx}">${thContent}</th>`;
         } else {
             html += `<th data-col-index="${colIdx}">${thContent}</th>`;
         }
@@ -9492,14 +9686,12 @@ function filtrarFilasTabla(query, plantilla, fieldNames, container, idx) {
     // Columna de numeración
     html += `<th class='col-numeracion' data-row-header='true'>#</th>`;
     plantilla.campos.forEach((campo, colIdx) => {
-        let thContent = dynamicFieldNames[campo] || campo;
-        // NOTA: No cambiar automáticamente 'letras' por 'let'
-        // Los nombres se manejan correctamente en optimizedFunctions.getStandardFieldNames()
-        
-        // Engranaje de columna (admin / compartido editable)
+        const label = dynamicFieldNames[campo] || campo;
+        let thContent = `<span class="th-header-inner"><span class="th-header-label">${label}</span>`;
         if (canShowWorksheetColumnGears()) {
-            thContent += ` <span class='th-gear-icon' id='th-gear-${colIdx}' title='Opciones'><i class='fas fa-cog'></i></span>`;
+            thContent += `<span class="th-gear-icon" id="th-gear-${colIdx}" title="Opciones"><i class="fas fa-cog"></i></span>`;
         }
+        thContent += `</span>`;
         
         if (campo === 'numero') {
             html += `<th class="col-numero" data-col-index="${colIdx}">${thContent}</th>`;
@@ -9513,6 +9705,8 @@ function filtrarFilasTabla(query, plantilla, fieldNames, container, idx) {
             html += `<th class="col-links" data-col-index="${colIdx}">${thContent}</th>`;
         } else if (campo === 'informacion-adicional') {
             html += `<th class="col-info-adicional" data-col-index="${colIdx}">${thContent}</th>`;
+        } else if (campo === 'correo') {
+            html += `<th class="col-correo" data-col-index="${colIdx}">${thContent}</th>`;
         } else {
             html += `<th data-col-index="${colIdx}">${thContent}</th>`;
         }
@@ -9714,8 +9908,13 @@ document.addEventListener('click', function(e) {
     
     // Copiar en el icono en cualquier modo
     const iconElem = safeEventTargetClosest(e, '.copy-icon');
-    if (iconElem && iconElem.getAttribute('data-valor')) {
-        const valor = iconElem.getAttribute('data-valor');
+    if (iconElem) {
+        const flex = iconElem.closest('.cell-copy-flex');
+        const input = flex ? flex.querySelector('input') : null;
+        const valor = ((input && input.value) || iconElem.getAttribute('data-valor') || '').trim();
+        if (!valor) return;
+        e.preventDefault();
+        e.stopPropagation();
         copyToClipboardMobile(valor).then(() => {
             const icon = iconElem.querySelector('i');
             if (icon) {
@@ -15805,6 +16004,8 @@ function generateTableCells(fila, realRowIdx, plantilla, bloqueColores, duplicad
             html += `<td class="col-contraseña ${duplicateClass}" style="${styleStr}" data-row-index="${realRowIdx}" data-col-index="${colIdx}">${renderEditableCell(campo, valor, realRowIdx, colIdx)}</td>`;
         } else if (campo === 'links') {
             html += `<td class="col-links ${duplicateClass}" style="${styleStr}" data-row-index="${realRowIdx}" data-col-index="${colIdx}">${renderEditableCell(campo, valor, realRowIdx, colIdx)}</td>`;
+        } else if (campo === 'correo') {
+            html += `<td class="col-correo ${duplicateClass}" style="${styleStr}" data-row-index="${realRowIdx}" data-col-index="${colIdx}">${renderEditableCell(campo, valor, realRowIdx, colIdx)}</td>`;
         } else {
             html += `<td class="${duplicateClass}" style="${styleStr}" data-row-index="${realRowIdx}" data-col-index="${colIdx}">${renderEditableCell(campo, valor, realRowIdx, colIdx)}</td>`;
         }
@@ -15961,6 +16162,10 @@ function handleStandardFieldInput(input, realFilaIdx, colIdx, campo, plantilla) 
         input.value = val;
         tablaDatos[realFilaIdx][colIdx] = val;
         plantilla.datos = tablaDatos;
+        const copyIcon = input.parentElement && input.parentElement.querySelector
+            ? input.parentElement.querySelector('.copy-icon')
+            : null;
+        if (copyIcon) copyIcon.setAttribute('data-valor', val);
         
         // Aplicar formato en tiempo real solo para números
         if (campo === 'numero') {

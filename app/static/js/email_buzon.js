@@ -987,7 +987,10 @@ function bindEmailListItemEvents() {
       return;
     }
     item.dataset.buzonBound = '1';
-    item.addEventListener('click', function () {
+    item.addEventListener('click', function (event) {
+      if (event.target.closest('.email-checkbox')) {
+        return;
+      }
       const emailId = this.getAttribute('data-email-id');
       viewEmail(emailId);
     });
@@ -1573,7 +1576,10 @@ function toggleForwarding(forwardingId) {
   // Event listeners para emails
   const emailItems = document.querySelectorAll('.email-item');
   emailItems.forEach(item => {
-    item.addEventListener('click', function() {
+    item.addEventListener('click', function(event) {
+      if (event.target.closest('.email-checkbox')) {
+        return;
+      }
       const emailId = this.dataset.emailId;
       viewEmail(emailId);
     });
@@ -1955,7 +1961,9 @@ function showNotification(message, type) {
 
   function buzonCsrfToken() {
     const el = document.querySelector('#csrf_token');
-    return el ? el.value : '';
+    if (el && el.value) return el.value;
+    const formTok = document.querySelector('#csrf_create_cleanup, input[name="_csrf_token"]');
+    return formTok ? formTok.value : '';
   }
 
   function showBuzonFormNote(form, ok, message) {
@@ -2369,6 +2377,14 @@ function showNotification(message, type) {
     cleanupCreateForm.addEventListener('submit', function(e) {
       e.preventDefault();
       const submitBtn = cleanupCreateForm.querySelector('button[type="submit"]');
+      const timeInput = cleanupCreateForm.querySelector('#cleanupTime');
+      if (timeInput && timeInput.value) {
+        timeInput.value = String(timeInput.value).slice(0, 5);
+      }
+      const foldersHid = document.getElementById('cleanupFoldersValue');
+      if (foldersHid && !String(foldersHid.value || '').trim()) {
+        foldersHid.value = '["inbox"]';
+      }
       if (submitBtn) submitBtn.disabled = true;
       fetch(cleanupCreateForm.action, {
         method: 'POST',
@@ -2382,8 +2398,11 @@ function showNotification(message, type) {
       .then(function(res) { return res.json().then(function(data) { return { ok: res.ok, data: data }; }); })
       .then(function(result) {
         if (result.data && result.data.success && result.data.cleanup) {
-          appendCleanupRow(result.data.cleanup);
+          try {
+            appendCleanupRow(result.data.cleanup);
+          } catch (err) { /* la fila quedó en el servidor */ }
           cleanupCreateForm.reset();
+          if (foldersHid) foldersHid.value = '["inbox"]';
           renderFolderChips('cleanupFoldersValue', 'cleanupFolderChips');
           showBuzonFormNote(cleanupCreateForm, true, result.data.message || 'Limpieza creada.');
         } else {
@@ -2493,16 +2512,8 @@ function showNotification(message, type) {
     });
   });
 
-  // Event listeners para formularios de eliminación de limpieza
-  const deleteCleanupForms = document.querySelectorAll('.delete-cleanup-form');
-  deleteCleanupForms.forEach(form => {
-    form.addEventListener('submit', function(e) {
-      e.preventDefault();
-      if (confirm('¿Estás seguro de que deseas eliminar esta limpieza automática?')) {
-        this.submit();
-      }
-    });
-  });
+  // Eliminar limpieza: solo AJAX (el listener de .delete-cleanup-form más arriba).
+  // No volver a this.submit(): disparaba un segundo confirm y recargaba la página.
 
   // Event listener para cerrar modal de cleanup al hacer clic fuera (mejorado para Chrome)
   const editCleanupModal = document.getElementById('editCleanupModal');

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}Gestionar productos y avisos{% endblock %}
+
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v={{ licencias_static_version }}">
+  <meta name="csrf_token" content="{{ csrf_token() }}">
+{% endblock %}
+
+{% block content %}
+<div class="container container-max-width-900 admin-gestionar-productos-page"
+     data-clear-trigger-log-url="{{ url_for('admin_bp.clear_trigger_log') }}"
+     data-logout-all-cookies-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}">
+
+  <div id="mobileMenu" class="mobile-menu-store hidden">
+    <div class="menu-user-info-row menu-user-info-row--name-only menu-sidebar-heading-name">
+      <span class="menu-user-name">{{ session.get('username', 'Admin') }}</span>
+    </div>
+    {% include 'includes/admin_menu_primary_links.html' %}
+    <a href="{{ url_for('auth_bp.logout') }}" class="btn-panel btn-red mobile-menu-btn mb-04"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
+    <button id="btnLogoutAllAndClearCookies" type="button" class="btn-panel btn-red mobile-menu-btn mb-04" data-url="{{ url_for('admin_bp.logout_all_and_clear_cookies') }}"><i class="fas fa-cookie-bite"></i> Cerrar sesión a todos</button>
+  </div>
+
+  <div id="mobileMenu2" class="mobile-menu-store hidden">
+    <div class="menu-user-info-row menu-user-info-row--name-only menu-sidebar-heading-name">
+      <span class="menu-user-name">Menú</span>
+    </div>
+    {% include 'includes/admin_menu_secondary_links.html' %}
+    {% with admin_lic_menu_inline=true %}
+      {% include 'includes/admin_menu_licencias_extra_links.html' %}
+    {% endwith %}
+  </div>
+
+  <div id="menuOverlay" class="menu-overlay"></div>
+
+  <div id="gestionarProductosPage" class="store-light maxw-800 mx-auto br-8" role="region" aria-labelledby="gestionProductosTitulo">
+    <div class="d-flex gap-05 productos-menu-row admin-gp-menus">
+      <button id="menuToggleBtn" type="button" class="btn-panel btn-blue menu-toggle-btn" title="Menú de navegación" aria-label="Abrir menú de navegación">&#9776; Menú</button>
+      <button id="menu2ToggleBtn" type="button" class="btn-panel btn-blue menu-toggle-btn" title="Menú secundario" aria-label="Abrir segundo menú">&#9776; Menú2</button>
+    </div>
+    <h2 id="gestionProductosTitulo" class="productos-list-title">Gestionar productos</h2>
+    <div class="d-flex flex-wrap align-items-center mb-1 productos-buscar-mostrar">
+      <div class="search-container">
+        <label class="sr-only" for="gestionProductosSearchInput">Buscar producto</label>
+        <input type="search" id="gestionProductosSearchInput" class="gestion-productos-search-input" placeholder="Buscar producto..." autocomplete="off" spellcheck="false" aria-label="Buscar producto en la lista" />
+      </div>
+    </div>
+    <p class="gestion-productos-search-empty" hidden role="status">No hay productos que coincidan con la búsqueda.</p>
+    <div class="table-wrapper-store">
+      <table class="table mb-1" id="gestionar-productos-table">
+        <thead>
+          <tr>
+            <th class="name-col">Nombre</th>
+            <th>Reservar</th>
+            <th>Renovar su cuenta</th>
+            <th class="gp-mes-col">Renovar<br>mes a<br>mes</th>
+            <th class="gp-pos-col">Pos</th>
+            <th>Periodo</th>
+            <th class="gp-gar-col">Gar.</th>
+            <th class="actions-col">Archivo</th>
+          </tr>
+        </thead>
+        <tbody id="productosList" class="gestion-productos-list">
+          <tr><td colspan="8" class="text-center">Cargando productos…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="gestionarProductosAvisos" class="admin-gp-avisos" role="region" aria-labelledby="adminLicNotifyPrefsTitulo">
+    <div class="admin-gp-avisos-panel">
+    <h2 id="adminLicNotifyPrefsTitulo" class="backup-page-title">Avisos</h2>
+    <div class="admin-lic-notify-prefs-body">
+      <p class="admin-lic-notify-prefs-hint">Activa o desactiva qué avisos quieres recibir (app / web). Por defecto todos activos.</p>
+      <div class="admin-lic-notify-prefs-types">
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeLicenseReport" checked autocomplete="off"> <span>Reportes de clientes</span></label>
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeBalanceRecharge" checked autocomplete="off"> <span>Recargas (acreditada / rechazada)</span></label>
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeReservation" checked autocomplete="off"> <span>Reservas</span></label>
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeCustomerRenewal" checked autocomplete="off"> <span>Cuentas para renovar</span></label>
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeStockUpload" checked autocomplete="off"> <span>Cuentas subidas (stock nuevo)</span></label>
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyTypeWaDigest" checked autocomplete="off"> <span>WhatsApp no entregado</span></label>
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyEmailEnabled" autocomplete="off"> <span>Envío email notificaciones</span></label>
+      </div>
+      <p class="admin-lic-notify-prefs-section-title admin-lic-notify-prefs-section-title--center"><i class="fas fa-volume-up" aria-hidden="true"></i> Alerta al recibir</p>
+      <p class="admin-lic-notify-prefs-hint">Desactivados por defecto. Puedes activarlos manualmente.</p>
+      <div class="admin-lic-notify-prefs-feedback">
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifyVibrateEnabled" autocomplete="off"> <span>Vibrar</span></label>
+        <label class="admin-lic-notify-prefs-check"><input type="checkbox" id="adminNotifySoundEnabled" autocomplete="off"> <span>Sonar</span></label>
+      </div>
+      <p id="adminLicNotifyPrefsSaveStatus" class="admin-lic-notify-prefs-status" role="status" hidden></p>
+    </div>
+    </div>
+  </div>
+
+  <div id="gestionarProductosRenovarDia" class="admin-gp-renovar-dia" role="region" aria-labelledby="gestionProductosRenovarDiaTitulo">
+    <div class="admin-gp-renovar-dia-panel">
+      <h2 id="gestionProductosRenovarDiaTitulo" class="backup-page-title">Renovar día (manual)</h2>
+      <p class="admin-gp-renovar-dia-lead">Vas a ejecutar la renovación del <strong>día de hoy</strong> (hora Colombia).</p>
+      <ul class="admin-gp-renovar-dia-list">
+        <li><strong>Renovar 1 mes más:</strong> cobra 1 mes al cliente, extiende el vencimiento y deja el verde en —.</li>
+        <li><strong>Dejar mes a mes:</strong> cobra 1 mes (si no se cobró ya este mes) y mantiene ese modo.</li>
+        <li><strong>— o No renovar:</strong> las cuentas ya vencidas pasan a <strong>Cambios</strong> (producto mes a mes) o a <strong>Vencidas</strong>.</li>
+        <li><strong>Sin saldo / límite de deuda:</strong> no se renueva y pasa a <strong>Cambios</strong> (mes a mes) o <strong>Vencidas</strong>.</li>
+      </ul>
+      <p class="admin-gp-renovar-dia-question">¿Deseas continuar?</p>
+      <div class="admin-gp-renovar-dia-actions">
+        <button
+          type="button"
+          id="btnGestionarProductosRenovarDia"
+          class="btn-panel btn-blue"
+          data-renewal-url="{{ url_for('store_bp.api_admin_run_license_day_renewal') }}"
+        >Continuar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <div id="licenseDayRenewalConfirmModal" class="modal-overlay license-day-renewal-confirm-modal d-none" aria-hidden="true" inert>
+    <div class="gestion-productos-modal-inner license-day-renewal-confirm-modal__inner" role="dialog" aria-modal="true" aria-labelledby="licenseDayRenewalConfirmTitle">
+      <div class="gestion-productos-modal-content license-day-renewal-confirm-modal__content">
+        <div class="gestion-productos-modal-header license-day-renewal-confirm-modal__header">
+          <h3 id="licenseDayRenewalConfirmTitle" class="mb-0">Renovar día (manual)</h3>
+          <span id="licenseDayRenewalConfirmStep" class="license-day-renewal-confirm-modal__step" aria-live="polite"></span>
+        </div>
+        <div id="licenseDayRenewalConfirmBody" class="license-day-renewal-confirm-modal__body"></div>
+        <div class="license-day-renewal-confirm-modal__footer">
+          <button type="button" class="btn-panel btn-blue" id="licenseDayRenewalConfirmOk">Continuar</button>
+          <button type="button" class="btn-panel" id="licenseDayRenewalConfirmCancel">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/licencias_shared.js') }}?v={{ licencias_static_version }}" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/licencias.js') }}?v={{ licencias_static_version }}" defer></script>
+  <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
+{% endblock %}

@@ -1492,7 +1492,7 @@ def _record_portal_renewal_blocked_activity(
 USER_LIC_CADUCIDAD_VIEW_MAX_DAYS = 5
 
 # Cache bust único: Admin Licencias + portal /licencias (evita CSS/JS mezclados en producción).
-LICENCIAS_STATIC_VERSION = '20261208-archivados-notas'
+LICENCIAS_STATIC_VERSION = '20261215-gp-wire-fix'
 
 
 def _billing_user_for_store_debt_limit(user_obj):
@@ -5415,16 +5415,27 @@ def admin_plex_emby_media():
     )
 
 
+@store_bp.route('/admin/gestionar-productos', endpoint='admin_gestionar_productos')
+@admin_required
+def admin_gestionar_productos():
+    """Plantilla admin: Gestionar productos y avisos (misma UI que el modal, a página completa)."""
+    return render_template(
+        'admin_gestionar_productos.html',
+        title='Gestionar productos y avisos',
+        licencias_static_version=LICENCIAS_STATIC_VERSION,
+    )
+
+
 @store_bp.route(
     '/admin/proveedores-para-anadir-fuera',
     endpoint='admin_proveedores_anadir_fuera',
 )
 @admin_required
 def admin_proveedores_anadir_fuera():
-    """Plantilla admin: proveedores fuera (contenido pendiente)."""
+    """Plantilla admin: proveedores (internos y API externa)."""
     return render_template(
         'admin_proveedores_anadir_fuera.html',
-        title='proveedores fuera',
+        title='Proveedores',
     )
 
 
@@ -5441,11 +5452,8 @@ def admin_cambios_plataformas():
 @store_bp.route('/admin/panel-bemovil', endpoint='admin_panel_bemovil')
 @admin_required
 def admin_panel_bemovil():
-    """Plantilla admin: Panel Bemovil (contenido pendiente)."""
-    return render_template(
-        'admin_panel_bemovil.html',
-        title='Panel Bemovil',
-    )
+    """Panel Bemovil quedó junto a plex/emby/jellyfin/dramas."""
+    return redirect(url_for('store_bp.admin_plex_emby_media') + '#panelBemovil')
 
 
 def _bemovil_json(payload, status=200):

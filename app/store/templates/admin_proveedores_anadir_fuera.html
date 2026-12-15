@@ -1,10 +1,10 @@
 ﻿{% extends "base.html" %}
 
-{% block title %}proveedores fuera{% endblock %}
+{% block title %}Proveedores{% endblock %}
 
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261020-mp-probar">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261215-info-lado">
   <meta name="csrf_token" content="{{ csrf_token() }}">
 {% endblock %}
 
@@ -32,8 +32,20 @@
 
   <div id="menuOverlay" class="menu-overlay"></div>
 
-  <div class="store-light maxw-800 mx-auto br-8 admin-proveedores-anadir-fuera-shell"
+  <div class="admin-card admin-proveedores-anadir-fuera-shell">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+      <div class="d-flex gap-05">
+        <button id="menuToggleBtn" class="btn-panel btn-blue menu-toggle-btn" title="Menú de navegación" aria-label="Abrir menú de navegación">&#9776; Menú</button>
+        <button id="menu2ToggleBtn" class="btn-panel btn-blue menu-toggle-btn" title="Menú secundario" aria-label="Abrir segundo menú">&#9776; Menú2</button>
+      </div>
+    </div>
+    <h3 class="text-center mp-internos-title">Proveedores <span class="mp-internos-word">internos</span></h3>
+    <div id="mpInternosEmbed"></div>
+  </div>
+
+  <div class="admin-card mt-1 mp-api-provider is-collapsed"
        id="mpApiRoot"
+       data-mp-collapse-key="multiplataforma"
        data-url-status="{{ url_for('store_bp.admin_mp_api_status') }}"
        data-url-save="{{ url_for('store_bp.admin_mp_api_save_credentials') }}"
        data-url-test="{{ url_for('store_bp.admin_mp_api_test') }}"
@@ -45,27 +57,29 @@
        data-url-recharge-detail-tpl="{{ url_for('store_bp.admin_mp_recharge_attempt_detail', payment_id=0) }}"
        data-url-recharge-check-tpl="{{ url_for('store_bp.admin_mp_recharge_attempt_check', payment_id=0) }}"
        data-url-recharge-issues="{{ url_for('store_bp.admin_mp_recharge_issues_create') }}">
-    <div class="d-flex justify-content-between align-items-center mb-1">
-      <div class="d-flex gap-05">
-        <button id="menuToggleBtn" class="btn-panel btn-blue menu-toggle-btn" title="Menú de navegación" aria-label="Abrir menú de navegación">&#9776; Menú</button>
-        <button id="menu2ToggleBtn" class="btn-panel btn-blue menu-toggle-btn" title="Menú secundario" aria-label="Abrir segundo menú">&#9776; Menú2</button>
-      </div>
-    </div>
-    <!-- Proveedor Multiplataforma: el título Conexión API contrae todo el bloque -->
-    <div class="mp-api-provider" data-mp-collapse-key="multiplataforma">
+    <h3 class="text-center mp-api-card-toggle mp-externos-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="mpApiProviderBody" title="Contraer o expandir proveedores externos">
+      <span class="mp-externos-title">Proveedores <span class="mp-externos-word">externos <button type="button" id="mpExternosInfoBtn" class="mp-externos-info-btn" title="Información sobre proveedores externos" aria-label="Información sobre proveedores externos" aria-controls="mpExternosInfoModal"><i class="fas fa-info-circle" aria-hidden="true"></i></button> <i class="fas fa-chevron-down mp-api-card-chevron" aria-hidden="true"></i></span></span>
+    </h3>
+    <div id="mpApiProviderBody" class="mp-api-provider-rest">
       <div class="mp-api-card">
-        <div class="mp-api-card-title mp-api-card-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="mpApiProviderBody" title="Contraer o expandir Multiplataforma">
-          <i class="fas fa-chevron-down mp-api-card-chevron" aria-hidden="true"></i>
+        <div class="mp-api-card-title">
           <i class="fas fa-plug" aria-hidden="true"></i> Conexión API
           <span id="mpApiStatusChip" class="mp-api-chip mp-api-chip--off">Sin configurar</span>
         </div>
         <div id="mpApiConexionBody" class="mp-api-card-body">
           <form id="mpApiCredentialsForm" class="mp-api-credentials-form" autocomplete="off" novalidate>
           <div class="mp-api-form-row">
-            <input type="text" id="mpApiUsername" name="username" autocomplete="username" placeholder="Usuario vendedor" aria-label="Usuario vendedor">
+            <div class="mp-api-field">
+              <input type="text" id="mpApiUsername" name="username" autocomplete="username" placeholder="Usuario vendedor" aria-label="Usuario vendedor">
+            </div>
           </div>
           <div class="mp-api-form-row">
-            <input type="password" id="mpApiPassword" name="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña">
+            <div class="mp-api-field mp-api-field--password">
+              <input type="password" id="mpApiPassword" name="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña">
+              <button type="button" id="mpApiPasswordToggle" class="mp-api-password-toggle" aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                <i class="fas fa-eye" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
           <div class="mp-api-actions">
             <button id="mpApiSaveBtn" type="button" class="btn-panel btn-green">Guardar</button>
@@ -91,7 +105,6 @@
         </div>
       </div>
 
-      <div id="mpApiProviderBody" class="mp-api-provider-rest">
         <div class="mp-api-card">
           <div class="mp-api-card-title">
             <i class="fas fa-layer-group" aria-hidden="true"></i> Plataformas y stock
@@ -156,7 +169,24 @@
             </div>
           </div>
         </div>
-      </div>
+    </div>
+  </div>
+</div>
+
+<div id="mpExternosInfoModal" class="admin-lic-bulk-info-modal admin-lic-proveedor-ventas-info-modal" hidden aria-hidden="true">
+  <div class="admin-lic-bulk-info-modal__backdrop" data-mp-externos-info-dismiss="1"></div>
+  <div class="admin-lic-bulk-info-modal__panel" role="dialog" aria-modal="true" aria-labelledby="mpExternosInfoModalTitle">
+    <div class="admin-lic-bulk-info-modal__head">
+      <h2 id="mpExternosInfoModalTitle" class="admin-lic-bulk-info-modal__title"><i class="fas fa-info-circle" aria-hidden="true"></i> Proveedores externos</h2>
+      <button type="button" class="admin-lic-bulk-info-modal__close" data-mp-externos-info-dismiss="1" title="Cerrar" aria-label="Cerrar"><i class="fas fa-times" aria-hidden="true"></i></button>
+    </div>
+    <div class="admin-lic-bulk-info-modal__body">
+      <p class="admin-lic-bulk-info-modal__lead">Aquí trabajas con un proveedor de fuera de tu tienda: te conectas con el usuario y la contraseña de esa cuenta vendedora.</p>
+      <p class="admin-lic-bulk-info-modal__text">Sirve para ver su catálogo y stock, vincular esos planes con tus productos y recargar el saldo de esa cuenta cuando lo necesites.</p>
+      <p class="admin-lic-bulk-info-modal__text">No es lo mismo que <strong>proveedores internos</strong>. Internos son los usuarios de tu sistema con permiso de proveedor (ventas por servicio). Externos es la conexión con un proveedor ajeno.</p>
+    </div>
+    <div class="admin-lic-bulk-info-modal__footer">
+      <button type="button" class="btn-blue menu-btn-worksheet" id="mpExternosInfoOkBtn" data-mp-externos-info-dismiss="1">Entendido</button>
     </div>
   </div>
 </div>
@@ -175,6 +205,6 @@
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/admin_proveedores_fuera.js') }}?v=20261020-mp-form" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/admin_proveedores_fuera.js') }}?v=20261215-acordeon-persist" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/admin_mp_recargas.js') }}?v=20260831-mp-recargas2" defer></script>
 {% endblock %}

@@ -10546,6 +10546,114 @@ body:not(.theme-active) .site-footer__social-config-btn {
   text-align: left !important;
 }
 
+.mobile-menu-store a.btn-panel.btn-blue.mobile-menu-btn.mobile-menu-btn--plex-bemov {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  white-space: nowrap !important;
+  font-size: 0.82rem !important;
+  gap: 0.35rem;
+}
+.mobile-menu-store a.mobile-menu-btn--plex-bemov i {
+  display: inline-block !important;
+  flex-shrink: 0;
+}
+
+#saldoClientesModal.modal-overlay {
+  position: fixed;
+}
+#saldoClientesModal > .saldo-clientes-nested-overlay {
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  z-index: 30 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: auto !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 16px !important;
+  background: rgba(0, 0, 0, 0.45) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  box-sizing: border-box !important;
+}
+#saldoClientesModal > .saldo-clientes-nested-overlay[hidden] {
+  display: none !important;
+}
+#saldoClientesModal .saldo-clientes-nested-panel {
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  padding: 1.4rem 1.35rem 1.15rem;
+  width: min(92vw, 360px);
+  max-width: 92vw;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+  text-align: center;
+  box-sizing: border-box;
+}
+#saldoClientesModal .saldo-clientes-nested-panel h4 {
+  margin: 0 0 0.85rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  padding: 0 1.6rem;
+}
+#saldoClientesModal .saldo-clientes-nested-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  border: none;
+  background: none;
+  font-size: 1.55rem;
+  line-height: 1;
+  color: #e10600;
+  cursor: pointer;
+  padding: 4px 8px;
+}
+#saldoClientesModal .saldo-clientes-nested-body {
+  text-align: left;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+#saldoClientesModal .saldo-clientes-nested-user {
+  margin: 0 0 0.65rem;
+  font-weight: 600;
+}
+#saldoClientesModal .saldo-clientes-nested-input {
+  width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 1.05rem;
+  padding: 0.45rem 0.6rem;
+  border: 2px solid #000000;
+  border-radius: 8px;
+}
+#saldoClientesModal .saldo-clientes-nested-hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+#saldoClientesModal .saldo-clientes-nested-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+#saldoClientesModal #btnCancelarSaldoClientesAmount {
+  background: #e74c3c !important;
+  color: #fff !important;
+  border: 2px solid #e74c3c !important;
+}
+
 /* Menú de usuario: mismo tamaño que Licencias.
    Menú y Menú2 del admin no usan .store-user-sidebar-links. */
 .store-user-sidebar-links {

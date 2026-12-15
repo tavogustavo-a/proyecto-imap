@@ -1,4 +1,4 @@
 {# En Licencias los botones ya abren el modal. En el resto de plantillas se carga el mismo comportamiento. #}
 {% if not (admin_lic_menu_inline | default(false)) %}
-<script src="{{ url_for('store_bp.static', filename='js/admin_lic_menu_modals.js') }}?v=20261207-menu2-orden" data-shared-js="{{ url_for('store_bp.static', filename='js/licencias_shared.js') }}?v=20261207-correo-valido" data-lic-js="{{ url_for('store_bp.static', filename='js/licencias.js') }}?v=20261206-modales-aqui2" data-store-css="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261207-modales-plantilla"></script>
+<script src="{{ url_for('store_bp.static', filename='js/admin_lic_menu_modals.js') }}?v=20261215-gp-wire-fix" data-shared-js="{{ url_for('store_bp.static', filename='js/licencias_shared.js') }}?v=20261215-gp-wire-fix" data-lic-js="{{ url_for('store_bp.static', filename='js/licencias.js') }}?v=20261215-gp-wire-fix" data-store-css="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261215-gp-wire-fix"></script>
 {% endif %}

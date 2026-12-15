@@ -89,15 +89,14 @@
     return num.toLocaleString('es-CO') + (prefix ? ' ' + prefix : '');
   }
 
-  // Un título (Conexión API) contrae todo el proveedor: plataformas, stock y recargas.
-  var COLLAPSE_STORAGE = 'proveedores_fuera_cards_collapsed_v1';
+  var COLLAPSE_STORAGE = 'proveedores_fuera_cards_collapsed_v3';
 
   function readCollapsedMap() {
     try {
       var raw = localStorage.getItem(COLLAPSE_STORAGE);
       if (!raw) return {};
       var parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
     } catch (e) {
       return {};
     }
@@ -106,44 +105,55 @@
   function writeCollapsedMap(map) {
     try {
       localStorage.setItem(COLLAPSE_STORAGE, JSON.stringify(map));
-    } catch (e) { /* quota / modo privado */ }
+    } catch (e) { /* ignore quota / private mode */ }
   }
 
-  function applyProviderCollapsed(provider, collapsed) {
+  function applyProviderCollapsed(provider, collapsed, persist) {
     provider.classList.toggle('is-collapsed', !!collapsed);
-    var toggle = provider.querySelector(':scope > .mp-api-card > .mp-api-card-toggle');
+    var toggle = provider.querySelector(':scope > .mp-api-card-toggle');
     if (toggle) toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
     var rest = provider.querySelector(':scope > .mp-api-provider-rest');
     if (rest) rest.hidden = !!collapsed;
-    var connBody = provider.querySelector(':scope > .mp-api-card > .mp-api-card-body');
-    if (connBody) connBody.hidden = !!collapsed;
+    if (persist) {
+      var key = provider.getAttribute('data-mp-collapse-key');
+      if (key) {
+        var map = readCollapsedMap();
+        map[key] = !!collapsed;
+        writeCollapsedMap(map);
+      }
+    }
+  }
+
+  function listCollapseProviders() {
+    var list = [];
+    if (root.matches && root.matches('.mp-api-provider[data-mp-collapse-key]')) {
+      list.push(root);
+    }
+    var nested = root.querySelectorAll('.mp-api-provider[data-mp-collapse-key]');
+    for (var n = 0; n < nested.length; n++) {
+      if (nested[n] !== root) list.push(nested[n]);
+    }
+    return list;
   }
 
   function initCollapsibleCards() {
-    var map = readCollapsedMap();
-    var providers = root.querySelectorAll('.mp-api-provider[data-mp-collapse-key]');
+    var providers = listCollapseProviders();
+    var saved = readCollapsedMap();
     for (var i = 0; i < providers.length; i++) {
-      var p = providers[i];
-      var keyInit = (p.getAttribute('data-mp-collapse-key') || '').trim();
-      if (keyInit) applyProviderCollapsed(p, !!map[keyInit]);
+      var key = providers[i].getAttribute('data-mp-collapse-key');
+      var collapsed = Object.prototype.hasOwnProperty.call(saved, key) ? !!saved[key] : true;
+      applyProviderCollapsed(providers[i], collapsed, false);
     }
 
     root.addEventListener('click', function (ev) {
-      if (ev.target.closest('.mp-api-title-btn, .mp-api-actions, .mp-api-form-row, .mp-api-profile-block, .mp-api-recharge-active, .mp-api-recharge-list, a, button, input, select, textarea, label')) return;
+      if (ev.target.closest('#btnAdminProveedorVentas, #mpExternosInfoBtn, .mp-externos-info-btn, .admin-lic-proveedor-ventas-info-btn, .mp-api-title-btn, .mp-api-actions, .mp-api-form-row, .mp-api-profile-block, .mp-api-recharge-active, .mp-api-recharge-list, a, button:not(.mp-api-card-toggle), input, select, textarea, label')) return;
       var toggle = ev.target.closest('.mp-api-card-toggle');
       if (!toggle || !root.contains(toggle)) return;
       var provider = toggle.closest('.mp-api-provider[data-mp-collapse-key]');
       if (!provider) return;
-      var key = (provider.getAttribute('data-mp-collapse-key') || '').trim();
-      if (!key) return;
       ev.preventDefault();
       ev.stopPropagation();
-      var next = !provider.classList.contains('is-collapsed');
-      applyProviderCollapsed(provider, next);
-      var saved = readCollapsedMap();
-      if (next) saved[key] = true;
-      else delete saved[key];
-      writeCollapsedMap(saved);
+      applyProviderCollapsed(provider, !provider.classList.contains('is-collapsed'), true);
     });
 
     root.addEventListener('keydown', function (ev) {
@@ -157,6 +167,56 @@
   }
 
   initCollapsibleCards();
+
+  (function setupExternosInfoModal() {
+    var modal = document.getElementById('mpExternosInfoModal');
+    var infoBtn = document.getElementById('mpExternosInfoBtn');
+    if (!modal || !infoBtn) return;
+
+    function openInfo(ev) {
+      if (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+      modal.hidden = false;
+      modal.setAttribute('aria-hidden', 'false');
+      var okBtn = document.getElementById('mpExternosInfoOkBtn');
+      if (okBtn) {
+        try { okBtn.focus({ preventScroll: true }); } catch (e1) {
+          try { okBtn.focus(); } catch (e2) {}
+        }
+      }
+    }
+
+    function closeInfo(ev) {
+      if (ev) ev.preventDefault();
+      modal.hidden = true;
+      modal.setAttribute('aria-hidden', 'true');
+    }
+
+    infoBtn.addEventListener('click', openInfo);
+    modal.addEventListener('click', function (ev) {
+      if (ev.target.closest('[data-mp-externos-info-dismiss]')) closeInfo(ev);
+    });
+  })();
+
+  var passwordToggle = document.getElementById('mpApiPasswordToggle');
+  if (passwordToggle && els.password) {
+    passwordToggle.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var showing = els.password.type === 'password';
+      els.password.type = showing ? 'text' : 'password';
+      var icon = passwordToggle.querySelector('i');
+      if (icon) {
+        icon.classList.toggle('fa-eye', !showing);
+        icon.classList.toggle('fa-eye-slash', showing);
+      }
+      var label = showing ? 'Ocultar contraseña' : 'Mostrar contraseña';
+      passwordToggle.setAttribute('aria-label', label);
+      passwordToggle.setAttribute('title', label);
+    });
+  }
 
   var credentialsForm = document.getElementById('mpApiCredentialsForm');
   if (credentialsForm) {

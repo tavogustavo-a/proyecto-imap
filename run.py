@@ -45,7 +45,7 @@ import os
 # Crear la app fuera de main para que los decoradores de comandos la usen
 app = create_app(Config)
 
-from app.services.email_buzon_service import EMAIL_CLEANUP_SCHEDULER_INTERVAL_MINUTES
+from app.services.email_buzon_service import EMAIL_CLEANUP_SCHEDULER_TICK_MINUTES
 
 # Variables globales para el scheduler
 _scheduler = None
@@ -149,9 +149,11 @@ def start_scheduler_if_needed():
                 _scheduler.add_job(
                     func=scheduled_email_buzon_cleanup_tick_job,
                     trigger='interval',
-                    minutes=EMAIL_CLEANUP_SCHEDULER_INTERVAL_MINUTES,
+                    minutes=EMAIL_CLEANUP_SCHEDULER_TICK_MINUTES,
                     id='email_buzon_scheduled_cleanup_tick',
                     replace_existing=True,
+                    max_instances=1,
+                    misfire_grace_time=120,
                     next_run_time=datetime.now(timezone.utc) + timedelta(seconds=45),
                 )
 
@@ -994,7 +996,9 @@ def scheduled_email_buzon_cleanup_tick_job():
         try:
             from app.services.email_buzon_service import run_scheduled_email_cleanups_for_colombia_clock
 
-            run_scheduled_email_cleanups_for_colombia_clock()
+            n = run_scheduled_email_cleanups_for_colombia_clock()
+            if n:
+                app.logger.info("Buzón email: limpieza programada eliminó %s correos", n)
         except Exception as e:
             db.session.rollback()
             app.logger.warning("Buzón email: error en limpieza programada (tick): %s", e)
@@ -1271,9 +1275,11 @@ def main():
         scheduler.add_job(
             func=scheduled_email_buzon_cleanup_tick_job,
             trigger='interval',
-            minutes=EMAIL_CLEANUP_SCHEDULER_INTERVAL_MINUTES,
+            minutes=EMAIL_CLEANUP_SCHEDULER_TICK_MINUTES,
             id='email_buzon_scheduled_cleanup_tick',
             replace_existing=True,
+            max_instances=1,
+            misfire_grace_time=120,
             next_run_time=datetime.now(timezone.utc) + timedelta(seconds=45),
         )
 

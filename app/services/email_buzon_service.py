@@ -2,7 +2,7 @@
 
 import logging
 
-from sqlalchemy import func, or_
+from sqlalchemy import delete, func, or_
 
 from app.extensions import db
 from app.models import EmailBuzonServer, ReceivedEmail, EmailTag
@@ -13,9 +13,13 @@ from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
 
-# Intervalo del job en run.py y ancho de la ventana de disparo (deben coincidir).
-# La limpieza se ejecuta si "ahora" (Colombia) está entre la hora configurada y esa hora + N minutos.
+# Ventana de disparo (Colombia): [hora de la regla, hora + N minutos).
+# El tick del scheduler debe ser más frecuente que esta ventana para no saltar el hueco.
 EMAIL_CLEANUP_SCHEDULER_INTERVAL_MINUTES = 5
+EMAIL_CLEANUP_SCHEDULER_TICK_MINUTES = 1
+CLEANUP_DELETE_CHUNK = 500
+# Evita repetir la misma regla cada tick mientras dura la ventana (p. ej. 5 min).
+_cleanup_fired_slots = {}
 
 # Lista de correos (admin buzón): tamaño por defecto y opciones tipo Gmail
 BUZON_LIST_PER_PAGE_DEFAULT = 100
@@ -464,15 +468,7 @@ def cascade_delete_received_emails_for_forwarding(forwarding):
                     ).all()
                 )
 
-    count = 0
-    for email in to_delete:
-        try:
-            email.tags.clear()
-        except Exception:
-            pass
-        db.session.delete(email)
-        count += 1
-    return count
+    return _delete_received_email_ids([e.id for e in to_delete], commit=False)
 
 
 def get_received_emails(limit=100, processed=None, tag_id=None):
@@ -650,91 +646,93 @@ def get_tag_email_counts_non_deleted():
 
 def permanently_delete_email(email_id):
     """Elimina permanentemente un email de la base de datos"""
-    email = ReceivedEmail.query.get_or_404(email_id)
-    db.session.delete(email)
-    db.session.commit()
+    _delete_received_email_ids([email_id], commit=True)
     return True
 
 def cleanup_old_trash_emails(days=30):
     """Elimina permanentemente emails en papelera más antiguos que X días"""
     cutoff_date = datetime.utcnow() - timedelta(days=days)
-    old_trash_emails = ReceivedEmail.query.filter(
-        ReceivedEmail.deleted == True,
-        ReceivedEmail.deleted_at < cutoff_date
-    ).all()
-    
-    count = 0
-    for email in old_trash_emails:
-        db.session.delete(email)
-        count += 1
-    
-    db.session.commit()
-    return count
+    ids = [
+        i for (i,) in ReceivedEmail.query.filter(
+            ReceivedEmail.deleted.is_(True),
+            ReceivedEmail.deleted_at < cutoff_date,
+        ).with_entities(ReceivedEmail.id).all()
+    ]
+    return _delete_received_email_ids(ids, commit=True)
 
 def cleanup_all_trash_emails():
     """Elimina permanentemente TODOS los emails en papelera"""
-    all_trash_emails = ReceivedEmail.query.filter(
-        ReceivedEmail.deleted == True
-    ).all()
-    
-    count = 0
-    for email in all_trash_emails:
-        db.session.delete(email)
-        count += 1
-    
-    db.session.commit()
-    return count
+    ids = [
+        i for (i,) in ReceivedEmail.query.filter(
+            ReceivedEmail.deleted.is_(True),
+        ).with_entities(ReceivedEmail.id).all()
+    ]
+    return _delete_received_email_ids(ids, commit=True)
+
+
+def _delete_received_email_ids(ids, commit=True):
+    """
+    Borra correos por id: primero la tabla de unión email_tags (cascada de etiquetas),
+    luego received_emails en lotes. No carga el cuerpo del mensaje.
+    """
+    unique = []
+    seen = set()
+    for i in ids:
+        if i in seen or i is None:
+            continue
+        seen.add(i)
+        unique.append(i)
+    if not unique:
+        return 0
+
+    total = 0
+    for start in range(0, len(unique), CLEANUP_DELETE_CHUNK):
+        chunk = unique[start:start + CLEANUP_DELETE_CHUNK]
+        db.session.execute(delete(email_tags).where(email_tags.c.email_id.in_(chunk)))
+        n = (
+            ReceivedEmail.query.filter(ReceivedEmail.id.in_(chunk))
+            .delete(synchronize_session=False)
+        )
+        total += n or 0
+        if commit:
+            db.session.commit()
+    return total
 
 
 def _delete_received_emails_bulk(emails):
-    """
-    Elimina correos de la BD y limpia etiquetas (tabla de unión) antes de borrar cada fila.
-    Retorna cantidad eliminada.
-    """
-    count = 0
-    for email in emails:
-        try:
-            email.tags.clear()
-        except Exception:
-            pass
-        db.session.delete(email)
-        count += 1
-    if count:
-        db.session.commit()
-    return count
+    """Compat: elimina instancias ORM (usa ids y cascada de etiquetas)."""
+    return _delete_received_email_ids([getattr(e, 'id', e) for e in emails], commit=True)
 
 
-def _emails_for_cleanup_key(key):
-    """Correos que pertenecen a una carpeta de la limpieza automática."""
+def _ids_for_cleanup_key(key):
+    """Ids de correos de una carpeta de la limpieza automática (sin cargar cuerpos)."""
+    q = None
     if key == "inbox":
-        return ReceivedEmail.query.filter(
+        q = ReceivedEmail.query.filter(
             ReceivedEmail.deleted.is_(False),
             ~ReceivedEmail.tags.any(),
-        ).all()
-    if key == "trash":
-        return ReceivedEmail.query.filter(ReceivedEmail.deleted.is_(True)).all()
-    if key == "spam":
+        )
+    elif key == "trash":
+        q = ReceivedEmail.query.filter(ReceivedEmail.deleted.is_(True))
+    elif key == "spam":
         spam_tag = EmailTag.query.filter(func.lower(EmailTag.name) == "spam").first()
         if not spam_tag:
             return []
-        return (
+        q = (
             ReceivedEmail.query.join(ReceivedEmail.tags)
             .filter(EmailTag.id == spam_tag.id, ReceivedEmail.deleted.is_(False))
-            .all()
         )
-    if isinstance(key, str) and key.startswith("tag:"):
+    elif isinstance(key, str) and key.startswith("tag:"):
         try:
             tag_id = int(key.split(":", 1)[1])
         except ValueError:
             return []
         if not EmailTag.query.get(tag_id):
             return []
-        return (
-            ReceivedEmail.query.join(ReceivedEmail.tags)
-            .filter(EmailTag.id == tag_id)
-            .all()
-        )
-    return []
+        q = ReceivedEmail.query.join(ReceivedEmail.tags).filter(EmailTag.id == tag_id)
+    if q is None:
+        return []
+    return [i for (i,) in q.with_entities(ReceivedEmail.id).distinct().all()]
 
 
 def run_scheduled_email_cleanups_for_colombia_clock():
@@ -742,14 +740,13 @@ def run_scheduled_email_cleanups_for_colombia_clock():
     Ejecuta las reglas EmailCleanup activas cuando la hora Colombia cae en la ventana configurada.
 
     Ventana: desde la hora guardada (HH:MM) hasta esa hora + EMAIL_CLEANUP_SCHEDULER_INTERVAL_MINUTES.
-    El job en run.py debe dispararse con ese mismo intervalo (p. ej. cada 5 min); no hace falta coincidir
-    al minuto exacto.
+    El tick en run.py es más frecuente (EMAIL_CLEANUP_SCHEDULER_TICK_MINUTES) para no saltar la ventana.
 
     - inbox: correos no eliminados y sin etiquetas (misma lógica que vista Recibidos).
     - trash: todos los correos en papelera (borrado permanente).
     - spam: correos con la etiqueta spam.
     - tag:<id>: correos de esa etiqueta (borrado permanente).
-    Una regla puede incluir varias carpetas; se borran todas en la misma hora.
+    Una regla puede incluir varias carpetas; se borran todas en la misma hora (cascada etiquetas).
     """
     from app.models.email_cleanup import EmailCleanup
     from app.utils.timezone import get_colombia_now
@@ -762,15 +759,26 @@ def run_scheduled_email_cleanups_for_colombia_clock():
 
     for rule in cleanups:
         t = rule.time
-        if not _cleanup_rule_fires_in_window(now, t, window):
+        if not t or not _cleanup_rule_fires_in_window(now, t, window):
             continue
 
-        keys = rule.folder_keys()
-        to_delete = {}
-        for key in keys:
-            for email in _emails_for_cleanup_key(key):
-                to_delete[email.id] = email
-        total += _delete_received_emails_bulk(list(to_delete.values()))
+        slot_key = '%s %02d:%02d' % (now.date().isoformat(), int(t.hour), int(t.minute))
+        if _cleanup_fired_slots.get(rule.id) == slot_key:
+            continue
+
+        ids = []
+        for key in rule.folder_keys():
+            ids.extend(_ids_for_cleanup_key(key))
+        deleted = _delete_received_email_ids(ids, commit=True)
+        _cleanup_fired_slots[rule.id] = slot_key
+        total += deleted
+        if deleted:
+            logger.info(
+                "Limpieza automática %s %s: %s correos",
+                rule.id,
+                rule.get_folder_name(),
+                deleted,
+            )
 
     try:
         from app.services.email_filter_service import purge_orphan_email_filters

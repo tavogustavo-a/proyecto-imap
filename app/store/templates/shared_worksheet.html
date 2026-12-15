@@ -23,7 +23,7 @@
     <!-- CSS exactamente igual que el admin work_sheets.html -->
     <link rel="icon" href="{{ url_for('static', filename='images/favicon.svg') }}?v=20241220" type="image/svg+xml">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-    <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261022-crear-modal">
+    <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}?v=20261215-hojas-bugs">
     <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
     
 
@@ -174,6 +174,6 @@
     <div hidden class="shared-worksheet-embedded-json" data-shared-worksheet-data="{{ {'id': worksheet.id, 'title': worksheet.title, 'fields': worksheet.fields, 'data': data, 'dataTotal': data|length, 'formato': formato, 'last_edit_time': last_edit_time|default(none)} | tojson | e }}"></div>
     
     <!-- Scripts necesarios -->
-    <script src="{{ url_for('store_bp.static', filename='js/admin_work_sheets.js') }}?v=20261208-dividir-x-roja" defer></script>
+    <script src="{{ url_for('store_bp.static', filename='js/admin_work_sheets.js') }}?v=20261215-copy-unicos" defer></script>
 </body>
 </html> 

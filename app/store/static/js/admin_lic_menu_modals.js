@@ -9,12 +9,15 @@
   function ensureCss() {
     if (!storeCss) return;
     var wanted = storeCss.split('?')[0];
-    var already = false;
+    var found = null;
     document.querySelectorAll('link[rel="stylesheet"]').forEach(function (link) {
       var href = link.getAttribute('href') || '';
-      if (href.split('?')[0] === wanted) already = true;
+      if (href.split('?')[0] === wanted) found = link;
     });
-    if (already) return;
+    if (found) {
+      if (found.getAttribute('href') !== storeCss) found.setAttribute('href', storeCss);
+      return;
+    }
     var link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = storeCss;
@@ -61,22 +64,15 @@
 
   document.addEventListener('click', function (event) {
     var saldoBtn = event.target.closest ? event.target.closest('#btnSaldoClientes') : null;
-    var prodBtn = event.target.closest ? event.target.closest('#btnGestionarProductos') : null;
-    var btn = saldoBtn || prodBtn;
-    if (!btn) return;
+    if (!saldoBtn) return;
     event.preventDefault();
     event.stopPropagation();
     if (window.__adminLicModalOpening) return;
     window.__adminLicModalOpening = true;
-    closeOpenMenu(btn);
+    closeOpenMenu(saldoBtn);
     ensureCss();
     ensureJs().then(function () {
-      if (saldoBtn) {
-        return window.showSaldoClientesModal();
-      }
-      return window.loadLicenses({ skipGridRender: true, skipDaysRefresh: true }).then(function () {
-        window.showGestionarProductosModal();
-      });
+      return window.showSaldoClientesModal();
     }).catch(function () {
       window.alert('No se pudo abrir el modal.');
     }).finally(function () {

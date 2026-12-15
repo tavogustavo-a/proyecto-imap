@@ -84,6 +84,34 @@
   border-top: 1px solid #e2e8f0;
 }
 
+.admin-lic-proveedor-ventas-info-modal.admin-lic-bulk-info-modal .admin-lic-bulk-info-modal__panel {
+  background: #111111;
+  border: 1px solid #2a2a2a;
+  box-shadow: 0 0.5rem 1.75rem rgba(0, 0, 0, 0.55);
+  color: #e5e7eb;
+}
+.admin-lic-proveedor-ventas-info-modal .admin-lic-bulk-info-modal__title {
+  color: #f8fafc;
+}
+.admin-lic-proveedor-ventas-info-modal .admin-lic-bulk-info-modal__title .fa-info-circle {
+  color: #60a5fa;
+}
+.admin-lic-proveedor-ventas-info-modal .admin-lic-bulk-info-modal__close {
+  color: #d1d5db;
+}
+.admin-lic-proveedor-ventas-info-modal .admin-lic-bulk-info-modal__close:hover {
+  color: #ffffff;
+}
+.admin-lic-proveedor-ventas-info-modal .admin-lic-bulk-info-modal__body {
+  color: #d1d5db;
+}
+.admin-lic-proveedor-ventas-info-modal .admin-lic-bulk-info-modal__text strong {
+  color: #f8fafc;
+}
+.admin-lic-proveedor-ventas-info-modal .admin-lic-bulk-info-modal__footer {
+  border-top-color: #2a2a2a;
+}
+
 .admin-lic-proveedor-ventas-modal {
   position: fixed;
   inset: 0;
@@ -411,4 +439,35 @@
 }
 .admin-lic-proveedor-ventas-day__muted {
   color: #64748b;
+}
+
+.admin-lic-proveedor-ventas-modal.is-inline {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  padding: 0;
+  overscroll-behavior: auto;
+}
+.admin-lic-proveedor-ventas-modal.is-inline[hidden] {
+  display: block !important;
+}
+.admin-lic-proveedor-ventas-modal.is-inline .admin-lic-proveedor-ventas-modal__backdrop,
+.admin-lic-proveedor-ventas-modal.is-inline .admin-lic-proveedor-ventas-modal__head,
+.admin-lic-proveedor-ventas-modal.is-inline .admin-lic-proveedor-ventas-modal__close {
+  display: none !important;
+}
+.admin-lic-proveedor-ventas-modal.is-inline .admin-lic-proveedor-ventas-modal__panel {
+  width: 100%;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0.15rem 0 0;
+}
+.admin-lic-proveedor-ventas-modal.is-inline .admin-lic-proveedor-ventas-modal__list-scroll {
+  max-height: none;
+  overflow: visible;
 }

@@ -1171,6 +1171,12 @@ function setupAdminLicInteractionScrollGuard() {
 
 // Inicialización
 document.addEventListener('DOMContentLoaded', function() {
+    if (document.getElementById('gestionarProductosPage')) {
+        if (typeof bootGestionarProductosPage === 'function') {
+            bootGestionarProductosPage();
+        }
+        return;
+    }
     // Asegurar que la página quede en la parte superior al cargar
     window.scrollTo(0, 0);
 
@@ -27220,7 +27226,8 @@ function adminLicenseDayRenewalConfirmShow(step) {
  * Renovación automática del día (Colombia): cobros + mover vencidas.
  * Requiere dos confirmaciones (modal alto) antes de llamar al API.
  */
-async function adminLicenseRunDayRenewalManual(btnEl) {
+async function adminLicenseRunDayRenewalManual(btnEl, opts) {
+    opts = opts || {};
     const url =
         (btnEl && btnEl.getAttribute('data-renewal-url')) ||
         '/tienda/api/admin/licenses/run-day-renewal';
@@ -27229,9 +27236,11 @@ async function adminLicenseRunDayRenewalManual(btnEl) {
         _licenseDayRenewalConfirmReturnFocus = btnEl;
     }
 
-    const ok1 = await adminLicenseDayRenewalConfirmShow(1);
-    if (!ok1) {
-        return;
+    if (!opts.skipStep1) {
+        const ok1 = await adminLicenseDayRenewalConfirmShow(1);
+        if (!ok1) {
+            return;
+        }
     }
     const ok2 = await adminLicenseDayRenewalConfirmShow(2);
     if (!ok2) {
@@ -27394,7 +27403,7 @@ function updateArchivedCount(count) {
 document.addEventListener('DOMContentLoaded', function() {
     // Botón de gestionar productos
     const btnGestionarProductos = document.getElementById('btnGestionarProductos');
-    if (btnGestionarProductos) {
+    if (btnGestionarProductos && String(btnGestionarProductos.tagName || '').toUpperCase() === 'BUTTON') {
         btnGestionarProductos.addEventListener('click', function() {
             showGestionarProductosModal();
         });
@@ -27458,19 +27467,19 @@ function handleAdminLicenciasMenuDeepLink() {
         if (open === 'historial') {
             window.location.href = '/tienda/historial_compras#purchaseHistoryLicenciasSection';
             return;
-        } else if (open === 'gestionar-productos' && typeof showGestionarProductosModal === 'function') {
-            showGestionarProductosModal();
+        } else if (open === 'gestionar-productos') {
+            window.location.href = '/tienda/admin/gestionar-productos';
+            return;
         } else if (open === 'saldo-clientes' && typeof showSaldoClientesModal === 'function') {
             void showSaldoClientesModal();
-        } else if (open === 'notificaciones' && typeof showAdminLicenciasNotificacionesModal === 'function') {
-            showAdminLicenciasNotificacionesModal();
+        } else if (open === 'notificaciones') {
+            window.location.href = '/tienda/admin/gestionar-productos#avisos';
+            return;
         } else if (open === 'proveedores-ventas' && typeof adminLicProveedorVentasOpenModal === 'function') {
             adminLicProveedorVentasOpenModal();
         } else if (open === 'renovar-dia') {
-            const renewBtn = document.getElementById('btnEjecutarRenovacionDia');
-            if (renewBtn && typeof adminLicenseRunDayRenewalManual === 'function') {
-                void adminLicenseRunDayRenewalManual(renewBtn);
-            }
+            window.location.href = '/tienda/admin/gestionar-productos#renovar-dia';
+            return;
         } else if (open === 'agregar-licencia' && typeof showAddLicenseModal === 'function') {
             void showAddLicenseModal();
         }
@@ -27569,123 +27578,212 @@ function licenseRenewCustomerAccountUiChecked(license) {
     return false;
 }
 
-// Mostrar modal de gestionar productos
-function showGestionarProductosModal() {
-    // Filtrar solo licencias activas y excluir la pseudo-licencia "Todos"
-    const activeLicenses = licenses.filter(license => {
-        if (license.isAggregate || license.id === 0 || license.product_name === 'Todos') return false;
-        return window.IS_ARCHIVED_MODE ? true : license.enabled;
-    });
-    
-    if (activeLicenses.length === 0) {
-        showError(window.IS_ARCHIVED_MODE ? 'No hay productos archivados para gestionar' : 'No hay productos para gestionar');
-        return;
+function closeAdminGpPromptModal() {
+    const el = document.getElementById('adminGpPromptModal');
+    if (el) el.remove();
+}
+
+function adminGpPromptModal(opts) {
+    opts = opts || {};
+    closeAdminGpPromptModal();
+    const html =
+        '<div class="modal-overlay admin-gp-prompt-overlay" id="adminGpPromptModal">' +
+        '<div class="admin-gp-prompt-panel" role="dialog" aria-modal="true" aria-labelledby="adminGpPromptTitle">' +
+        '<button type="button" class="admin-gp-prompt-close" aria-label="Cerrar">&times;</button>' +
+        '<h4 id="adminGpPromptTitle" class="admin-gp-prompt-title"></h4>' +
+        '<p class="admin-gp-prompt-hint"></p>' +
+        (opts.bodyHtml || '') +
+        '<div class="admin-gp-prompt-actions">' +
+        '<button type="button" class="btn-panel admin-gp-prompt-cancel">Cancelar</button>' +
+        '<button type="button" class="btn-panel btn-green admin-gp-prompt-ok">' +
+        (opts.okLabel ? String(opts.okLabel) : 'Confirmar') +
+        '</button>' +
+        '</div></div></div>';
+    document.body.insertAdjacentHTML('beforeend', html);
+    const overlay = document.getElementById('adminGpPromptModal');
+    const titleEl = overlay.querySelector('#adminGpPromptTitle');
+    const hintEl = overlay.querySelector('.admin-gp-prompt-hint');
+    if (titleEl) titleEl.textContent = opts.title || '';
+    if (hintEl) {
+        hintEl.textContent = opts.hint || '';
+        hintEl.hidden = !opts.hint;
     }
-    
-    // Ordenar por posición
-    const sortedLicenses = [...activeLicenses].sort((a, b) => a.position - b.position);
-    
-    const title = window.IS_ARCHIVED_MODE ? 'Gestionar Productos Archivados' : 'Gestionar Productos';
-    const actionBtn = window.IS_ARCHIVED_MODE 
-        ? `<button type="button" class="gestion-productos-btn" data-action="restore-product-from-modal" data-license-id="\${license.id}" title="Desarchivar producto">
-               <i class="fas fa-undo"></i> Restaurar
-           </button>`
-        : `<button type="button" class="gestion-productos-btn-archive" data-action="archive-product-from-modal" data-license-id="\${license.id}" title="Archivar producto">
-               <i class="fas fa-archive"></i>
-           </button>`;
-    
-    // Crear HTML del modal
-    const modalHtml = `
-        <div class="modal-overlay" id="gestionarProductosModal">
-            <div class="gestion-productos-modal-inner" role="dialog" aria-modal="true" aria-labelledby="gestionProductosTitulo">
-                <div class="gestion-productos-modal-content">
-                    <div class="gestion-productos-modal-header">
-                        <h3 id="gestionProductosTitulo"><i class="fas fa-list"></i> ${title}</h3>
-                        <button type="button" class="gestion-productos-modal-close" aria-label="Cerrar">&times;</button>
-                    </div>
-                    <div class="gestion-productos-search-wrap">
-                        <label class="sr-only" for="gestionProductosSearchInput">Buscar producto</label>
-                        <input type="search" id="gestionProductosSearchInput" class="gestion-productos-search-input" placeholder="Buscar producto…" autocomplete="off" spellcheck="false" aria-label="Buscar producto en la lista" />
-                    </div>
-                    <p class="gestion-productos-search-empty" hidden role="status">No hay productos que coincidan con la búsqueda.</p>
-                    <div class="gestion-productos-list" id="productosList">
-                        ${sortedLicenses.map((license) => {
-                            const name = escapeHtml(license.product_name || 'Producto');
-                            const searchName = escapeHtml(
-                                gestionProductosNormalizeSearchQuery(license.product_name || 'Producto')
-                            );
-                            return `
-                            <div class="producto-item gestion-productos-item" data-license-id="${license.id}" data-search-name="${searchName}">
-                                <div class="gestion-productos-item-name">
-                                    <strong title="${name}">${name}</strong>
-                                </div>
-                                <div class="gestion-productos-item-actions">
-                                    <label class="gestion-productos-mes-a-mes" title="Renovación mes a mes: si lo activas, se oculta el bloc Vencidas en la cuadrícula. Lo que ya guardaste en Vencidas no se borra; al desmarcar, vuelve a verse. Solo se elimina si tú borras el contenido en ese bloc.">
-                                        <span class="gestion-productos-mes-icon" aria-hidden="true"><i class="fas fa-calendar-alt"></i></span>
-                                        <input type="checkbox" class="gestion-productos-mes-checkbox" data-license-id="${license.id}" aria-label="Mes a mes: oculta Vencidas sin borrar lo guardado; desmarcar lo vuelve a mostrar" ${licenseMonthToMonthUiChecked(license) ? 'checked' : ''} />
-                                    </label>
-                                    <label class="gestion-productos-reservar" title="Permite reservar en la tienda pública solo cuando el producto tenga 0 existencias. Si hay stock, el cliente usa «Añadir». «Reservar otro día» se configura por usuario en Gestión de permisos.">
-                                        <span class="gestion-productos-reservar-text">Reservar</span>
-                                        <input type="checkbox" class="gestion-productos-reservar-checkbox" data-license-id="${license.id}" aria-label="Permitir reservas en tienda cuando esté agotado" ${licenseAllowReservationUiChecked(license) ? 'checked' : ''} />
-                                    </label>
-                                    <label class="gestion-productos-renovar-cuenta" title="En la tienda pública no se vende inventario: el cliente envía su correo y contraseña para que ustedes enlacen o renueven la cuenta.">
-                                        <span class="gestion-productos-renovar-cuenta-icon" aria-hidden="true"><i class="fas fa-user-check"></i></span>
-                                        <span class="gestion-productos-renovar-cuenta-text">Renovar su cuenta</span>
-                                        <input type="checkbox" class="gestion-productos-renovar-cuenta-checkbox" data-license-id="${license.id}" aria-label="Permitir renovar con cuenta del cliente en tienda" ${licenseRenewCustomerAccountUiChecked(license) ? 'checked' : ''} />
-                                    </label>
-                                    <button type="button" class="gestion-productos-btn" data-action="change-product-position" data-license-id="${license.id}" title="Cambiar posición">
-                                        Pos. <span class="gestion-productos-position-span">${license.position}</span>
-                                    </button>
-                                    <button type="button" class="gestion-productos-btn gestion-productos-btn--term" data-action="change-product-term" data-license-id="${license.id}" title="Duración de la licencia (contador de días hasta vencer)">
-                                        <span class="gestion-productos-term-label">${licenseTermUiLabel(license)}</span>
-                                    </button>
-                                    <button type="button" class="gestion-productos-btn" data-action="change-product-warranty" data-license-id="${license.id}" title="Cambiar reserva de garantía (gar.: cuentas no vendibles)">
-                                        gar. <span class="gestion-productos-position-span">${licenseWarrantyDaysUi(license)}</span>
-                                    </button>
-                                    ${actionBtn.replace(/\$\{license\.id\}/g, license.id)}
-                                </div>
-                            </div>
-                        `;
-                        }).join('')}
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
-    
-    // Insertar modal en el DOM
-    document.body.insertAdjacentHTML('beforeend', modalHtml);
-    
-    const modalOverlay = document.getElementById('gestionarProductosModal');
-    modalOverlay.addEventListener('click', function(e) {
-        if (e.target === modalOverlay) {
-            closeGestionarProductosModal();
+    if (typeof opts.setup === 'function') {
+        try {
+            opts.setup(overlay);
+        } catch (_e) {}
+    }
+    return new Promise(function (resolve) {
+        let settled = false;
+        function done(val) {
+            if (settled) return;
+            settled = true;
+            closeAdminGpPromptModal();
+            resolve(val);
+        }
+        overlay.addEventListener('click', function (e) {
+            if (e.target === overlay) done(null);
+        });
+        const btnClose = overlay.querySelector('.admin-gp-prompt-close');
+        if (btnClose) btnClose.addEventListener('click', function () { done(null); });
+        const btnCancel = overlay.querySelector('.admin-gp-prompt-cancel');
+        if (btnCancel) btnCancel.addEventListener('click', function () { done(null); });
+        const btnOk = overlay.querySelector('.admin-gp-prompt-ok');
+        if (btnOk) {
+            btnOk.addEventListener('click', function () {
+                if (typeof opts.getValue === 'function') {
+                    const r = opts.getValue(overlay);
+                    if (r && r.error) {
+                        showError(r.error);
+                        return;
+                    }
+                    done(r && Object.prototype.hasOwnProperty.call(r, 'value') ? r.value : true);
+                    return;
+                }
+                done(true);
+            });
+        }
+        overlay.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                done(null);
+            }
+            if (ev.key === 'Enter' && ev.target && ev.target.tagName !== 'BUTTON' && ev.target.tagName !== 'TEXTAREA') {
+                ev.preventDefault();
+                if (btnOk) btnOk.click();
+            }
+        });
+        const focusEl = overlay.querySelector('input, select, .admin-gp-prompt-ok');
+        if (focusEl) {
+            try {
+                focusEl.focus({ preventScroll: true });
+            } catch (_f) {
+                try { focusEl.focus(); } catch (_f2) {}
+            }
         }
     });
-    const btnClose = modalOverlay.querySelector('.gestion-productos-modal-close');
-    if (btnClose) {
-        btnClose.addEventListener('click', function (e) {
-            e.stopPropagation();
-            closeGestionarProductosModal();
+}
+
+function collectGestionarProductosLicenses() {
+    const src = Array.isArray(licenses) ? licenses : [];
+    return src
+        .filter(function (license) {
+            if (!license || license.isAggregate || license.id === 0 || license.product_name === 'Todos') {
+                return false;
+            }
+            return window.IS_ARCHIVED_MODE ? true : license.enabled;
+        })
+        .sort(function (a, b) {
+            return (a.position || 0) - (b.position || 0);
         });
-    }
+}
 
-    if (typeof gestionProductosWireSearch === 'function') {
-        gestionProductosWireSearch(modalOverlay);
-    }
+function gestionProductosEmptyRowHtml(msg) {
+    return (
+        '<tr class="gestion-productos-empty-row"><td colspan="8" class="text-center">' +
+        (msg || 'No hay productos para gestionar') +
+        '</td></tr>'
+    );
+}
 
-    const productosList = document.getElementById('productosList');
-    if (productosList) {
-        productosList.addEventListener('change', function (e) {
-            const t = e.target;
-            if (!t || !t.classList) return;
-            const isMes = t.classList.contains('gestion-productos-mes-checkbox');
-            const isReservar = t.classList.contains('gestion-productos-reservar-checkbox');
-            const isRenovarCuenta = t.classList.contains('gestion-productos-renovar-cuenta-checkbox');
-            if (!isMes && !isReservar && !isRenovarCuenta) return;
-            const id = parseInt(t.getAttribute('data-license-id'), 10);
-            if (!Number.isFinite(id)) return;
-            const checked = !!t.checked;
+function buildGestionarProductoItemHtml(license) {
+    const name = escapeHtml(license.product_name || 'Producto');
+    const searchName = escapeHtml(
+        typeof gestionProductosNormalizeSearchQuery === 'function'
+            ? gestionProductosNormalizeSearchQuery(license.product_name || 'Producto')
+            : String(license.product_name || 'Producto')
+    );
+    const actionBtn = window.IS_ARCHIVED_MODE
+        ? '<button type="button" class="action-btn action-blue gp-archive-icon-btn" data-action="restore-product-from-modal" data-license-id="' +
+          license.id +
+          '" title="Desarchivar producto" aria-label="Desarchivar producto"><i class="fas fa-undo" aria-hidden="true"></i></button>'
+        : '<button type="button" class="action-btn action-red gp-archive-icon-btn" data-action="archive-product-from-modal" data-license-id="' +
+          license.id +
+          '" title="Archivar producto" aria-label="Archivar producto"><i class="fas fa-archive" aria-hidden="true"></i></button>';
+    return (
+        '<tr class="producto-item gestion-productos-item" data-license-id="' +
+        license.id +
+        '" data-search-name="' +
+        searchName +
+        '">' +
+        '<td class="name-col"><span class="product-name-clamp gestion-productos-item-name" title="' +
+        name +
+        '"><strong>' +
+        name +
+        '</strong></span></td>' +
+        '<td class="gp-check-col">' +
+        '<label class="gestion-productos-reservar" title="Permite reservar en la tienda pública solo cuando el producto tenga 0 existencias. Si hay stock, el cliente usa «Añadir». «Reservar otro día» se configura por usuario en Gestión de permisos.">' +
+        '<input type="checkbox" class="gestion-productos-reservar-checkbox" data-license-id="' +
+        license.id +
+        '" aria-label="Permitir reservas en tienda cuando esté agotado"' +
+        (licenseAllowReservationUiChecked(license) ? ' checked' : '') +
+        ' /></label></td>' +
+        '<td class="gp-check-col">' +
+        '<label class="gestion-productos-renovar-cuenta" title="En la tienda pública no se vende inventario: el cliente envía su correo y contraseña para que ustedes enlacen o renueven la cuenta.">' +
+        '<input type="checkbox" class="gestion-productos-renovar-cuenta-checkbox" data-license-id="' +
+        license.id +
+        '" aria-label="Permitir renovar con cuenta del cliente en tienda"' +
+        (licenseRenewCustomerAccountUiChecked(license) ? ' checked' : '') +
+        ' /></label></td>' +
+        '<td class="gp-check-col">' +
+        '<label class="gestion-productos-mes-a-mes" title="Renovación mes a mes: si lo activas, se oculta el bloc Vencidas en la cuadrícula. Lo que ya guardaste en Vencidas no se borra; al desmarcar, vuelve a verse. Solo se elimina si tú borras el contenido en ese bloc.">' +
+        '<input type="checkbox" class="gestion-productos-mes-checkbox" data-license-id="' +
+        license.id +
+        '" aria-label="Renovación mes a mes: oculta Vencidas sin borrar lo guardado; desmarcar lo vuelve a mostrar"' +
+        (licenseMonthToMonthUiChecked(license) ? ' checked' : '') +
+        ' /></label></td>' +
+        '<td class="gp-num-col">' +
+        '<button type="button" class="gestion-productos-btn" data-action="change-product-position" data-license-id="' +
+        license.id +
+        '" title="Cambiar posición"><span class="gestion-productos-position-span">' +
+        license.position +
+        '</span></button></td>' +
+        '<td class="gp-num-col">' +
+        '<button type="button" class="gestion-productos-btn gestion-productos-btn--term" data-action="change-product-term" data-license-id="' +
+        license.id +
+        '" title="Duración de la licencia (contador de días hasta vencer)"><span class="gestion-productos-term-label">' +
+        licenseTermUiLabel(license) +
+        '</span></button></td>' +
+        '<td class="gp-num-col">' +
+        '<button type="button" class="gestion-productos-btn" data-action="change-product-warranty" data-license-id="' +
+        license.id +
+        '" title="Cambiar reserva de garantía (cuentas no vendibles)"><span class="gestion-productos-position-span">' +
+        licenseWarrantyDaysUi(license) +
+        '</span></button></td>' +
+        '<td class="actions-col"><div class="action-stack">' +
+        actionBtn +
+        '</div></td></tr>'
+    );
+}
+
+function fillGestionarProductosList(root) {
+    if (!root) return;
+    const listEl = root.querySelector('#productosList') || document.getElementById('productosList');
+    if (!listEl) return;
+    const items = collectGestionarProductosLicenses();
+    const titleEl = root.querySelector('#gestionProductosTitulo');
+    if (titleEl) {
+        titleEl.textContent = window.IS_ARCHIVED_MODE
+            ? 'Gestionar Productos Archivados'
+            : 'Gestionar productos';
+    }
+    if (!items.length) {
+        listEl.innerHTML = gestionProductosEmptyRowHtml(
+            window.IS_ARCHIVED_MODE
+                ? 'No hay productos archivados para gestionar'
+                : 'No hay productos para gestionar'
+        );
+        return;
+    }
+    listEl.innerHTML = items.map(buildGestionarProductoItemHtml).join('');
+    if (typeof gestionProductosFilterList === 'function') {
+        const input = root.querySelector('.gestion-productos-search-input');
+        const empty = root.querySelector('.gestion-productos-search-empty');
+        gestionProductosFilterList(listEl, input ? input.value : '', empty);
+    }
+}
+
+function gestionProductosApplyToggle(t, id, checked, isMes, isReservar, isRenovarCuenta) {
             const payload = isMes
                 ? { month_to_month: checked }
                 : isReservar
@@ -27789,9 +27887,180 @@ function showGestionarProductosModal() {
                               : 'No se pudo guardar renovar su cuenta.'
                     );
                 });
+}
+
+function gestionProductosWireListChange(root) {
+    const productosList = root.querySelector('#productosList') || document.getElementById('productosList');
+    if (!productosList || productosList.getAttribute('data-gp-change-wired') === '1') return;
+    productosList.setAttribute('data-gp-change-wired', '1');
+    productosList.addEventListener('change', function (e) {
+            const t = e.target;
+            if (!t || !t.classList) return;
+            const isMes = t.classList.contains('gestion-productos-mes-checkbox');
+            const isReservar = t.classList.contains('gestion-productos-reservar-checkbox');
+            const isRenovarCuenta = t.classList.contains('gestion-productos-renovar-cuenta-checkbox');
+            if (!isMes && !isReservar && !isRenovarCuenta) return;
+            const id = parseInt(t.getAttribute('data-license-id'), 10);
+            if (!Number.isFinite(id)) return;
+            const checked = !!t.checked;
+            if (isReservar || isRenovarCuenta || isMes) {
+                t.checked = !checked;
+                const lic = licenses.find(function (l) { return l.id === id; });
+                const pname = lic && lic.product_name ? String(lic.product_name) : 'este producto';
+                let title;
+                let hint;
+                if (isMes) {
+                    title = (checked ? 'Activar Renovar mes a mes' : 'Desactivar Renovar mes a mes') + ' — ' + pname;
+                    hint = checked
+                        ? '¿Seguro? En Licencias se oculta el bloc Vencidas (sin borrar lo guardado). Este producto queda en renovación mes a mes.'
+                        : '¿Seguro? Se desactiva mes a mes y el bloc Vencidas vuelve a verse si había contenido.';
+                } else if (isReservar) {
+                    title = (checked ? 'Activar Reservar' : 'Desactivar Reservar') + ' — ' + pname;
+                    hint = checked
+                        ? '¿Seguro? Permite reservar en la tienda pública solo cuando el producto tenga 0 existencias. Si hay stock, el cliente usa «Añadir».'
+                        : '¿Seguro? Se quitará la opción de reservar este producto en la tienda cuando esté agotado.';
+                } else {
+                    title = (checked ? 'Activar Renovar su cuenta' : 'Desactivar Renovar su cuenta') + ' — ' + pname;
+                    hint = checked
+                        ? '¿Seguro? En la tienda no se vende inventario: el cliente envía su correo y contraseña para que ustedes enlacen o renueven la cuenta.'
+                        : '¿Seguro? Se desactivará «Renovar su cuenta» para este producto en la tienda.';
+                }
+                void adminGpPromptModal({ title: title, hint: hint }).then(function (ok) {
+                    if (!ok) return;
+                    t.checked = checked;
+                    gestionProductosApplyToggle(t, id, checked, isMes, isReservar, isRenovarCuenta);
+                });
+                return;
+            }
+            gestionProductosApplyToggle(t, id, checked, isMes, isReservar, isRenovarCuenta);
+        });
+}
+
+function gestionProductosEnsureWired(root) {
+    if (!root) return;
+    if (root.getAttribute('data-gp-search-wired') !== '1') {
+        if (typeof gestionProductosWireSearch === 'function') {
+            gestionProductosWireSearch(root);
+        }
+        root.setAttribute('data-gp-search-wired', '1');
+    }
+    gestionProductosWireListChange(root);
+}
+
+function refreshGestionarProductosUi() {
+    const page = document.getElementById('gestionarProductosPage');
+    if (page) {
+        fillGestionarProductosList(page);
+        gestionProductosEnsureWired(page);
+        return;
+    }
+    const modal = document.getElementById('gestionarProductosModal');
+    if (modal) {
+        fillGestionarProductosList(modal);
+        gestionProductosEnsureWired(modal);
+        return;
+    }
+    showGestionarProductosModal();
+}
+
+function bootGestionarProductosPage() {
+    const page = document.getElementById('gestionarProductosPage');
+    if (!page) return;
+    const listEl = document.getElementById('productosList');
+    Promise.resolve(
+        typeof loadLicenses === 'function'
+            ? loadLicenses({ skipGridRender: true, skipDaysRefresh: true })
+            : null
+    )
+        .then(function () {
+            fillGestionarProductosList(page);
+            gestionProductosEnsureWired(page);
+            var avisos = document.getElementById('gestionarProductosAvisos');
+            if (avisos && typeof adminLicenciasWireNotifyPrefsModal === 'function') {
+                adminLicenciasWireNotifyPrefsModal(avisos);
+            }
+            if (avisos && String(window.location.hash || '').toLowerCase() === '#avisos') {
+                avisos.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            var renovarDia = document.getElementById('gestionarProductosRenovarDia');
+            var renovarBtn = document.getElementById('btnGestionarProductosRenovarDia');
+            if (renovarBtn && renovarBtn.getAttribute('data-gp-renew-wired') !== '1') {
+                renovarBtn.setAttribute('data-gp-renew-wired', '1');
+                renovarBtn.addEventListener('click', function () {
+                    void adminLicenseRunDayRenewalManual(renovarBtn, { skipStep1: true });
+                });
+            }
+            if (renovarDia && String(window.location.hash || '').toLowerCase() === '#renovar-dia') {
+                renovarDia.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        })
+        .catch(function () {
+            if (listEl) {
+                listEl.innerHTML = gestionProductosEmptyRowHtml('No se pudieron cargar los productos.');
+            }
+        });
+}
+
+function showGestionarProductosModal() {
+    const page = document.getElementById('gestionarProductosPage');
+    if (page) {
+        fillGestionarProductosList(page);
+        gestionProductosEnsureWired(page);
+        return;
+    }
+    if (!window.IS_ARCHIVED_MODE) {
+        window.location.href = '/tienda/admin/gestionar-productos';
+        return;
+    }
+
+    closeGestionarProductosModal();
+    const title = 'Gestionar Productos Archivados';
+    const modalHtml =
+        '<div class="modal-overlay" id="gestionarProductosModal">' +
+        '<div class="gestion-productos-modal-inner" role="dialog" aria-modal="true" aria-labelledby="gestionProductosTitulo">' +
+        '<div class="gestion-productos-modal-content">' +
+        '<div class="gestion-productos-modal-header">' +
+        '<h3 id="gestionProductosTitulo"><i class="fas fa-list"></i> ' +
+        title +
+        '</h3>' +
+        '<button type="button" class="gestion-productos-modal-close" aria-label="Cerrar">&times;</button>' +
+        '</div>' +
+        '<div class="d-flex flex-wrap align-items-center mb-1 productos-buscar-mostrar">' +
+        '<div class="search-container">' +
+        '<label class="sr-only" for="gestionProductosSearchInput">Buscar producto</label>' +
+        '<input type="search" id="gestionProductosSearchInput" class="gestion-productos-search-input" placeholder="Buscar producto..." autocomplete="off" spellcheck="false" aria-label="Buscar producto en la lista" />' +
+        '</div></div>' +
+        '<p class="gestion-productos-search-empty" hidden role="status">No hay productos que coincidan con la búsqueda.</p>' +
+        '<div class="table-wrapper-store">' +
+        '<table class="table mb-1" id="gestionar-productos-table">' +
+        '<thead><tr>' +
+        '<th class="name-col">Nombre</th><th>Reservar</th><th>Renovar su cuenta</th>' +
+        '<th class="gp-mes-col">Renovar<br>mes a<br>mes</th><th class="gp-pos-col">Pos</th><th>Periodo</th><th class="gp-gar-col">Gar.</th>' +
+        '<th class="actions-col">Archivo</th>' +
+        '</tr></thead>' +
+        '<tbody id="productosList" class="gestion-productos-list"></tbody>' +
+        '</table></div></div></div></div>';
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+    const modalOverlay = document.getElementById('gestionarProductosModal');
+    modalOverlay.addEventListener('click', function (e) {
+        if (e.target === modalOverlay) {
+            closeGestionarProductosModal();
+        }
+    });
+    const btnClose = modalOverlay.querySelector('.gestion-productos-modal-close');
+    if (btnClose) {
+        btnClose.addEventListener('click', function (e) {
+            e.stopPropagation();
+            closeGestionarProductosModal();
         });
     }
+    fillGestionarProductosList(modalOverlay);
+    gestionProductosEnsureWired(modalOverlay);
 }
+
+window.showGestionarProductosModal = showGestionarProductosModal;
+window.refreshGestionarProductosUi = refreshGestionarProductosUi;
 
 // Cerrar modal de gestionar productos
 function closeGestionarProductosModal() {
@@ -27804,6 +28073,10 @@ function closeGestionarProductosModal() {
 window.__saldoClientesListCache = window.__saldoClientesListCache || [];
 
 function closeSaldoClientesModal() {
+    if (typeof window.__saldoClientesAmountResolve === 'function') {
+        window.__saldoClientesAmountResolve(null);
+        window.__saldoClientesAmountResolve = null;
+    }
     const modal = document.getElementById('saldoClientesModal');
     if (modal) {
         modal.remove();
@@ -27815,28 +28088,38 @@ function closeSaldoClientesModal() {
 }
 
 function closeSaldoClientesInfoTip() {
-    const infoTip = document.getElementById('saldoClientesInfoTip');
+    const infoModal = document.getElementById('saldoClientesInfoModal');
     const btnInfo = document.getElementById('btnSaldoClientesInfo');
-    const modalContent = document.querySelector('#saldoClientesModal .gestion-productos-modal-content');
-    if (!infoTip || !btnInfo) return;
-    infoTip.classList.add('hidden');
-    btnInfo.setAttribute('aria-expanded', 'false');
-    if (modalContent) modalContent.classList.remove('saldo-clientes-info-open');
+    if (infoModal) {
+        infoModal.hidden = true;
+        infoModal.style.display = 'none';
+    }
+    if (btnInfo) btnInfo.setAttribute('aria-expanded', 'false');
 }
 
 function toggleSaldoClientesInfoTip() {
-    const infoTip = document.getElementById('saldoClientesInfoTip');
+    const infoModal = document.getElementById('saldoClientesInfoModal');
     const btnInfo = document.getElementById('btnSaldoClientesInfo');
-    const modalContent = document.querySelector('#saldoClientesModal .gestion-productos-modal-content');
-    if (!infoTip || !btnInfo) return;
-    const willOpen = infoTip.classList.contains('hidden');
+    if (!infoModal) return;
+    const willOpen = infoModal.hidden || infoModal.style.display === 'none';
     if (willOpen) {
-        infoTip.classList.remove('hidden');
-        btnInfo.setAttribute('aria-expanded', 'true');
-        if (modalContent) modalContent.classList.add('saldo-clientes-info-open');
+        infoModal.hidden = false;
+        infoModal.style.display = 'flex';
+        if (btnInfo) btnInfo.setAttribute('aria-expanded', 'true');
     } else {
         closeSaldoClientesInfoTip();
     }
+}
+
+function closeSaldoClientesAmountModal(value) {
+    const amountModal = document.getElementById('saldoClientesAmountModal');
+    if (amountModal) {
+        amountModal.hidden = true;
+        amountModal.style.display = 'none';
+    }
+    const resolve = window.__saldoClientesAmountResolve;
+    window.__saldoClientesAmountResolve = null;
+    if (typeof resolve === 'function') resolve(value == null ? null : value);
 }
 
 function adminSaldoClientesFormatMoneyNum(n) {
@@ -27935,35 +28218,68 @@ async function adminSaldoClientesReloadFromApi() {
     }
 }
 
-function adminSaldoClientesPromptAmount(title, opts) {
-    opts = opts || {};
-    const allowSigned = !!opts.allowSigned;
-    const raw =
-        typeof window.prompt === 'function' ? window.prompt(title, '') : null;
-    if (raw === null || raw === undefined) return null;
+function adminSaldoClientesParseAmount(raw, allowSigned) {
+    if (raw === null || raw === undefined) return { error: null, value: null };
     let t = String(raw).trim();
-    if (!t) return null;
-    // Solo dígitos con decimal opcional (coma o punto, máx. 2 cifras) y signo.
-    // Rechaza separadores de miles: "20.000" se interpretaba como 20 y se
-    // acreditaba/descontaba un monto equivocado en silencio.
+    if (!t) return { error: null, value: null };
     if (!/^[+-]?\d+(?:[.,]\d{1,2})?$/.test(t)) {
-        showError(
-            'Formato inválido. Escribe el monto sin separador de miles ' +
-            '(ej. 20000 o 1.50).'
-        );
-        return null;
+        return {
+            error:
+                'Formato inválido. Escribe el monto sin separador de miles ' +
+                '(ej. 20000 o 1.50).',
+            value: null
+        };
     }
     t = t.replace(',', '.');
     const x = Number(t);
     if (!Number.isFinite(x) || x === 0) {
-        showError('Indica un importe numérico distinto de cero.');
-        return null;
+        return { error: 'Indica un importe numérico distinto de cero.', value: null };
     }
     if (!allowSigned && x <= 0) {
-        showError('Indica un importe numérico mayor que cero.');
-        return null;
+        return { error: 'Indica un importe numérico mayor que cero.', value: null };
     }
-    return x;
+    return { error: null, value: x };
+}
+
+function adminSaldoClientesPromptAmount(opts) {
+    opts = opts || {};
+    const amountModal = document.getElementById('saldoClientesAmountModal');
+    const titleEl = document.getElementById('saldoClientesAmountTitle');
+    const userEl = document.getElementById('saldoClientesAmountUser');
+    const hintEl = document.getElementById('saldoClientesAmountHint');
+    const inputEl = document.getElementById('saldoClientesAmountInput');
+    if (!amountModal || !inputEl) {
+        return Promise.resolve(null);
+    }
+    closeSaldoClientesInfoTip();
+    if (typeof window.__saldoClientesAmountResolve === 'function') {
+        window.__saldoClientesAmountResolve(null);
+        window.__saldoClientesAmountResolve = null;
+    }
+    window.__saldoClientesAmountAllowSigned = !!opts.allowSigned;
+    const heading = opts.heading || 'Importe';
+    const name = opts.username ? String(opts.username).trim() : '';
+    if (titleEl) {
+        titleEl.textContent = name ? heading + ' - ' + name : heading;
+    }
+    if (userEl) {
+        userEl.textContent = '';
+        userEl.hidden = true;
+    }
+    if (hintEl) hintEl.textContent = opts.hint || '';
+    inputEl.value = '';
+    amountModal.hidden = false;
+    amountModal.style.display = 'flex';
+    try {
+        inputEl.focus({ preventScroll: true });
+    } catch (_) {
+        try {
+            inputEl.focus();
+        } catch (_2) {}
+    }
+    return new Promise(function (resolve) {
+        window.__saldoClientesAmountResolve = resolve;
+    });
 }
 
 async function adminSaldoClientesAdjust(userId, delta) {
@@ -28119,18 +28435,10 @@ async function showSaldoClientesModal() {
         '<div class="saldo-clientes-title-row">' +
         '<h3 id="saldoClientesTitulo"><i class="fas fa-balance-scale-right" aria-hidden="true"></i> Saldo clientes</h3>' +
         '<span class="saldo-clientes-info-wrap">' +
-        '<button type="button" class="saldo-clientes-info-btn" id="btnSaldoClientesInfo" aria-label="Información sobre el saldo de clientes" aria-expanded="false" aria-controls="saldoClientesInfoTip">' +
+        '<button type="button" class="saldo-clientes-info-btn" id="btnSaldoClientesInfo" aria-label="Información sobre el saldo de clientes" aria-expanded="false" aria-haspopup="dialog" aria-controls="saldoClientesInfoModal">' +
         '<i class="fas fa-info-circle" aria-hidden="true"></i>' +
         '</button>' +
         '</span>' +
-        '</div>' +
-        '<div id="saldoClientesInfoTip" class="saldo-clientes-info-tip hidden" role="tooltip">' +
-        '<p class="saldo-clientes-info-tip__lead">Prepago tienda (USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ') y deuda de licencias. Al <strong>sumar</strong>, el abono paga primero la deuda de licencias (cuenta más antigua → más nueva) y queda en el historial del cliente.</p>' +
-        '<ul class="saldo-clientes-info-tip__list">' +
-        '<li><strong>+ Sumar</strong> — abona al cliente: primero baja «Debe» de las cuentas (FIFO), luego acredita prepago.</li>' +
-        '<li><strong>− Restar</strong> — primero baja la deuda de licencias (FIFO); si no hay, descuenta prepago.</li>' +
-        '<li>Si el usuario no tiene USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' configurado, edítalo primero en Gestión de permisos.</li>' +
-        '</ul>' +
         '</div>' +
         '</div>' +
         '<div class="saldo-clientes-toolbar">' +
@@ -28149,25 +28457,67 @@ async function showSaldoClientesModal() {
         '</div>' +
         '</div>' +
         '</div>' +
+        '<div id="saldoClientesInfoModal" class="saldo-clientes-nested-overlay" hidden>' +
+        '<div class="saldo-clientes-nested-panel" role="dialog" aria-modal="true" aria-labelledby="saldoClientesInfoTitle">' +
+        '<button type="button" class="saldo-clientes-nested-close" id="btnCerrarSaldoClientesInfo" aria-label="Cerrar">&times;</button>' +
+        '<h4 id="saldoClientesInfoTitle">Información</h4>' +
+        '<div class="saldo-clientes-nested-body">' +
+        '<p class="saldo-clientes-info-tip__lead">Prepago tienda (USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ') y deuda de licencias. Al <strong>sumar</strong>, el abono paga primero la deuda de licencias (cuenta más antigua → más nueva) y queda en el historial del cliente.</p>' +
+        '<ul class="saldo-clientes-info-tip__list">' +
+        '<li><strong>+ Sumar</strong> — abona al cliente: primero baja «Debe» de las cuentas (FIFO), luego acredita prepago.</li>' +
+        '<li><strong>− Restar</strong> — primero baja la deuda de licencias (FIFO); si no hay, descuenta prepago.</li>' +
+        '<li>Si el usuario no tiene USD/' + ((window.copCurrencyLabel && window.copCurrencyLabel()) || 'COP') + ' configurado, edítalo primero en Gestión de permisos.</li>' +
+        '</ul>' +
+        '</div>' +
+        '</div>' +
+        '</div>' +
+        '<div id="saldoClientesAmountModal" class="saldo-clientes-nested-overlay" hidden>' +
+        '<div class="saldo-clientes-nested-panel" role="dialog" aria-modal="true" aria-labelledby="saldoClientesAmountTitle">' +
+        '<button type="button" class="saldo-clientes-nested-close" id="btnCerrarSaldoClientesAmount" aria-label="Cerrar">&times;</button>' +
+        '<h4 id="saldoClientesAmountTitle">Importe</h4>' +
+        '<p id="saldoClientesAmountUser" class="saldo-clientes-nested-user" hidden></p>' +
+        '<label for="saldoClientesAmountInput" class="sr-only">Importe</label>' +
+        '<input type="text" inputmode="decimal" id="saldoClientesAmountInput" class="saldo-clientes-nested-input" placeholder="0" autocomplete="off">' +
+        '<p id="saldoClientesAmountHint" class="saldo-clientes-nested-hint"></p>' +
+        '<div class="saldo-clientes-nested-actions">' +
+        '<button type="button" class="btn-panel btn-red" id="btnCancelarSaldoClientesAmount">Cancelar</button>' +
+        '<button type="button" class="btn-panel btn-green" id="btnConfirmarSaldoClientesAmount">Confirmar</button>' +
+        '</div>' +
+        '</div>' +
+        '</div>' +
         '</div>';
 
     document.body.insertAdjacentHTML('beforeend', overlayHtml);
     const modalOverlay = document.getElementById('saldoClientesModal');
     if (!modalOverlay) return;
 
-    modalOverlay.addEventListener('click', function (e) {
-        if (e.target === modalOverlay) {
-            closeSaldoClientesModal();
+    function confirmSaldoClientesAmount() {
+        const inputEl = document.getElementById('saldoClientesAmountInput');
+        const parsed = adminSaldoClientesParseAmount(
+            inputEl ? inputEl.value : '',
+            !!window.__saldoClientesAmountAllowSigned
+        );
+        if (parsed.error) {
+            showError(parsed.error);
             return;
         }
-        const infoTip = document.getElementById('saldoClientesInfoTip');
-        if (
-            infoTip &&
-            !infoTip.classList.contains('hidden') &&
-            !e.target.closest('.saldo-clientes-info-wrap') &&
-            !e.target.closest('#saldoClientesInfoTip')
-        ) {
+        if (parsed.value == null) {
+            closeSaldoClientesAmountModal(null);
+            return;
+        }
+        closeSaldoClientesAmountModal(parsed.value);
+    }
+    modalOverlay.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'saldoClientesAmountModal') {
+            closeSaldoClientesAmountModal(null);
+            return;
+        }
+        if (e.target && e.target.id === 'saldoClientesInfoModal') {
             closeSaldoClientesInfoTip();
+            return;
+        }
+        if (e.target === modalOverlay) {
+            closeSaldoClientesModal();
         }
     });
     const btnInfo = document.getElementById('btnSaldoClientesInfo');
@@ -28178,10 +28528,57 @@ async function showSaldoClientesModal() {
             toggleSaldoClientesInfoTip();
         });
     }
+    const btnCerrarInfo = document.getElementById('btnCerrarSaldoClientesInfo');
+    if (btnCerrarInfo) {
+        btnCerrarInfo.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeSaldoClientesInfoTip();
+        });
+    }
+    const btnCerrarAmount = document.getElementById('btnCerrarSaldoClientesAmount');
+    const btnCancelAmount = document.getElementById('btnCancelarSaldoClientesAmount');
+    const btnConfirmAmount = document.getElementById('btnConfirmarSaldoClientesAmount');
+    if (btnCerrarAmount) {
+        btnCerrarAmount.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeSaldoClientesAmountModal(null);
+        });
+    }
+    if (btnCancelAmount) {
+        btnCancelAmount.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeSaldoClientesAmountModal(null);
+        });
+    }
+    if (btnConfirmAmount) {
+        btnConfirmAmount.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            confirmSaldoClientesAmount();
+        });
+    }
+    const amountInput = document.getElementById('saldoClientesAmountInput');
+    if (amountInput) {
+        amountInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                confirmSaldoClientesAmount();
+            }
+        });
+    }
     window.__saldoClientesKeydownHandler = function (e) {
         if (e.key !== 'Escape' || !document.getElementById('saldoClientesModal')) return;
-        const infoTip = document.getElementById('saldoClientesInfoTip');
-        if (infoTip && !infoTip.classList.contains('hidden')) {
+        const amountModal = document.getElementById('saldoClientesAmountModal');
+        if (amountModal && !amountModal.hidden) {
+            closeSaldoClientesAmountModal(null);
+            e.preventDefault();
+            return;
+        }
+        const infoModal = document.getElementById('saldoClientesInfoModal');
+        if (infoModal && !infoModal.hidden) {
             closeSaldoClientesInfoTip();
             e.preventDefault();
             return;
@@ -28217,19 +28614,28 @@ async function showSaldoClientesModal() {
             const uid = uidRaw != null ? parseInt(uidRaw, 10) : NaN;
             const act = btn.getAttribute('data-action');
             if (!Number.isFinite(uid)) return;
+            const clientRow = adminSaldoClientesFindCachedClient(uid);
+            const username = clientRow && clientRow.username ? String(clientRow.username) : '';
             if (act === 'saldo-add') {
-                const amt = adminSaldoClientesPromptAmount(
-                    'Importe a AÑADIR (paga deuda de licencias primero; negativo = restar):',
-                    { allowSigned: true }
-                );
-                if (amt == null) return;
-                void adminSaldoClientesAdjust(uid, amt);
+                void adminSaldoClientesPromptAmount({
+                    heading: 'Sumar',
+                    username: username,
+                    hint: 'Paga deuda de licencias primero. Negativo = restar.',
+                    allowSigned: true
+                }).then(function (amt) {
+                    if (amt == null) return;
+                    void adminSaldoClientesAdjust(uid, amt);
+                });
             } else if (act === 'saldo-sub') {
-                const amt = adminSaldoClientesPromptAmount(
-                    'Importe a DESCONTAR (primero deuda de licencias, luego prepago):'
-                );
-                if (amt == null) return;
-                void adminSaldoClientesAdjust(uid, -amt);
+                void adminSaldoClientesPromptAmount({
+                    heading: 'Restar',
+                    username: username,
+                    hint: 'Primero deuda de licencias, luego prepago.',
+                    allowSigned: false
+                }).then(function (amt) {
+                    if (amt == null) return;
+                    void adminSaldoClientesAdjust(uid, -amt);
+                });
             }
         });
     }
@@ -28395,18 +28801,31 @@ function closeRestaurarArchivadosModal() {
 
 // Cambiar posición de producto desde el modal
 async function changeProductPosition(licenseId) {
-    const newPosition = prompt('Ingresa la nueva posición (número):');
-    if (!newPosition || isNaN(parseInt(newPosition))) {
-        return;
-    }
-    
-    const position = parseInt(newPosition);
     const license = licenses.find(l => l.id === licenseId);
     
     if (!license) {
         showError('Producto no encontrado');
         return;
     }
+    const positionRaw = await adminGpPromptModal({
+        title: 'Posición — ' + (license.product_name || 'Producto'),
+        hint: 'Escribe el número de orden en la lista. Los demás productos se reordenan alrededor de este.',
+        bodyHtml:
+            '<label class="sr-only" for="adminGpPromptInput">Posición</label>' +
+            '<input type="number" id="adminGpPromptInput" class="admin-gp-prompt-input" min="1" step="1" value="' +
+            String(license.position || 1) +
+            '" autocomplete="off">',
+        getValue: function (overlay) {
+            const n = parseInt(String((overlay.querySelector('#adminGpPromptInput') || {}).value || ''), 10);
+            if (!Number.isFinite(n) || n < 1) {
+                return { error: 'Indica un número de posición válido (1 o más).' };
+            }
+            return { value: n };
+        }
+    });
+    if (positionRaw == null) return;
+    const position = parseInt(positionRaw, 10);
+    if (!Number.isFinite(position) || position < 1) return;
     
     const currentPosition = license.position;
     
@@ -28464,8 +28883,7 @@ async function changeProductPosition(licenseId) {
         
         showSuccess('Posiciones reorganizadas correctamente');
         await loadLicenses();
-        closeGestionarProductosModal();
-        showGestionarProductosModal();
+        refreshGestionarProductosUi();
     } catch (error) {
         adminLicLogError('Error:', error);
         showError('Error al reorganizar posiciones');
@@ -28501,80 +28919,53 @@ async function changeProductTerm(licenseId) {
         return '<option value="' + opt.key + '"' + sel + '>' + opt.label + '</option>';
     }).join('');
 
-    const modalHtml =
-        '<div class="modal-overlay" id="licenseTermPickerModal">' +
-        '<div class="gestion-productos-modal-inner gestion-productos-term-picker" role="dialog" aria-modal="true" aria-labelledby="licenseTermPickerTitulo">' +
-        '<div class="gestion-productos-modal-content">' +
-        '<div class="gestion-productos-modal-header">' +
-        '<h3 id="licenseTermPickerTitulo"><i class="fas fa-hourglass-half"></i> Duración — ' +
-        escapeHtml(license.product_name || 'Producto') +
-        '</h3>' +
-        '<button type="button" class="gestion-productos-modal-close license-term-picker-close" aria-label="Cerrar">&times;</button>' +
-        '</div>' +
-        '<div class="gestion-productos-term-picker-body">' +
-        '<p class="gestion-productos-term-picker-hint">Contador de días hasta vencer. Se refleja en la tienda como periodo de facturación.</p>' +
-        '<label class="gestion-productos-term-picker-label" for="licenseTermPresetSelect">Periodo</label>' +
-        '<select id="licenseTermPresetSelect" class="gestion-productos-term-picker-select">' +
-        optsHtml +
-        '</select>' +
-        '<div id="licenseTermCustomWrap" class="gestion-productos-term-custom-wrap' +
-        (presetKey === 'personalizado' ? '' : ' gestion-productos-term-custom-wrap--hidden') +
-        '">' +
-        '<label class="gestion-productos-term-picker-label" for="licenseTermCustomDays">Días (personalizado)</label>' +
-        '<input type="number" id="licenseTermCustomDays" class="gestion-productos-term-picker-input" min="1" max="3650" value="' +
-        String(currentDays) +
-        '" autocomplete="off" />' +
-        '</div>' +
-        '<div class="gestion-productos-term-picker-actions">' +
-        '<button type="button" class="gestion-productos-term-picker-btn gestion-productos-term-picker-btn--save" id="licenseTermPickerSave">Guardar</button>' +
-        '<button type="button" class="gestion-productos-term-picker-btn gestion-productos-term-picker-btn--cancel" id="licenseTermPickerCancel">Cancelar</button>' +
-        '</div></div></div></div></div>';
-
-    document.body.insertAdjacentHTML('beforeend', modalHtml);
-    const overlay = document.getElementById('licenseTermPickerModal');
-    const selectEl = document.getElementById('licenseTermPresetSelect');
-    const customWrap = document.getElementById('licenseTermCustomWrap');
-    const customEl = document.getElementById('licenseTermCustomDays');
-
-    function syncCustomEnabled() {
-        if (!selectEl) return;
-        const isCustom = selectEl.value === 'personalizado';
-        if (customWrap) {
-            customWrap.classList.toggle('gestion-productos-term-custom-wrap--hidden', !isCustom);
-        }
-        if (!isCustom && customEl) {
-            let oi;
-            for (oi = 0; oi < LICENSE_TERM_PRESET_OPTIONS.length; oi += 1) {
-                if (LICENSE_TERM_PRESET_OPTIONS[oi].key === selectEl.value) {
-                    if (LICENSE_TERM_PRESET_OPTIONS[oi].days != null) {
-                        customEl.value = String(LICENSE_TERM_PRESET_OPTIONS[oi].days);
+    const termDaysPicked = await adminGpPromptModal({
+        title: 'Renovación — ' + (license.product_name || 'Producto'),
+        hint: 'Periodo de la licencia (contador de días hasta vencer). Se muestra en la tienda como facturación.',
+        okLabel: 'Guardar',
+        bodyHtml:
+            '<label class="admin-gp-prompt-label" for="licenseTermPresetSelect">Periodo</label>' +
+            '<select id="licenseTermPresetSelect" class="admin-gp-prompt-select">' +
+            optsHtml +
+            '</select>' +
+            '<div id="licenseTermCustomWrap" class="gestion-productos-term-custom-wrap' +
+            (presetKey === 'personalizado' ? '' : ' gestion-productos-term-custom-wrap--hidden') +
+            '">' +
+            '<label class="admin-gp-prompt-label" for="licenseTermCustomDays">Días (personalizado)</label>' +
+            '<input type="number" id="licenseTermCustomDays" class="admin-gp-prompt-input" min="1" max="3650" value="' +
+            String(currentDays) +
+            '" autocomplete="off" />' +
+            '</div>',
+        setup: function (overlay) {
+            const selectEl = overlay.querySelector('#licenseTermPresetSelect');
+            const customWrap = overlay.querySelector('#licenseTermCustomWrap');
+            const customEl = overlay.querySelector('#licenseTermCustomDays');
+            function syncCustomEnabled() {
+                if (!selectEl) return;
+                const isCustom = selectEl.value === 'personalizado';
+                if (customWrap) {
+                    customWrap.classList.toggle('gestion-productos-term-custom-wrap--hidden', !isCustom);
+                }
+                if (!isCustom && customEl) {
+                    let oi;
+                    for (oi = 0; oi < LICENSE_TERM_PRESET_OPTIONS.length; oi += 1) {
+                        if (LICENSE_TERM_PRESET_OPTIONS[oi].key === selectEl.value) {
+                            if (LICENSE_TERM_PRESET_OPTIONS[oi].days != null) {
+                                customEl.value = String(LICENSE_TERM_PRESET_OPTIONS[oi].days);
+                            }
+                            break;
+                        }
                     }
-                    break;
                 }
             }
-        }
-    }
-
-    if (selectEl) {
-        selectEl.addEventListener('change', syncCustomEnabled);
-        syncCustomEnabled();
-    }
-
-    function closePicker() {
-        closeLicenseTermPickerModal();
-    }
-
-    overlay.addEventListener('click', function (e) {
-        if (e.target === overlay) closePicker();
-    });
-    const btnClose = overlay.querySelector('.license-term-picker-close');
-    if (btnClose) btnClose.addEventListener('click', closePicker);
-    const btnCancel = document.getElementById('licenseTermPickerCancel');
-    if (btnCancel) btnCancel.addEventListener('click', closePicker);
-
-    const btnSave = document.getElementById('licenseTermPickerSave');
-    if (btnSave) {
-        btnSave.addEventListener('click', async function () {
+            if (selectEl) {
+                selectEl.addEventListener('change', syncCustomEnabled);
+                syncCustomEnabled();
+            }
+        },
+        getValue: function (overlay) {
+            const selectEl = overlay.querySelector('#licenseTermPresetSelect');
+            const customEl = overlay.querySelector('#licenseTermCustomDays');
             let termDays = 30;
             if (selectEl && selectEl.value === 'personalizado') {
                 termDays = parseInt(String(customEl && customEl.value), 10);
@@ -28588,10 +28979,14 @@ async function changeProductTerm(licenseId) {
                 }
             }
             if (!Number.isFinite(termDays) || termDays < 1 || termDays > 3650) {
-                showError('Introduce entre 1 y 3650 días.');
-                return;
+                return { error: 'Introduce entre 1 y 3650 días.' };
             }
-            try {
+            return { value: termDays };
+        }
+    });
+    if (termDaysPicked == null) return;
+    const termDays = parseInt(termDaysPicked, 10);
+    try {
                 const response = await fetch('/tienda/api/licenses/' + licenseId + '/term', {
                     method: 'PUT',
                     headers: {
@@ -28608,17 +29003,13 @@ async function changeProductTerm(licenseId) {
                     if (data.term_ui_label) license.term_ui_label = data.term_ui_label;
                     if (data.billing_period_label) license.billing_period_label = data.billing_period_label;
                     showSuccess('Duración actualizada (' + (data.billing_period_label || termDays + ' días') + ')');
-                    closePicker();
-                    closeGestionarProductosModal();
-                    showGestionarProductosModal();
+                    refreshGestionarProductosUi();
                 } else {
                     showError((data && data.error) || 'Error al guardar la duración');
                 }
-            } catch (err) {
-                adminLicLogError('changeProductTerm:', err);
-                showError('Error al guardar la duración');
-            }
-        });
+    } catch (err) {
+        adminLicLogError('changeProductTerm:', err);
+        showError('Error al guardar la duración');
     }
 }
 
@@ -28635,15 +29026,25 @@ async function changeProductWarranty(licenseId) {
         return;
     }
     const current = licenseWarrantyDaysUi(license);
-    const raw = prompt('Número de cuentas en reserva garantía (gar., no vendibles):', String(current));
-    if (raw === null || String(raw).trim() === '') {
-        return;
-    }
-    const n = parseInt(String(raw).trim(), 10);
-    if (Number.isNaN(n) || n < 0 || n > 3650) {
-        showError('Introduce un número entre 0 y 3650 (cuentas).');
-        return;
-    }
+    const nRaw = await adminGpPromptModal({
+        title: 'Garantía — ' + (license.product_name || 'Producto'),
+        hint: 'Cuentas en reserva de garantía (no vendibles). 0 deja el producto sin esa reserva.',
+        bodyHtml:
+            '<label class="sr-only" for="adminGpPromptInput">Garantía</label>' +
+            '<input type="number" id="adminGpPromptInput" class="admin-gp-prompt-input" min="0" max="3650" step="1" value="' +
+            String(current) +
+            '" autocomplete="off">',
+        getValue: function (overlay) {
+            const n = parseInt(String((overlay.querySelector('#adminGpPromptInput') || {}).value || ''), 10);
+            if (Number.isNaN(n) || n < 0 || n > 3650) {
+                return { error: 'Introduce un número entre 0 y 3650 (cuentas).' };
+            }
+            return { value: n };
+        }
+    });
+    if (nRaw == null) return;
+    const n = parseInt(nRaw, 10);
+    if (Number.isNaN(n) || n < 0 || n > 3650) return;
     try {
         const response = await fetch(`/tienda/api/licenses/${licenseId}/warranty`, {
             method: 'PUT',
@@ -28658,31 +29059,31 @@ async function changeProductWarranty(licenseId) {
         });
         if (response.ok && data.success) {
             license.warranty_days = n;
-            showSuccess('Reserva gar. actualizada');
+            showSuccess('Garantía actualizada');
             await loadLicenses();
-            closeGestionarProductosModal();
-            showGestionarProductosModal();
+            refreshGestionarProductosUi();
         } else {
             showError(data.error || 'Error al guardar la garantía');
         }
     } catch (err) {
         adminLicLogError('detalle', err);
-        showError(adminLicFormatFetchError(error, 'Error de conexión al guardar la garantía'));
+        showError(adminLicFormatFetchError(err, 'Error de conexión al guardar la garantía'));
     }
 }
 
 // Archivar producto desde el modal
 async function archiveProductFromModal(licenseId) {
-    if (!confirm('¿Estás seguro de que quieres archivar este producto?')) {
-        return;
-    }
-    
     const license = licenses.find(l => l.id === licenseId);
     
     if (!license) {
         showError('Producto no encontrado');
         return;
     }
+    const ok = await adminGpPromptModal({
+        title: 'Archivar — ' + (license.product_name || 'Producto'),
+        hint: '¿Seguro? El producto sale de la lista activa y de la tienda. Podrás restaurarlo desde Archivados.'
+    });
+    if (!ok) return;
     
     try {
         // Archivar el producto
@@ -28731,8 +29132,7 @@ async function archiveProductFromModal(licenseId) {
                 
                 showSuccess('Producto archivado y posiciones reorganizadas correctamente');
                 await loadLicenses();
-                closeGestionarProductosModal();
-                showGestionarProductosModal();
+                refreshGestionarProductosUi();
             } else {
                 showError('Error al archivar el producto');
             }
@@ -28747,16 +29147,17 @@ async function archiveProductFromModal(licenseId) {
 
 // Restaurar producto desde el modal (solo en Archivados)
 async function restoreProductFromModal(licenseId) {
-    if (!confirm('¿Estás seguro de que quieres restaurar este producto?')) {
-        return;
-    }
-    
     const license = licenses.find(l => l.id === licenseId);
     
     if (!license) {
         showError('Producto no encontrado');
         return;
     }
+    const ok = await adminGpPromptModal({
+        title: 'Restaurar — ' + (license.product_name || 'Producto'),
+        hint: '¿Seguro? El producto vuelve a la lista activa y puede mostrarse otra vez en la tienda.'
+    });
+    if (!ok) return;
     
     try {
         const response = await fetch(`/tienda/api/licenses/${licenseId}/restore`, {
@@ -28808,8 +29209,7 @@ async function restoreProductFromModal(licenseId) {
                     closeRestaurarArchivadosModal();
                     void showRestaurarArchivadosModal();
                 } else if (document.getElementById('gestionarProductosModal')) {
-                    closeGestionarProductosModal();
-                    showGestionarProductosModal();
+                    refreshGestionarProductosUi();
                 }
             } else {
                 showError('Error al restaurar el producto');
