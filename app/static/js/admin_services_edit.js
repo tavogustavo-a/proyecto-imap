@@ -103,12 +103,78 @@ document.addEventListener("DOMContentLoaded", function() {
       });
     }
 
+    function normalizeLinkedSearch(text) {
+      return String(text || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function filterEditServiceLinkedList(list, query) {
+      if (!list) return;
+      const q = normalizeLinkedSearch(query);
+      const items = list.querySelectorAll(".edit-service-linked-item");
+      let visible = 0;
+      items.forEach(function (li) {
+        const label = li.querySelector(".edit-service-linked-label");
+        const hay = normalizeLinkedSearch((label && label.textContent) || "");
+        const show = !q || hay.indexOf(q) !== -1;
+        li.hidden = !show;
+        li.classList.toggle("edit-service-linked-item--search-hidden", !show);
+        if (show) {
+          li.classList.toggle("is-even", visible % 2 === 1);
+          visible += 1;
+        } else {
+          li.classList.remove("is-even");
+        }
+      });
+      let empty = list.querySelector(".edit-service-linked-search-empty");
+      if (q && items.length && visible === 0) {
+        if (!empty) {
+          empty = document.createElement("li");
+          empty.className = "edit-service-linked-search-empty";
+          list.appendChild(empty);
+        }
+        empty.textContent = "No hay coincidencias.";
+        empty.hidden = false;
+      } else if (empty) {
+        empty.remove();
+      }
+    }
+
+    function wireEditServiceLinkedSearch(inputId, listId) {
+      const input = document.getElementById(inputId);
+      const list = document.getElementById(listId);
+      if (!input || !list) return;
+      const run = function () {
+        filterEditServiceLinkedList(list, input.value);
+      };
+      input.addEventListener("input", run);
+      input.addEventListener("search", run);
+      run();
+    }
+
+    wireEditServiceLinkedSearch("editServiceRegexSearch", "editServiceRegexList");
+    wireEditServiceLinkedSearch("editServiceFilterSearch", "editServiceFilterList");
+
     function removeLinkedListItem(triggerBtn, listId, emptyMessage) {
       const li = triggerBtn && triggerBtn.closest(".edit-service-linked-item");
       if (li) li.remove();
       const list = document.getElementById(listId);
       if (list && !list.querySelector(".edit-service-linked-item")) {
         list.innerHTML = `<li>${emptyMessage}</li>`;
+      }
+      const searchId =
+        listId === "editServiceRegexList"
+          ? "editServiceRegexSearch"
+          : listId === "editServiceFilterList"
+            ? "editServiceFilterSearch"
+            : "";
+      const searchInput = searchId ? document.getElementById(searchId) : null;
+      if (searchInput && list && list.querySelector(".edit-service-linked-item")) {
+        filterEditServiceLinkedList(list, searchInput.value);
       }
     }
 
@@ -695,12 +761,147 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     });
 
+    const hideOnPage = document.getElementById("hideOnPage");
+    const hideOnPageRow = document.getElementById("hideOnPageRow");
+    const hideOnPageOverlay = document.getElementById("hideOnPageOverlay");
+    const hideOnPagePopup = document.getElementById("hideOnPagePopup");
+    const hideOnPageTitle = document.getElementById("hideOnPageTitle");
+    const hideOnPageBody = document.getElementById("hideOnPageBody");
+    const hideOnPageConfirmActions = document.getElementById("hideOnPageConfirmActions");
+    const hideOnPageInfoActions = document.getElementById("hideOnPageInfoActions");
+    const hideOnPageInfoBtn = document.getElementById("hideOnPageInfoBtn");
+    const hideOnPageDefaultTitle = hideOnPageTitle ? hideOnPageTitle.textContent : "Ocultar botón de la página";
+    const hideOnPageDefaultBody = hideOnPageBody ? hideOnPageBody.innerHTML : "";
+    let hideOnPagePending = null;
+    let hideOnPageMode = "info";
+
+    function showHideOnPageModal() {
+      if (!hideOnPageOverlay || !hideOnPagePopup) return;
+      hideOnPageOverlay.classList.remove("modal-hidden");
+      hideOnPageOverlay.classList.add("modal-visible");
+      hideOnPageOverlay.removeAttribute("inert");
+      hideOnPageOverlay.setAttribute("aria-hidden", "false");
+      hideOnPagePopup.classList.remove("modal-hidden");
+      hideOnPagePopup.classList.add("modal-visible");
+    }
+    function hideHideOnPageModal() {
+      if (!hideOnPageOverlay || !hideOnPagePopup) return;
+      const active = document.activeElement;
+      if (active && hideOnPageOverlay.contains(active)) {
+        active.blur();
+      }
+      hideOnPageOverlay.classList.add("modal-hidden");
+      hideOnPageOverlay.classList.remove("modal-visible");
+      hideOnPageOverlay.setAttribute("inert", "");
+      hideOnPageOverlay.setAttribute("aria-hidden", "true");
+      hideOnPagePopup.classList.add("modal-hidden");
+      hideOnPagePopup.classList.remove("modal-visible");
+      hideOnPagePending = null;
+      if (hideOnPage && document.contains(hideOnPage)) {
+        try { hideOnPage.focus({ preventScroll: true }); } catch (err) { hideOnPage.focus(); }
+      }
+    }
+    function openHideOnPageInfo() {
+      hideOnPageMode = "info";
+      if (hideOnPageTitle) hideOnPageTitle.textContent = hideOnPageDefaultTitle;
+      if (hideOnPageBody) hideOnPageBody.innerHTML = hideOnPageDefaultBody;
+      if (hideOnPageConfirmActions) hideOnPageConfirmActions.hidden = true;
+      if (hideOnPageInfoActions) hideOnPageInfoActions.hidden = false;
+      showHideOnPageModal();
+    }
+    function isHideOnPageAllowed() {
+      const visEl = document.getElementById("visibility_mode_select");
+      const vis = visEl ? visEl.value : "";
+      const others = hideOnPageRow ? parseInt(hideOnPageRow.getAttribute("data-on-usuarios-others") || "0", 10) : 1;
+      return vis === "on-usuarios" && others === 0;
+    }
+    function syncHideOnPageRow() {
+      if (!hideOnPageRow || !hideOnPage) return;
+      const allowed = isHideOnPageAllowed();
+      hideOnPageRow.hidden = !allowed;
+      hideOnPage.disabled = !allowed;
+      if (!allowed) {
+        hideOnPage.checked = false;
+      } else {
+        hideOnPage.checked = hideOnPage.getAttribute("data-saved") === "1";
+      }
+    }
+    if (hideOnPage) {
+      hideOnPage.addEventListener("change", function () {
+        if (!isHideOnPageAllowed()) {
+          hideOnPage.checked = false;
+          openHideOnPageInfo();
+          return;
+        }
+        const enabling = hideOnPage.checked;
+        hideOnPage.checked = !enabling;
+        hideOnPagePending = enabling;
+        hideOnPageMode = "confirm";
+        if (hideOnPageTitle) {
+          hideOnPageTitle.textContent = enabling
+            ? "Ocultar botón de la página"
+            : "Mostrar botón en la página";
+        }
+        if (hideOnPageBody) {
+          hideOnPageBody.innerHTML = enabling
+            ? hideOnPageDefaultBody
+            : "<p>El botón volverá a verse en Consultar Códigos para los usuarios logueados.</p>";
+        }
+        if (hideOnPageConfirmActions) hideOnPageConfirmActions.hidden = false;
+        if (hideOnPageInfoActions) hideOnPageInfoActions.hidden = true;
+        showHideOnPageModal();
+      });
+    }
+    if (hideOnPageInfoBtn) {
+      hideOnPageInfoBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        openHideOnPageInfo();
+      });
+    }
+    function cancelHideOnPage() {
+      hideHideOnPageModal();
+    }
+    const hideOnPageCancelBtn = document.getElementById("hideOnPageCancelBtn");
+    const hideOnPageCloseBtn = document.getElementById("hideOnPageCloseBtn");
+    const hideOnPageOkBtn = document.getElementById("hideOnPageOkBtn");
+    const hideOnPageSaveBtn = document.getElementById("hideOnPageSaveBtn");
+    if (hideOnPageCancelBtn) hideOnPageCancelBtn.addEventListener("click", cancelHideOnPage);
+    if (hideOnPageCloseBtn) hideOnPageCloseBtn.addEventListener("click", cancelHideOnPage);
+    if (hideOnPageOkBtn) hideOnPageOkBtn.addEventListener("click", cancelHideOnPage);
+    if (hideOnPageOverlay) {
+      hideOnPageOverlay.addEventListener("mousedown", function (e) {
+        if (e.target === hideOnPageOverlay) cancelHideOnPage();
+      });
+    }
+    if (hideOnPageSaveBtn) {
+      hideOnPageSaveBtn.addEventListener("click", function () {
+        const enabling = hideOnPagePending !== false;
+        hideOnPageSaveBtn.disabled = true;
+        saveConsultFlag(hideOnPage, enabling).then(function (data) {
+          hideOnPageSaveBtn.disabled = false;
+          if (!data || data.status !== "ok") {
+            alert((data && data.message) || "No se pudo guardar.");
+            return;
+          }
+          if (hideOnPage) {
+            hideOnPage.checked = enabling;
+            hideOnPage.setAttribute("data-saved", enabling ? "1" : "0");
+          }
+          hideHideOnPageModal();
+        }).catch(function () {
+          hideOnPageSaveBtn.disabled = false;
+          alert("No se pudo guardar.");
+        });
+      });
+    }
+
     // Validación de conflictos de visibilidad
     const visibilitySelect = document.getElementById("visibility_mode_select");
     if (visibilitySelect) {
         visibilitySelect.addEventListener("change", function() {
             const selectedValue = this.value;
-            
+            syncHideOnPageRow();
+
             if (selectedValue === "on-no-usuarios-no-visible") {
                 // Verificar conflictos: no puede coexistir con on-no-usuarios
                 checkVisibilityConflict("on-no-usuarios", "on-no-usuarios-no-visible");
@@ -735,6 +936,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 
                 // Revertir la selección
                 visibilitySelect.value = visibilitySelect.dataset.originalValue || "off";
+                syncHideOnPageRow();
             } else {
                 // Guardar el valor actual como válido
                 visibilitySelect.dataset.originalValue = visibilitySelect.value;
@@ -744,6 +946,7 @@ document.addEventListener("DOMContentLoaded", function() {
             console.error("Error verificando conflicto de visibilidad:", err);
             alert("Error verificando conflicto de visibilidad. Inténtalo de nuevo.");
             visibilitySelect.value = visibilitySelect.dataset.originalValue || "off";
+            syncHideOnPageRow();
         });
     }
     
@@ -766,6 +969,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 
                 // Revertir la selección
                 visibilitySelect.value = visibilitySelect.dataset.originalValue || "off";
+                syncHideOnPageRow();
             } else {
                 // Guardar el valor actual como válido
                 visibilitySelect.dataset.originalValue = visibilitySelect.value;
@@ -775,6 +979,7 @@ document.addEventListener("DOMContentLoaded", function() {
             console.error("Error verificando unicidad de visibilidad:", err);
             alert("Error verificando unicidad de visibilidad. Inténtalo de nuevo.");
             visibilitySelect.value = visibilitySelect.dataset.originalValue || "off";
+            syncHideOnPageRow();
         });
     }
     
@@ -782,6 +987,7 @@ document.addEventListener("DOMContentLoaded", function() {
     if (visibilitySelect) {
         visibilitySelect.dataset.originalValue = visibilitySelect.value;
     }
+    syncHideOnPageRow();
 
     function initLinkEmailsModal() {
       const linkEmailsOverlay = document.getElementById("linkEmailsOverlay");

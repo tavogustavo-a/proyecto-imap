@@ -792,6 +792,25 @@ def create_app(config_class_passed=None):
                     )
 
                 scols = _cols("services")
+                if "hide_on_page" not in scols:
+                    if dialect == "postgresql":
+                        hide_sql = (
+                            "ALTER TABLE services ADD COLUMN hide_on_page "
+                            "BOOLEAN NOT NULL DEFAULT FALSE"
+                        )
+                    else:
+                        hide_sql = (
+                            "ALTER TABLE services ADD COLUMN hide_on_page "
+                            "INTEGER NOT NULL DEFAULT 0"
+                        )
+                    db.session.execute(text(hide_sql))
+                    db.session.commit()
+                    app.logger.info(
+                        "Esquema: columna hide_on_page añadida a services (%s)",
+                        dialect,
+                    )
+
+                scols = _cols("services")
                 for col_name in ("consult_all_2fa", "consult_all_sms"):
                     if col_name in scols:
                         continue
@@ -810,6 +829,29 @@ def create_app(config_class_passed=None):
                     scols = _cols("services")
                     app.logger.info(
                         "Esquema: columna %s añadida a services (%s)",
+                        col_name,
+                        dialect,
+                    )
+
+                ucols = _cols("users")
+                for col_name in ("subuser_consult_2fa", "subuser_consult_sms"):
+                    if col_name in ucols:
+                        continue
+                    if dialect == "postgresql":
+                        flag_sql = (
+                            "ALTER TABLE users ADD COLUMN " + col_name + " "
+                            "BOOLEAN NOT NULL DEFAULT TRUE"
+                        )
+                    else:
+                        flag_sql = (
+                            "ALTER TABLE users ADD COLUMN " + col_name + " "
+                            "INTEGER NOT NULL DEFAULT 1"
+                        )
+                    db.session.execute(text(flag_sql))
+                    db.session.commit()
+                    ucols = _cols("users")
+                    app.logger.info(
+                        "Esquema: columna %s añadida a users (%s)",
                         col_name,
                         dialect,
                     )

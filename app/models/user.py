@@ -146,6 +146,9 @@ class User(db.Model):
     
     # Campo para indicar si el usuario puede gestionar configuraciones 2FA por correo
     can_manage_2fa_emails = db.Column(db.Boolean, default=False, nullable=False)
+    # Sub-usuario: extra 2FA / SMS en el botón de códigos. El correo se asigna en Editar.
+    subuser_consult_2fa = db.Column(db.Boolean, default=True, nullable=False, server_default="1")
+    subuser_consult_sms = db.Column(db.Boolean, default=True, nullable=False, server_default="1")
 
     # Rol de precios de la tienda. Vacío = sin rol.
     global_role_id = db.Column(db.Integer, nullable=True)

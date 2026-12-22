@@ -605,11 +605,13 @@ document.addEventListener("DOMContentLoaded", function () {
   // ✅ SELECCIONAR SERVICIO INICIAL CON EFECTO VISUAL
   const hiddenServiceId = document.getElementById("selectedServiceId");
   if (hiddenServiceId) {
-    // Primero intentar seleccionar un servicio visible
+    const hiddenBtn = document.querySelector(".service-btn-hidden");
     const firstVisibleContainer = document.querySelector(".service-btn-container:not(.hidden):not([style*='display: none'])");
-    
-    if (firstVisibleContainer) {
-      // Hay servicios visibles, seleccionar el primero
+
+    if (hiddenBtn) {
+      hiddenServiceId.value = hiddenBtn.getAttribute("data-service-id") || "";
+      hiddenBtn.classList.add("selected-service");
+    } else if (firstVisibleContainer) {
       const firstBtn = firstVisibleContainer.querySelector(".service-btn");
       if (firstBtn) {
         const firstId = firstBtn.getAttribute("data-service-id");
@@ -620,19 +622,7 @@ document.addEventListener("DOMContentLoaded", function () {
           gif.classList.remove('d-none');
           gif.classList.add('d-block');
         }
-        
-        // ✅ APLICAR EFECTO VISUAL DE SELECCIÓN
         applyClickEffect(firstBtn);
-      }
-    } else {
-      // No hay servicios visibles
-      // Buscar servicios ocultos (on-no-usuarios-no-visible)
-      let hiddenContainer = document.querySelector(".service-btn-container.hidden .service-btn-hidden, .service-btn-container[style*='display: none'] .service-btn-hidden");
-      
-      if (hiddenContainer) {
-        const hiddenId = hiddenContainer.getAttribute("data-service-id");
-        hiddenServiceId.value = hiddenId;
-        hiddenContainer.classList.add("selected-service");
       }
     }
   }
@@ -1030,6 +1020,7 @@ document.addEventListener("DOMContentLoaded", function () {
             } else if (hasFilterContent) {
               appendFilterHtmlView();
             }
+            appendPasswordResetAfterPrimary(resultsDiv, mail);
           } else if (regexWillRender) {
             const regexElement = renderRegexMatches(regexDict, mailDateFormatted, mail.regex_link_actions);
             if (regexElement) {
@@ -1225,6 +1216,14 @@ document.addEventListener("DOMContentLoaded", function () {
       approveButton.rel = 'noopener noreferrer';
       approveButton.setAttribute('data-link', codeStr);
       fillButtonLabel(approveButton, approveLabel, redActionIcon(approveLabel));
+      const resetPlain = String(approveLabel || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (resetPlain.indexOf('contrasena') !== -1 || resetPlain.indexOf('restablece') !== -1) {
+        approveButton.classList.add('regex-result-approve-btn--wide');
+        divContainer.classList.add('regex-result-container--wide-cta');
+      }
       buttonsContainer.appendChild(approveButton);
       buttonsContainer.appendChild(copyButton);
     } else {
@@ -1259,6 +1258,57 @@ document.addEventListener("DOMContentLoaded", function () {
   };
 
   // Hacer disponible globalmente para páginas dinámicas
+  function allowStackedNetflixRegex() {
+    const root = document.querySelector('.search-page-container');
+    if (!root) return false;
+    if (root.classList.contains('codigos2-page')) return true;
+    return root.getAttribute('data-is-user-logged-in') === 'true';
+  }
+
+  function isPasswordResetActionLabel(label) {
+    const plain = String(label || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    return plain.indexOf('contrasena') !== -1 || plain.indexOf('restablece') !== -1;
+  }
+
+  function firstRegexMatchValue(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    let value = list[0];
+    if (Array.isArray(value)) {
+      value = value.join('');
+    } else {
+      value = String(value);
+    }
+    return value;
+  }
+
+  function appendPasswordResetAfterPrimary(resultsDiv, mail) {
+    if (!allowStackedNetflixRegex() || !resultsDiv || !mail) return;
+    const actions = mail.regex_link_actions || [];
+    const matches = mail.regex_matches || {};
+    const reset = actions.filter(function (action) {
+      return action && isPasswordResetActionLabel(action.label);
+    });
+    if (!reset.length) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'regex-results-stack';
+    reset.forEach(function (action) {
+      const list = matches[action.id] || matches[String(action.id)];
+      const value = firstRegexMatchValue(list);
+      if (!value) return;
+      const el = renderCodeResult(value, '', {
+        netflixApprove: true,
+        actionLabel: action.label || 'Restablece tu contraseña'
+      });
+      if (el) wrap.appendChild(el);
+    });
+    if (wrap.childNodes.length) {
+      resultsDiv.appendChild(wrap);
+    }
+  }
+
   window.renderRegexMatches = function(regexMatches, mailDateFormatted, linkActions) {
     if (!regexMatches || typeof regexMatches !== 'object') {
       return null;
@@ -1270,58 +1320,54 @@ document.addEventListener("DOMContentLoaded", function () {
       actionById[String(action.id)] = action.label || 'Aprobar';
     });
 
-    function firstMatch(list) {
-      let value = list[0];
-      if (Array.isArray(value)) {
-        value = value.join('');
-      } else {
-        value = String(value);
-      }
-      return value;
-    }
-
-    let primerCodigo = null;
-    let actionLabel = '';
-    for (let i = 0; i < (linkActions || []).length; i++) {
-      const action = linkActions[i];
-      if (!action || action.id == null) continue;
+    const rows = [];
+    const used = {};
+    (linkActions || []).forEach(function (action) {
+      if (!action || action.id == null) return;
       const list = regexMatches[action.id] || regexMatches[String(action.id)];
-      if (!Array.isArray(list) || !list.length) continue;
-      primerCodigo = firstMatch(list);
-      actionLabel = action.label || 'Aprobar';
-      break;
-    }
-    if (primerCodigo == null) {
+      const value = firstRegexMatchValue(list);
+      if (!value) return;
+      rows.push({ value: value, label: action.label || 'Aprobar' });
+      used[String(action.id)] = true;
+    });
+    if (!rows.length) {
       for (const rId in regexMatches) {
+        if (used[String(rId)]) continue;
         const list = regexMatches[rId];
-        if (!Array.isArray(list) || !list.length || !actionById[String(rId)]) continue;
-        primerCodigo = firstMatch(list);
-        actionLabel = actionById[String(rId)];
+        const value = firstRegexMatchValue(list);
+        if (!value) continue;
+        rows.push({ value: value, label: actionById[String(rId)] || '' });
         break;
       }
     }
+    if (!rows.length) return null;
 
-    if (primerCodigo == null) {
-      const allMatches = [];
-      for (const rId in regexMatches) {
-        if (Array.isArray(regexMatches[rId])) {
-          allMatches.push.apply(allMatches, regexMatches[rId]);
-        }
-      }
-      if (!allMatches.length) return null;
-      primerCodigo = firstMatch(allMatches);
+    const stackDual = allowStackedNetflixRegex() && rows.length > 1;
+    const visible = stackDual ? rows : rows.slice(0, 1);
+    if (visible.length === 1) {
+      return renderCodeResult(visible[0].value, mailDateFormatted, {
+        netflixApprove: !!visible[0].label,
+        actionLabel: visible[0].label
+      });
     }
 
-    return renderCodeResult(primerCodigo, mailDateFormatted, {
-      netflixApprove: !!actionLabel,
-      actionLabel: actionLabel
+    const wrap = document.createElement('div');
+    wrap.className = 'regex-results-stack';
+    visible.forEach(function (row, idx) {
+      const el = renderCodeResult(row.value, idx === visible.length - 1 ? mailDateFormatted : '', {
+        netflixApprove: !!row.label,
+        actionLabel: row.label
+      });
+      if (el) wrap.appendChild(el);
     });
+    return wrap.childNodes.length ? wrap : null;
   };
 
   // Hacer disponible globalmente para páginas dinámicas
   window.attachCopyButtonListener = function() {
-    const copyBtn = document.getElementById("copyRegexBtn");
-    if (copyBtn) {
+    document.querySelectorAll(".regex-result-copy-btn").forEach(function (copyBtn) {
+      if (copyBtn.getAttribute("data-copy-wired") === "1") return;
+      copyBtn.setAttribute("data-copy-wired", "1");
       copyBtn.addEventListener("click", function() {
         const valorACopiar = copyBtn.getAttribute("data-valor") || "";
         const idleLabel = copyBtn.getAttribute("data-idle-label") || "COPIAR";
@@ -1344,10 +1390,11 @@ document.addEventListener("DOMContentLoaded", function () {
             }, 2000);
           });
       });
-    }
+    });
 
-    const openLinkBtn = document.getElementById("openLinkBtn");
-    if (openLinkBtn) {
+    document.querySelectorAll("#openLinkBtn, a.regex-result-approve-btn, .regex-result-open-link-btn").forEach(function (openLinkBtn) {
+      if (openLinkBtn.getAttribute("data-open-wired") === "1") return;
+      openLinkBtn.setAttribute("data-open-wired", "1");
       openLinkBtn.addEventListener("click", function(e) {
         const link = openLinkBtn.getAttribute("data-link") || openLinkBtn.getAttribute("href");
         const native = (window.NativeAppBridge && typeof NativeAppBridge.openExternal === "function")
@@ -1357,7 +1404,7 @@ document.addEventListener("DOMContentLoaded", function () {
           openExternalLink(link);
         }
       });
-    }
+    });
   }
 
   function copyTextToClipboard(text) {

@@ -49,6 +49,27 @@ class ServiceModel(db.Model):
     consult_sms_2fa = db.Column(db.Boolean, default=False, nullable=False)
     consult_all_2fa = db.Column(db.Boolean, default=False, nullable=False)
     consult_all_sms = db.Column(db.Boolean, default=False, nullable=False)
+    # Solo válido con un único botón on-usuarios: oculta el botón en códigos y la búsqueda lo usa sola.
+    hide_on_page = db.Column(db.Boolean, default=False, nullable=False)
+
+    @staticmethod
+    def count_logged_in_buttons(exclude_id=None):
+        q = ServiceModel.query.filter(ServiceModel.visibility_mode == "on-usuarios")
+        if exclude_id is not None:
+            q = q.filter(ServiceModel.id != exclude_id)
+        return q.count()
+
+    @staticmethod
+    def sync_hide_on_page_for_logged_buttons():
+        """Si hay más de un botón de usuarios logueados, apaga ocultar: si no, el oculto queda aislado."""
+        n = ServiceModel.count_logged_in_buttons()
+        if n <= 1:
+            return 0
+        return ServiceModel.query.filter(
+            ServiceModel.visibility_mode == "on-usuarios",
+            ServiceModel.hide_on_page == True,  # noqa: E712
+        ).update({ServiceModel.hide_on_page: False}, synchronize_session=False)
+
     linked_2fa_emails = db.relationship(
         "ServiceLinked2faEmail",
         backref="service",

@@ -117,6 +117,10 @@ def netflix_link_action_label(regex_row):
     return None
 
 
+def is_netflix_password_reset_regex(regex_row) -> bool:
+    return netflix_link_action_label(regex_row) == 'Restablece tu contraseña'
+
+
 def is_netflix_approve_access_regex(regex_row) -> bool:
     """Solo el regex de aprobar acceso: info@account.netflix.com y el patrón Aprobar [url]."""
     sender = str(getattr(regex_row, 'sender', '') or '').lower()

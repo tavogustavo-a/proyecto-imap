@@ -927,14 +927,21 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
         can_search_any=bool(user and getattr(user, "can_search_any", False)) and not for_api,
         for_api=for_api,
     )
-    payload = {"fetch_2fa": bool(decision["allow_2fa"])}
-    if decision["allow_2fa"]:
-        totp = _totp_for_email(email_normalized)
+    from app.services.subuser_extra_consult import (
+        filter_sms_config_ids,
+        may_consult_twofa_email,
+    )
+
+    allow_2fa = bool(decision["allow_2fa"]) and may_consult_twofa_email(user, email_normalized)
+    sms_ids = filter_sms_config_ids(user, decision.get("sms_config_ids") or [])
+    payload = {"fetch_2fa": allow_2fa}
+    if allow_2fa:
+        totp = _totp_for_email(email_normalized, user=user)
         if totp:
             payload["twofa"] = totp
-    if decision["allow_sms"] and decision.get("sms_config_ids"):
+    if decision["allow_sms"] and sms_ids:
         configs = SMSConfig.query.filter(
-            SMSConfig.id.in_(decision["sms_config_ids"]),
+            SMSConfig.id.in_(sms_ids),
             SMSConfig.is_enabled.is_(True),
         ).all()
         messages = _sms_rows_for_configs(configs) if configs else []
@@ -1018,6 +1025,9 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
         func.lower(func.trim(AllowedSMSNumber.phone_number)) == email_normalized
     ).all()
     sms_config_ids = list({entry.sms_config_id for entry in allowed_sms_entries})
+    from app.services.subuser_extra_consult import filter_sms_config_ids
+
+    sms_config_ids = filter_sms_config_ids(user, sms_config_ids)
     enabled_configs = []
     if sms_config_ids:
         enabled_configs = SMSConfig.query.filter(
@@ -1064,10 +1074,11 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
         }]
     }), 200
 
-def _totp_for_email(email_normalized):
+def _totp_for_email(email_normalized, user=None):
     """Código 2FA actual, o None si ese correo no tiene configuración."""
     import pyotp
     import time
+    from app.services.subuser_extra_consult import may_consult_twofa_config
 
     email_normalized = (email_normalized or "").strip().lower()
     matching_config = None
@@ -1076,6 +1087,8 @@ def _totp_for_email(email_normalized):
             matching_config = cfg
             break
     if not matching_config or not matching_config.secret_key:
+        return None
+    if not may_consult_twofa_config(user, matching_config.id):
         return None
     secret_key_normalized = matching_config.secret_key.strip().upper().replace(" ", "").replace("-", "")
     try:
@@ -1090,8 +1103,8 @@ def _totp_for_email(email_normalized):
     }
 
 
-def _twofa_json(email_normalized, admin_notice=False):
-    totp = _totp_for_email(email_normalized)
+def _twofa_json(email_normalized, admin_notice=False, user=None):
+    totp = _totp_for_email(email_normalized, user=user)
     if not totp:
         if admin_notice and not _email_on_sms_number(email_normalized):
             return jsonify({"error": "No tienes permiso para consultar 2FA."}), 403
@@ -1142,7 +1155,7 @@ def get_2fa_code_for_email(email):
                     return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
                 if not getattr(gate_user, "can_search_any", False) and not _user_has_allowed_email(gate_user, email_normalized):
                     return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
-            return _twofa_json(email_normalized, admin_notice=False)
+            return _twofa_json(email_normalized, admin_notice=False, user=gate_user)
 
         # Exigir sesión: sin user_id no se entrega código ni se revela si hay config 2FA
         user_id = session.get("user_id")
@@ -1166,7 +1179,7 @@ def get_2fa_code_for_email(email):
                 if not _user_has_allowed_email(user, email_normalized):
                     return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
 
-        return _twofa_json(email_normalized, admin_notice=consulta_libre)
+        return _twofa_json(email_normalized, admin_notice=consulta_libre, user=user)
 
     except Exception as e:
         return jsonify({"error": f"Error al generar código 2FA: {str(e)}"}), 500

@@ -62,6 +62,32 @@ def _principal_can_manage_saved_emails(user):
     return bool(user and not user.parent_id and user.can_bulk_delete_emails)
 
 
+def _codigos_item_title(item, fallback):
+    text = (getattr(item, "description", None) or "").strip()
+    if text:
+        return text
+    extra = (getattr(item, "pattern", None) or getattr(item, "keyword", None) or getattr(item, "sender", None) or "").strip()
+    return extra or fallback
+
+
+def _subuser_parent_or_error(sub_user):
+    if not sub_user or not sub_user.parent_id:
+        return None, (jsonify({"status": "error", "message": "No es un sub-usuario."}), 400)
+    admin_username = current_app.config.get("ADMIN_USER", "admin")
+    if session.get("username") == admin_username:
+        parent = User.query.get(sub_user.parent_id)
+        if not parent:
+            return None, (jsonify({"status": "error", "message": "No se encontró el usuario padre."}), 404)
+        return parent, None
+    parent_id = session.get("user_id")
+    if sub_user.parent_id != parent_id:
+        return None, (jsonify({"status": "error", "message": "No existe o no te pertenece"}), 403)
+    parent = User.query.get(parent_id)
+    if not parent:
+        return None, (jsonify({"status": "error", "message": "No se encontró el usuario padre."}), 404)
+    return parent, None
+
+
 @subuser_bp.route("/manage_subusers")
 def manage_subusers():
     """
@@ -796,6 +822,86 @@ def save_allowed_emails(sub_id):
         flash("Error al guardar correos.", "danger")
         
     return redirect(url_for("subuser_bp.edit_subuser", sub_id=sub_id))
+
+
+@subuser_bp.route("/subuser_codigos/<int:sub_id>", methods=["GET", "POST"])
+def subuser_codigos(sub_id):
+    """Regex y filtros del padre que este sub-usuario puede consultar."""
+    if not can_access_subusers():
+        return jsonify({"status": "error", "message": "No autorizado"}), 403
+
+    sub_user = User.query.get_or_404(sub_id)
+    parent, err = _subuser_parent_or_error(sub_user)
+    if err:
+        return err
+
+    if request.method == "GET":
+        sub_regex_ids = {rx.id for rx in sub_user.regexes_allowed}
+        sub_filter_ids = {ft.id for ft in sub_user.filters_allowed}
+        regexes = []
+        for rx in sorted(
+            parent.regexes_allowed,
+            key=lambda item: (_codigos_item_title(item, "").casefold(), item.id),
+        ):
+            regexes.append({
+                "id": rx.id,
+                "title": _codigos_item_title(rx, "Regex " + str(rx.id)),
+                "checked": rx.id in sub_regex_ids,
+            })
+        filters = []
+        for ft in sorted(
+            parent.filters_allowed,
+            key=lambda item: (_codigos_item_title(item, "").casefold(), item.id),
+        ):
+            filters.append({
+                "id": ft.id,
+                "title": _codigos_item_title(ft, "Filtro " + str(ft.id)),
+                "checked": ft.id in sub_filter_ids,
+            })
+        return jsonify({
+            "status": "ok",
+            "subuser_id": sub_user.id,
+            "username": sub_user.username,
+            "regexes": regexes,
+            "filters": filters,
+            "consult_2fa": bool(getattr(sub_user, "subuser_consult_2fa", True)),
+            "consult_sms": bool(getattr(sub_user, "subuser_consult_sms", True)),
+        })
+
+    data = request.get_json(silent=True) or {}
+    parent_regex = {rx.id: rx for rx in parent.regexes_allowed}
+    parent_filter = {ft.id: ft for ft in parent.filters_allowed}
+
+    def _chosen(raw_ids, allowed_map):
+        picked = []
+        seen = set()
+        for raw in raw_ids or []:
+            try:
+                item_id = int(raw)
+            except (TypeError, ValueError):
+                continue
+            if item_id in seen:
+                continue
+            obj = allowed_map.get(item_id)
+            if not obj:
+                continue
+            seen.add(item_id)
+            picked.append(obj)
+        return picked
+
+    sub_user.regexes_allowed = _chosen(data.get("regex_ids"), parent_regex)
+    sub_user.filters_allowed = _chosen(data.get("filter_ids"), parent_filter)
+    if "consult_2fa" in data:
+        sub_user.subuser_consult_2fa = bool(data.get("consult_2fa"))
+    if "consult_sms" in data:
+        sub_user.subuser_consult_sms = bool(data.get("consult_sms"))
+    try:
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error("Error guardando códigos de sub-usuario %s: %s", sub_id, exc, exc_info=True)
+        return jsonify({"status": "error", "message": "No se pudo guardar."}), 500
+    return jsonify({"status": "ok"})
 
 
 # ========================= Manejo Global de Regex / Filtros sub-usuario =========================

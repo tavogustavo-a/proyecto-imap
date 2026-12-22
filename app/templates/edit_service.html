@@ -47,6 +47,30 @@
           <button type="submit" id="editServiceSaveBtn" class="btn-blue">Guardar</button>
         </div>
       </div>
+      {% set on_usuarios_others = on_usuarios_others|default(0) %}
+      {% set show_hide_on_page = srv.visibility_mode == 'on-usuarios' and on_usuarios_others == 0 %}
+      <div
+        id="hideOnPageRow"
+        class="edit-service-consult-row edit-service-hide-row"
+        data-on-usuarios-others="{{ on_usuarios_others }}"
+        {% if not show_hide_on_page %}hidden{% endif %}
+      >
+        <label for="hideOnPage" class="edit-service-consult-label">
+          <input
+            type="checkbox"
+            id="hideOnPage"
+            name="hide_on_page"
+            value="1"
+            data-field="hide_on_page"
+            data-service-id="{{ srv.id }}"
+            data-saved="{% if srv.hide_on_page %}1{% else %}0{% endif %}"
+            {% if srv.hide_on_page %}checked{% endif %}
+            {% if not show_hide_on_page %}disabled{% endif %}
+          >
+          Ocultar botón de la página
+        </label>
+        <button type="button" id="hideOnPageInfoBtn" class="edit-service-hide-info" aria-label="Qué significa ocultar el botón" title="Qué significa">?</button>
+      </div>
       <div class="edit-service-consult-row">
         <label for="consultSms2fa" class="edit-service-consult-label">
           <input type="checkbox" id="consultSms2fa" name="consult_sms_2fa" value="1" data-service-id="{{ srv.id }}" {% if srv.consult_sms_2fa %}checked{% endif %}>
@@ -123,6 +147,10 @@
   {% if srv.visibility_mode != 'sms' %}
   <div class="admin-card edit-service-regex-filters-card">
     <h3 class="edit-service-section-title">Regex Activos</h3>
+    <div class="search-container edit-service-linked-search">
+      <label class="sr-only" for="editServiceRegexSearch">Buscar regex</label>
+      <input type="search" id="editServiceRegexSearch" placeholder="Buscar regex..." autocomplete="off" spellcheck="false" aria-label="Buscar regex vinculados">
+    </div>
     <ul id="editServiceRegexList" class="styled-list edit-service-linked-list">
       {% if srv.regexes %}
         {% for r in srv.regexes %}
@@ -137,6 +165,10 @@
     </ul>
 
     <h3 class="edit-service-section-title mt-1-5">Filtros Activos</h3>
+    <div class="search-container edit-service-linked-search">
+      <label class="sr-only" for="editServiceFilterSearch">Buscar filtro</label>
+      <input type="search" id="editServiceFilterSearch" placeholder="Buscar filtro..." autocomplete="off" spellcheck="false" aria-label="Buscar filtros vinculados">
+    </div>
     <ul id="editServiceFilterList" class="styled-list edit-service-linked-list">
       {% if srv.filters %}
         {% for f in srv.filters %}
@@ -221,6 +253,25 @@
   </div>
 </div>
 
+<div id="hideOnPageOverlay" class="popup-overlay modal-hidden edit-service-confirm-overlay" aria-hidden="true" inert>
+  <div id="hideOnPagePopup" class="popup-base popup-small edit-service-confirm-popup edit-service-hide-popup modal-hidden" role="dialog" aria-modal="true" aria-labelledby="hideOnPageTitle">
+    <button type="button" id="hideOnPageCloseBtn" class="consult-sms2fa-close" aria-label="Cerrar">&times;</button>
+    <h3 id="hideOnPageTitle" class="edit-service-hide-modal-title">Ocultar botón de la página</h3>
+    <div id="hideOnPageBody" class="edit-service-hide-modal-body">
+      <p>Si activas esta opción, el botón desaparece de Consultar Códigos para los usuarios logueados. La búsqueda lo usará en segundo plano, sin que nadie tenga que hacer clic.</p>
+      <p>Solo puede haber <strong>un</strong> botón de «usuarios logueados» con esta opción. Si creas o activas otro, «Ocultar botón de la página» se apagará solo.</p>
+      <p>No se puede tener más de uno activo así: la página no sabría a cuál hacer clic y el botón oculto quedaría aislado.</p>
+    </div>
+    <div id="hideOnPageConfirmActions" class="edit-service-confirm-actions d-flex justify-content-center flex-wrap gap-05">
+      <button type="button" id="hideOnPageCancelBtn" class="btn-red">Cancelar</button>
+      <button type="button" id="hideOnPageSaveBtn" class="btn-blue">Guardar</button>
+    </div>
+    <div id="hideOnPageInfoActions" class="edit-service-confirm-actions d-flex justify-content-center flex-wrap gap-05" hidden>
+      <button type="button" id="hideOnPageOkBtn" class="btn-blue">Entendido</button>
+    </div>
+  </div>
+</div>
+
 <div id="consultSms2faOverlay" class="popup-overlay modal-hidden edit-service-confirm-overlay" aria-hidden="true" inert>
   <div id="consultSms2faPopup" class="popup-base popup-small edit-service-confirm-popup modal-hidden" role="dialog" aria-modal="true" aria-labelledby="consultSms2faTitle">
     <button type="button" id="consultSms2faCloseBtn" class="consult-sms2fa-close" aria-label="Cerrar">&times;</button>
@@ -258,6 +309,6 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261210-info-junto"></script>
+<script src="{{ url_for('static', filename='js/admin_services_edit.js') }}?v=20261221-hide-outside"></script>
 
 {% endblock %}

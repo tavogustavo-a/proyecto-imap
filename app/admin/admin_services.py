@@ -137,6 +137,9 @@ def toggle_service_visibility_ajax():
 
         srv = ServiceModel.query.get_or_404(service_id)
         srv.visibility_mode = new_state
+        if new_state != "on-usuarios":
+            srv.hide_on_page = False
+        ServiceModel.sync_hide_on_page_for_logged_buttons()
         db.session.commit()
 
         return _refresh_services()
@@ -426,17 +429,35 @@ def edit_service(service_id):
         srv.position = new_position
         srv.visibility_mode = new_vis_mode
         srv.consult_sms_2fa = request.form.get("consult_sms_2fa") == "1"
+        others_logged = ServiceModel.count_logged_in_buttons(exclude_id=srv.id)
+        if new_vis_mode != "on-usuarios" or others_logged > 0:
+            srv.hide_on_page = False
+        else:
+            srv.hide_on_page = request.form.get("hide_on_page") == "1"
+        cleared_hide = ServiceModel.sync_hide_on_page_for_logged_buttons()
 
         try:
             db.session.commit()
             flash("Servicio actualizado.", "success")
+            if cleared_hide:
+                flash(
+                    "Se desactivó «Ocultar botón de la página» porque ahora hay más de un botón "
+                    "de usuarios logueados. Con dos o más, la página no sabría a cuál hacer clic "
+                    "y el botón oculto quedaría aislado.",
+                    "warning",
+                )
         except Exception as e:
             db.session.rollback()
             flash(f"Error al actualizar: {e}", "danger")
 
         return redirect(url_for("admin_bp.services_page"))
 
-    return render_template("edit_service.html", srv=srv)
+    on_usuarios_others = ServiceModel.count_logged_in_buttons(exclude_id=srv.id)
+    return render_template(
+        "edit_service.html",
+        srv=srv,
+        on_usuarios_others=on_usuarios_others,
+    )
 
 
 @admin_bp.route("/edit_service/<int:service_id>/consult_sms_2fa", methods=["POST"])
@@ -450,11 +471,29 @@ def set_consult_sms_2fa(service_id):
         "consult_sms_2fa": "consult_sms_2fa",
         "consult_all_2fa": "consult_all_2fa",
         "consult_all_sms": "consult_all_sms",
+        "hide_on_page": "hide_on_page",
     }
     attr = allowed.get(field)
     if not attr:
         return jsonify({"status": "error", "message": "No se pudo guardar."}), 400
     enabled = bool(data.get("enabled"))
+    if attr == "hide_on_page":
+        if enabled:
+            if srv.visibility_mode != "on-usuarios":
+                return jsonify({
+                    "status": "error",
+                    "message": "Solo se puede ocultar un botón de usuarios logueados.",
+                }), 400
+            others = ServiceModel.count_logged_in_buttons(exclude_id=srv.id)
+            if others > 0:
+                return jsonify({
+                    "status": "error",
+                    "message": (
+                        "No se puede ocultar: ya hay otro botón de usuarios logueados. "
+                        "Si hubiera más de uno oculto (o uno oculto y otro visible), "
+                        "la página no sabría a cuál hacer clic y el botón quedaría aislado."
+                    ),
+                }), 400
     setattr(srv, attr, enabled)
     try:
         db.session.commit()

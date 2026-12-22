@@ -1,0 +1,27 @@
+<div class="service-btn-container hidden">
+  <button
+    class="service-btn service-btn-hidden"
+    data-service-id="{{ srv.id }}"
+    data-consult-extra="{% if srv.consult_sms_2fa and srv.visibility_mode != 'sms' %}1{% else %}0{% endif %}"
+    data-bg-color="{{ srv.border_color }}"
+    data-gradient-color="{{ srv.gradient_color if srv.gradient_color else '#2563eb' }}"
+    data-click-color1="{{ srv.click_color1 if srv.click_color1 else '#031faa' }}"
+    data-click-color2="{{ srv.click_color2 if srv.click_color2 else '#031faa' }}"
+    data-service-aliases='[
+      {% for al in srv.aliases %}
+        {
+          "alias_name": {{ al.alias_name|tojson }},
+          "alias_icons": [
+            {% for ai in al.alias_icons %}
+              "{{ ai.icon_name }}"{% if not loop.last %},{% endif %}
+            {% endfor %}
+          ],
+          "alias_color": {{ al.border_color|tojson }},
+          "alias_color2": {{ al.gradient_color|tojson }}
+        }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ]'
+  >
+    <span class="service-btn-label">{{ srv.name }}</span>
+  </button>
+</div>

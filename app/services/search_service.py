@@ -23,6 +23,7 @@ from app.admin.regex import (
     extract_regex,
     netflix_link_action_label,
     link_action_rank,
+    is_netflix_password_reset_regex,
 )
 from app.services.sender_list import any_sender_in_text, sender_parts
 from app.extensions import db
@@ -1364,6 +1365,7 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
                         or _extract_universal_activation_code({
                             "text": body_text_before,
                             "html": body_html_before,
+                            "html_raw": mail.get("html_raw") or "",
                         })
                     )
                     # Evitar el HTML del mail (tablas/imagen/blanco extra); el front usa filter_code.
@@ -1377,37 +1379,47 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
                 mail["filter_code"] = None
 
             found_regex = False
-            if not mail["filter_matched"] and regexes:
-                if passes_any_regex(mail, regexes):
+            if regexes:
+                if not mail["filter_matched"] and passes_any_regex(mail, regexes):
                     found_regex = True
                     mail["regex_matches"] = extract_regex(mail, regexes)
-                    mail["regex_link_actions"] = []
-                    for regex_row in regexes:
-                        if regex_row.id not in mail["regex_matches"]:
-                            continue
-                        action_label = netflix_link_action_label(regex_row)
-                        if not action_label:
-                            continue
-                        mail["regex_link_actions"].append({
-                            'id': regex_row.id,
-                            'label': action_label,
-                        })
-                    mail["regex_link_actions"].sort(
-                        key=lambda item: (link_action_rank(item.get('label')), item.get('id') or 0)
-                    )
-                    if mail["regex_link_actions"]:
-                        preferred_id = mail["regex_link_actions"][0]['id']
-                        matches = mail.get("regex_matches") or {}
-                        if preferred_id in matches:
-                            ordered = {preferred_id: matches[preferred_id]}
-                            for match_id, values in matches.items():
-                                if match_id != preferred_id:
-                                    ordered[match_id] = values
-                            mail["regex_matches"] = ordered
+                    _augment_netflix_cta_when_password_reset_also_matches(mail, regexes)
+                    _attach_sorted_regex_link_actions(mail, regexes)
+                elif mail["filter_matched"]:
+                    extra = extract_regex(mail, regexes)
+                    reset_ids = {
+                        r.id for r in regexes if is_netflix_password_reset_regex(r)
+                    }
+                    extra_keep = {
+                        rid: extra[rid] for rid in extra if rid in reset_ids
+                    }
+                    if extra_keep:
+                        mail["regex_matches"] = extra_keep
+                        _attach_sorted_regex_link_actions(mail, regexes)
+                    else:
+                        mail["regex_matches"] = {}
+                        mail["regex_link_actions"] = []
                 else:
                     mail["regex_matches"] = {}
+                    mail["regex_link_actions"] = []
             else:
                 mail["regex_matches"] = {}
+                mail["regex_link_actions"] = []
+
+            if not mail["filter_matched"] and not found_regex:
+                # Regex Universal+ falla si el código no trae dígito o el HTML
+                # (tracking/CSS) supera la ventana 6000/2500. El código está en <h1>.
+                if "universalplus.com" in sender_lower:
+                    uni_code = _extract_universal_activation_code({
+                        "html_raw": mail.get("html_raw") or "",
+                        "html": mail.get("html") or "",
+                        "text": mail.get("text") or "",
+                    })
+                    if uni_code:
+                        mail["filter_matched"] = True
+                        mail["filter_code"] = uni_code
+                        mail["html"] = ""
+                        mail["text"] = ""
 
             if not mail["filter_matched"] and found_regex:
                 mail["html"] = ""
@@ -1741,6 +1753,94 @@ def _looks_like_netflix_hogar_mail(mail) -> bool:
     return has_cta and has_expire
 
 
+def _looks_like_netflix_viaje_mail(mail) -> bool:
+    blob = " ".join(
+        [
+            mail.get("html_raw") or "",
+            mail.get("html") or "",
+            mail.get("text") or "",
+        ]
+    ).lower()
+    return "travel/verify" in blob or "travel\\/verify" in blob
+
+
+def _extract_netflix_cta_href(mail, tokens) -> str:
+    html = mail.get("html_raw") or mail.get("html") or ""
+    if not html.strip() or not tokens:
+        return ""
+    try:
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup(html, "html.parser")
+        for anchor in soup.find_all("a"):
+            label = " ".join((anchor.get_text(" ", strip=True) or "").split())
+            if not _nf_label_matches_tokens(label, tokens):
+                continue
+            href = (anchor.get("href") or "").strip()
+            if href.lower().startswith("http"):
+                return href
+    except Exception:
+        pass
+    return ""
+
+
+def _attach_sorted_regex_link_actions(mail, regexes):
+    matches = mail.get("regex_matches") or {}
+    actions = []
+    for regex_row in regexes:
+        if regex_row.id not in matches:
+            continue
+        action_label = netflix_link_action_label(regex_row)
+        if not action_label:
+            continue
+        actions.append({"id": regex_row.id, "label": action_label})
+    actions.sort(key=lambda item: (link_action_rank(item.get("label")), item.get("id") or 0))
+    mail["regex_link_actions"] = actions
+    if not actions:
+        return
+    preferred_id = actions[0]["id"]
+    if preferred_id not in matches:
+        return
+    ordered = {preferred_id: matches[preferred_id]}
+    for match_id, values in matches.items():
+        if match_id != preferred_id:
+            ordered[match_id] = values
+    mail["regex_matches"] = ordered
+
+
+def _augment_netflix_cta_when_password_reset_also_matches(mail, regexes):
+    """
+    El regex de restablecimiento a veces pega también en Hogar/Viaje.
+    Si esos regex están activos y el correo es de ese tipo, inyecta el CTA
+    aunque el patrón de URL no coincida, para entregar los dos valores.
+    """
+    matches = mail.get("regex_matches") or {}
+    if not matches:
+        return
+    reset_ids = [r.id for r in regexes if is_netflix_password_reset_regex(r)]
+    if not any(rid in matches for rid in reset_ids):
+        return
+    detect = {
+        "html": mail.get("html_raw") or mail.get("html") or "",
+        "text": mail.get("text") or "",
+        "html_raw": mail.get("html_raw") or "",
+    }
+    for row in regexes:
+        label = netflix_link_action_label(row)
+        if row.id in matches or not label:
+            continue
+        href = ""
+        if label == "Obtener codigo hogar" and _looks_like_netflix_hogar_mail(detect):
+            href = _extract_netflix_cta_href(detect, _NF_HOGAR_CTA_TOKENS)
+        elif label == "Obtener codigo viaje" and _looks_like_netflix_viaje_mail(detect):
+            href = _extract_netflix_cta_href(detect, _NF_GET_CODE_CTA_TOKENS)
+            if not href:
+                href = _extract_netflix_cta_href(detect, _NF_HOGAR_CTA_TOKENS)
+        if href:
+            matches[row.id] = [href]
+    mail["regex_matches"] = matches
+
+
 def _nf_shorten_expire_notice(raw: str) -> str:
     """Deja solo «vence en N minutos.» (sin asterisco ni «El enlace»)."""
     if not raw:
@@ -2052,10 +2152,15 @@ def _is_universal_activation_filter(matched_filter) -> bool:
 
 def _extract_universal_activation_code(mail_dict):
     """
-    Extrae el código de activación (p. ej. JU2EHK) del HTML/texto ya filtrado.
-    Prioriza <h1>/<strong>; luego tokens con letras+dígitos; evita palabras tipo DEMAND.
+    Extrae el código de activación (p. ej. JU2EHK) del HTML/texto.
+    Usa html_raw si existe: el HTML recortado a menudo no trae «código de activación».
+    Prioriza <h1>/<strong> de 6 caracteres; no exige dígito (el regex del admin sí lo exige).
     """
-    html = mail_dict.get("html") or ""
+    html = (
+        mail_dict.get("html_raw")
+        or mail_dict.get("html")
+        or ""
+    )
     text = mail_dict.get("text") or ""
     _skip = {
         "DEMAND", "UNIVERSAL", "ONDEMAND", "CODIGO", "CÓDIGO", "ACTIVAR",

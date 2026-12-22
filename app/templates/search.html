@@ -86,6 +86,9 @@
               {% elif srv.visibility_mode == "on-no-usuarios" %}
                 <!-- Admin no ve servicios on-no-usuarios -->
               {% elif srv.visibility_mode == "on-usuarios" %}
+                {% if srv.hide_on_page %}
+                {% include 'includes/service_btn_logged_hidden.html' %}
+                {% else %}
                 <!-- Admin ve servicios on-usuarios (está logueado) -->
                 <div class="service-btn-container">
                   <button
@@ -114,6 +117,7 @@
                     {% include 'includes/service_btn_face.html' %}
                   </button>
                 </div>
+                {% endif %}
               {% elif srv.visibility_mode == "sms" and session.get("logged_in") %}
                 <!-- Todos los usuarios logueados ven servicios SMS (la validación se hace al buscar) -->
                 <div class="service-btn-container">
@@ -213,6 +217,9 @@
                   </button>
                 </div>
               {% elif srv.visibility_mode == "on-usuarios" and session.get("logged_in") %}
+                {% if srv.hide_on_page %}
+                {% include 'includes/service_btn_logged_hidden.html' %}
+                {% else %}
                 <div class="service-btn-container">
                   <button
                     class="service-btn"
@@ -240,6 +247,7 @@
                     {% include 'includes/service_btn_face.html' %}
                   </button>
                 </div>
+                {% endif %}
               {% elif srv.visibility_mode == "sms" and session.get("logged_in") %}
                 <div class="service-btn-container">
                   <button

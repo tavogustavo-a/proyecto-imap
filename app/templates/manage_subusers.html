@@ -404,6 +404,25 @@
 
 {% block scripts %}
 {# {{ super() }} #} {# Comentado porque base.html no tiene scripts en este bloque #}
+<div id="subuserCodigosModal" class="modal-overlay admin-tools-modal-overlay d-none" role="presentation">
+  <div class="modal-balance-content videos-prod-modal subuser-codigos-modal" role="dialog" aria-modal="true" aria-labelledby="subuserCodigosTitle">
+    <div class="videos-prod-modal-head">
+      <h4 id="subuserCodigosTitle" class="m-0"><i class="fas fa-code" aria-hidden="true"></i> Códigos</h4>
+      <button type="button" id="subuserCodigosClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="videos-prod-modal-table-wrap">
+      <table class="videos-prod-modal-table">
+        <tbody id="subuserCodigosBody"></tbody>
+      </table>
+    </div>
+    <p id="subuserCodigosStatus" class="videos-prod-modal-status m-0"></p>
+    <div class="videos-prod-modal-actions">
+      <button type="button" id="subuserCodigosMarkAll" class="btn-panel btn-blue">Marcar Todos</button>
+      <button type="button" id="subuserCodigosUnmarkAll" class="btn-panel btn-orange">Desmarcar Todos</button>
+      <button type="button" id="subuserCodigosSave" class="btn-panel btn-green">Guardar</button>
+    </div>
+  </div>
+</div>
 <div id="subuserToggleModal" class="modal-overlay d-none" role="presentation">
   <div class="admin-card subuser-toggle-modal" role="dialog" aria-modal="true" aria-labelledby="subuserToggleQuestion">
     <p id="subuserToggleQuestion" class="text-center mb-1">¿Estás seguro de <span id="subuserToggleWord"></span> el usuario?</p>
@@ -413,7 +432,7 @@
     </div>
   </div>
 </div>
-<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261210-campo-unico"></script>
+<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261221-2fa-plataformas"></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 {% if session.get('logged_in') and current_user and not is_admin %}
 <div id="anuncioEntryDismissScope" hidden data-user-id="{{ current_user.id }}"></div>

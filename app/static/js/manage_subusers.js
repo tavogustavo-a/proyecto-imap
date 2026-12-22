@@ -261,6 +261,19 @@ document.addEventListener("DOMContentLoaded", function() {
       
       const actionsDiv = document.createElement('div');
       actionsDiv.classList.add('subuser-card-actions');
+
+      const codigosBtn = document.createElement('button');
+      codigosBtn.type = 'button';
+      codigosBtn.classList.add('btn-panel', 'btn-blue', 'row-icon-btn', 'subuser-codigos-btn');
+      codigosBtn.setAttribute('data-id', su.id);
+      codigosBtn.setAttribute('data-username', su.username || '');
+      codigosBtn.title = 'Códigos de ' + (su.username || '');
+      codigosBtn.setAttribute('aria-label', 'Códigos de ' + (su.username || ''));
+      const codigosIcon = document.createElement('i');
+      codigosIcon.className = 'fas fa-code';
+      codigosIcon.setAttribute('aria-hidden', 'true');
+      codigosBtn.appendChild(codigosIcon);
+      actionsDiv.appendChild(codigosBtn);
       
       // Botón Editar
       const editBtn = document.createElement('button');
@@ -401,6 +414,16 @@ document.addEventListener("DOMContentLoaded", function() {
           });
         }
 
+        const codigosBtn = e.target.closest(".subuser-codigos-btn");
+        if (codigosBtn) {
+          e.preventDefault();
+          const subId = codigosBtn.getAttribute("data-id");
+          const username = codigosBtn.getAttribute("data-username") || "";
+          if (subId && window.SubuserCodigosModal) {
+            window.SubuserCodigosModal.open(subId, username);
+          }
+          return;
+        }
         // <<< --- AÑADIR MANEJO PARA BOTÓN EDITAR --- >>>
         if (target.classList.contains("edit-subuser-btn")) {
             e.preventDefault(); // Buena práctica, aunque aquí no es estrictamente necesario
@@ -2369,5 +2392,173 @@ document.addEventListener("DOMContentLoaded", function() {
     });
   })();
   // ======= FIN PLATAFORMAS Y PRECIOS GLOBAL =======
+
+  (function initSubuserCodigosModal() {
+    const overlay = document.getElementById("subuserCodigosModal");
+    const body = document.getElementById("subuserCodigosBody");
+    const title = document.getElementById("subuserCodigosTitle");
+    const status = document.getElementById("subuserCodigosStatus");
+    const markAll = document.getElementById("subuserCodigosMarkAll");
+    const unmarkAll = document.getElementById("subuserCodigosUnmarkAll");
+    const saveBtn = document.getElementById("subuserCodigosSave");
+    const closeBtn = document.getElementById("subuserCodigosClose");
+    let currentSubId = null;
+
+    function setStatus(text, danger) {
+      if (!status) return;
+      status.textContent = text || "";
+      status.className = "videos-prod-modal-status m-0" + (danger ? " text-danger" : " text-secondary");
+    }
+
+    function close() {
+      if (overlay) overlay.classList.add("d-none");
+      currentSubId = null;
+      if (status) {
+        status.textContent = "";
+        status.className = "videos-prod-modal-status m-0";
+      }
+    }
+
+    function appendRow(item, kind, stripe) {
+      const row = document.createElement("tr");
+      row.className = "videos-prod-item" + (stripe ? " videos-prod-item--alt" : "");
+      const nameCell = document.createElement("td");
+      nameCell.textContent = item.title || "";
+      const checkCell = document.createElement("td");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.dataset.kind = kind;
+      box.dataset.itemId = String(item.id);
+      box.checked = !!item.checked;
+      checkCell.appendChild(box);
+      row.appendChild(nameCell);
+      row.appendChild(checkCell);
+      body.appendChild(row);
+    }
+
+    function paint(data) {
+      if (!body) return;
+      body.replaceChildren();
+      let stripe = 0;
+      appendRow({ id: 0, title: "Consultar 2FA en las plataformas", checked: data.consult_2fa !== false }, "consult_2fa", stripe % 2 === 1);
+      stripe += 1;
+      appendRow({ id: 0, title: "Consultar mensajes de texto", checked: data.consult_sms !== false }, "consult_sms", stripe % 2 === 1);
+      stripe += 1;
+      const regexes = data.regexes || [];
+      const filters = data.filters || [];
+      regexes.forEach(function (item) {
+        appendRow(item, "regex", stripe % 2 === 1);
+        stripe += 1;
+      });
+      filters.forEach(function (item) {
+        appendRow(item, "filter", stripe % 2 === 1);
+        stripe += 1;
+      });
+      if (!regexes.length && !filters.length) {
+        const empty = document.createElement("tr");
+        const cell = document.createElement("td");
+        cell.colSpan = 2;
+        cell.textContent = "No hay códigos vinculados.";
+        empty.appendChild(cell);
+        body.appendChild(empty);
+      }
+    }
+
+    function open(subId, username) {
+      if (!overlay || !body) return;
+      currentSubId = subId;
+      if (title) {
+        title.replaceChildren();
+        const titleIcon = document.createElement("i");
+        titleIcon.className = "fas fa-code";
+        titleIcon.setAttribute("aria-hidden", "true");
+        title.appendChild(titleIcon);
+        title.appendChild(document.createTextNode(" Códigos-" + (username || "")));
+      }
+      setStatus("Cargando...", false);
+      body.replaceChildren();
+      overlay.classList.remove("d-none");
+      fetch("/subusers/subuser_codigos/" + encodeURIComponent(subId), {
+        credentials: "same-origin",
+        headers: { Accept: "application/json", "X-CSRFToken": getCsrfToken() }
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (!data || data.status !== "ok") {
+            throw new Error((data && data.message) || "No se pudo cargar.");
+          }
+          setStatus("", false);
+          paint(data);
+        })
+        .catch(function (err) {
+          setStatus(err.message || "No se pudo cargar.", true);
+        });
+    }
+
+    function collectedIds(kind) {
+      const ids = [];
+      if (!body) return ids;
+      body.querySelectorAll('input[type="checkbox"][data-kind="' + kind + '"]').forEach(function (box) {
+        if (box.checked) ids.push(parseInt(box.dataset.itemId, 10));
+      });
+      return ids;
+    }
+
+    function save() {
+      if (!currentSubId) return;
+      if (saveBtn) saveBtn.disabled = true;
+      setStatus("Guardando...", false);
+      fetch("/subusers/subuser_codigos/" + encodeURIComponent(currentSubId), {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCsrfToken()
+        },
+        body: JSON.stringify({
+          regex_ids: collectedIds("regex"),
+          filter_ids: collectedIds("filter"),
+          consult_2fa: !!(body.querySelector('input[type="checkbox"][data-kind="consult_2fa"]') || {}).checked,
+          consult_sms: !!(body.querySelector('input[type="checkbox"][data-kind="consult_sms"]') || {}).checked
+        })
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          if (!data || data.status !== "ok") {
+            throw new Error((data && data.message) || "No se pudo guardar.");
+          }
+          close();
+        })
+        .catch(function (err) {
+          setStatus(err.message || "No se pudo guardar.", true);
+        })
+        .finally(function () {
+          if (saveBtn) saveBtn.disabled = false;
+        });
+    }
+
+    if (closeBtn) closeBtn.addEventListener("click", close);
+    if (markAll) {
+      markAll.addEventListener("click", function () {
+        if (!body) return;
+        body.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.checked = true; });
+      });
+    }
+    if (unmarkAll) {
+      unmarkAll.addEventListener("click", function () {
+        if (!body) return;
+        body.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.checked = false; });
+      });
+    }
+    if (saveBtn) saveBtn.addEventListener("click", save);
+    if (overlay) {
+      overlay.addEventListener("click", function (event) {
+        if (event.target === overlay) close();
+      });
+    }
+
+    window.SubuserCodigosModal = { open: open, close: close };
+  })();
+
 
 }); // Fin DOMContentLoaded 
