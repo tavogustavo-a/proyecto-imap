@@ -3459,15 +3459,21 @@ def _totp_items(email_normalized: str) -> list:
         return []
 
 
-def _items_like_page(email_normalized: str, mail, extra: dict) -> list:
+def _items_like_page(email_normalized: str, mail, extra: dict, user=None) -> list:
     """Mismo orden que la página: 2FA, regex y después SMS."""
+    from app.services.subuser_extra_consult import may_consult_sms, may_consult_twofa
+
     regex_items = _items_from_mail(mail) if isinstance(mail, dict) else []
-    sms_payload = (extra or {}).get('extra_sms') or {}
-    sms_items = _items_from_mail({
-        'is_sms_result': True,
-        'sms_messages': sms_payload.get('sms_messages') or [],
-    })
-    twofa = _totp_items(email_normalized) if (extra or {}).get('fetch_2fa') else []
+    sms_items = []
+    if may_consult_sms(user):
+        sms_payload = (extra or {}).get('extra_sms') or {}
+        sms_items = _items_from_mail({
+            'is_sms_result': True,
+            'sms_messages': sms_payload.get('sms_messages') or [],
+        })
+    twofa = []
+    if (extra or {}).get('fetch_2fa') and may_consult_twofa(user):
+        twofa = _totp_items(email_normalized)
     return twofa + regex_items + sms_items
 
 
@@ -3513,9 +3519,11 @@ def _lookup_code(user, service: dict, email: str):
         sms_items = _items_from_mail(results[0]) if results else []
         twofa = []
         libre = is_admin or soporte_libre
+        from app.services.subuser_extra_consult import may_consult_twofa
         if libre or (
             getattr(user, 'enabled', True)
             and _user_can_use_email_2fa(user)
+            and may_consult_twofa(user)
             and not _email_reserved_for_other_user(user, email_normalized)
             and (getattr(user, 'can_search_any', False) or _user_has_allowed_email(user, email_normalized))
         ):
@@ -3544,7 +3552,7 @@ def _lookup_code(user, service: dict, email: str):
     service_row = ServiceModel.query.get(service['id'])
     mail = search_and_apply_filters(email_raw, service['id'], user=user)
     extra = _button_extra_payload(service_row, email_raw, user)
-    items = _items_like_page(email_normalized, mail, extra)
+    items = _items_like_page(email_normalized, mail, extra, user)
     if not items:
         return 'No se encontraron resultados.', []
     return '', items
@@ -3726,7 +3734,7 @@ def _lookup_guest_mail(email: str):
         email, public_service.id, user=None, public_access=True,
     )
     extra = _button_extra_payload(public_service, email, None)
-    items = _items_like_page((email or '').strip().lower(), mail, extra)
+    items = _items_like_page((email or '').strip().lower(), mail, extra, None)
     if not items:
         return 'No se encontraron resultados.', []
     return '', items

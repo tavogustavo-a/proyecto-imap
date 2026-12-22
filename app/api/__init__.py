@@ -1037,6 +1037,8 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
     if not enabled_configs:
         # Sin número SMS: si hay 2FA y el usuario puede verlo, la página muestra solo el 2FA.
         # Si no hay 2FA ni número, vuelve el aviso rojo.
+        from app.services.subuser_extra_consult import may_consult_twofa
+
         may_see_2fa = bool(
             has_2fa_config and (
                 is_admin_user
@@ -1044,6 +1046,7 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
                     user
                     and user.enabled
                     and _user_can_use_email_2fa(user)
+                    and may_consult_twofa(user)
                     and (user.can_search_any or _user_has_allowed_email(user, email_normalized))
                 )
             )
@@ -1171,7 +1174,9 @@ def get_2fa_code_for_email(email):
         if not consulta_libre:
             if not user.enabled:
                 return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
-            if not _user_can_use_email_2fa(user):
+            from app.services.subuser_extra_consult import may_consult_twofa
+
+            if not _user_can_use_email_2fa(user) or not may_consult_twofa(user):
                 return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
             if _email_reserved_for_other_user(user, email_normalized):
                 return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403

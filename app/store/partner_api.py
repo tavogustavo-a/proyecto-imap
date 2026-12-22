@@ -1416,6 +1416,43 @@ def partner_codes_services(user):
     return _ok({'services': services})
 
 
+def _partner_extra_payloads(service, email, user, from_cambios):
+    """2FA/SMS extra del botón: mismas reglas que la página y /api/external/search."""
+    if from_cambios or not service:
+        return None, None
+    if not getattr(service, 'consult_sms_2fa', False):
+        return None, None
+    if (getattr(service, 'visibility_mode', None) or '') == 'sms':
+        return None, None
+    from app.api import _button_extra_payload
+
+    extra = _button_extra_payload(service, email, user, for_api=True) or {}
+    extra_sms = extra.get('extra_sms') or {}
+    msgs = []
+    for m in extra_sms.get('sms_messages') or []:
+        body = (m or {}).get('message_body')
+        if body:
+            msgs.append(str(body))
+    sms_payload = None
+    if msgs:
+        sms_payload = {
+            'type': 'sms',
+            'code': msgs[0],
+            'messages': msgs,
+        }
+    totp_payload = None
+    twofa = extra.get('twofa') or {}
+    if extra.get('fetch_2fa') and twofa.get('code'):
+        remain = twofa.get('time_remaining')
+        totp_payload = {
+            'type': 'totp',
+            'code': twofa['code'],
+            'time_remaining': remain,
+            'remaining': remain,
+        }
+    return sms_payload, totp_payload
+
+
 def _mail_delivery_payload(mail):
     if not mail:
         return None
@@ -1538,19 +1575,46 @@ def partner_codes_search(user):
         current_app.logger.exception('partner codes search %s/%s', service.id, email)
         mail = None
 
+    extra_sms, extra_totp = _partner_extra_payloads(service, email, user, from_cambios)
+
     if mail:
+        result = _mail_delivery_payload(mail)
+        if extra_totp:
+            result['twofa'] = extra_totp
+        if extra_sms:
+            result['extra_sms'] = extra_sms
         return _ok(
             {
                 'service': {'id': service.id, 'name': service.name},
                 'email': email,
                 'found': True,
-                'result': _mail_delivery_payload(mail),
+                'result': result,
+            }
+        )
+
+    if extra_sms:
+        return _ok(
+            {
+                'service': {'id': service.id, 'name': service.name},
+                'email': email,
+                'found': True,
+                'result': extra_sms,
+            }
+        )
+    if extra_totp:
+        return _ok(
+            {
+                'service': {'id': service.id, 'name': service.name},
+                'email': email,
+                'found': True,
+                'result': extra_totp,
             }
         )
 
     from app.api import _user_can_use_email_2fa
+    from app.services.subuser_extra_consult import may_consult_twofa
 
-    if not from_cambios and _user_can_use_email_2fa(user):
+    if not from_cambios and _user_can_use_email_2fa(user) and may_consult_twofa(user):
         totp = _partner_totp_for_email(email)
         if totp:
             return _ok(
@@ -1853,7 +1917,9 @@ def partner_codes_2fa(user):
             return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
     from app.api import _user_can_use_email_2fa
 
-    if not _user_can_use_email_2fa(user):
+    from app.services.subuser_extra_consult import may_consult_twofa
+
+    if not _user_can_use_email_2fa(user) or not may_consult_twofa(user):
         return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
     totp = _partner_totp_for_email(email)
     if not totp:
