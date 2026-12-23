@@ -1345,10 +1345,70 @@ def _unmatched_regex_ids(found_mail, regexes):
     return wanted - have
 
 
+def _regex_sender_hosts(regex_row):
+    hosts = set()
+    for part in sender_parts(getattr(regex_row, "sender", None)):
+        text = (part or "").strip().lower()
+        if "@" in text:
+            hosts.add(text.rsplit("@", 1)[-1])
+        elif "." in text:
+            hosts.add(text)
+    return hosts
+
+
+def _with_gmail_recovery_regex(regexes):
+    """Si el botón ya trae el regex de reenvío de Gmail, incluye también el de recuperación."""
+    rows = list(regexes or [])
+    try:
+        from app.catalog_seed import GMAIL_RECOVERY_PATTERN
+    except Exception:
+        return rows
+    if any((getattr(row, "pattern", None) or "") == GMAIL_RECOVERY_PATTERN for row in rows):
+        return rows
+    if not any("mail-settings.google.com/mail/vf-" in (getattr(row, "pattern", None) or "") for row in rows):
+        return rows
+    extra = RegexModel.query.filter_by(pattern=GMAIL_RECOVERY_PATTERN, enabled=True).first()
+    if extra:
+        rows.append(extra)
+    return rows
+
+
 def _need_more_mail_sources(found_mail, regexes):
+    """IMAP extra solo si falta un regex del mismo remitente (p. ej. Gmail rec + reenvío)."""
     if not found_mail:
         return True
-    return bool(regexes) and bool(_unmatched_regex_ids(found_mail, regexes))
+    regexes = _with_gmail_recovery_regex(regexes)
+    if not regexes:
+        return False
+    matched = set()
+    for rid in (found_mail.get("regex_matches") or {}):
+        try:
+            matched.add(int(rid))
+        except (TypeError, ValueError):
+            continue
+    if not matched:
+        return True
+    by_id = {}
+    for row in regexes:
+        if not getattr(row, "enabled", True):
+            continue
+        try:
+            by_id[int(row.id)] = row
+        except (TypeError, ValueError):
+            continue
+    matched_hosts = set()
+    for rid in matched:
+        row = by_id.get(rid)
+        if row:
+            matched_hosts |= _regex_sender_hosts(row)
+    if not matched_hosts:
+        return False
+    for rid, row in by_id.items():
+        if rid in matched:
+            continue
+        if _regex_sender_hosts(row) & matched_hosts:
+            return True
+    return False
 
 
 def _merge_processed_mail_results(primary, secondary, regexes):
@@ -1383,6 +1443,7 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
     if not all_mails:
         return None
     regexes, filters = filter_search_regexes_filters(user_searching, regexes, filters)
+    regexes = _with_gmail_recovery_regex(regexes)
 
     all_mails.sort(key=_mail_internal_date_utc, reverse=True)
 
@@ -1561,6 +1622,7 @@ def _merge_later_mail_sources(
 
     if mailbox_only:
         return found_mail
+    final_regexes = _with_gmail_recovery_regex(final_regexes)
     if servers and _need_more_mail_sources(found_mail, final_regexes):
         try:
             if imap_timeout:

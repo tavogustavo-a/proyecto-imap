@@ -651,6 +651,26 @@ def search_mails():
         return jsonify({"results": []}), 200
 
 
+def _consult_search_mail(
+    email_to_search,
+    service_id,
+    user,
+    *,
+    public_access=False,
+    skip_linked=True,
+):
+    """Buzón primero; IMAP solo si falta otro regex del mismo remitente (Gmail rec + reenvío)."""
+    from app.services.search_service import search_and_apply_filters
+
+    return search_and_apply_filters(
+        email_to_search,
+        service_id,
+        user=user,
+        public_access=public_access,
+        skip_linked=skip_linked,
+    )
+
+
 def _mail_sources_open(include_imap2):
     """True si hay buzón prendido o algún IMAP prendido para consultar."""
     from app.services.email_buzon_service import is_email_buzon_globally_enabled
@@ -707,21 +727,13 @@ def _search_mails_checked():
             if can_try_mail:
                 from app.services.search_service import MailPermissionDenied
                 try:
-                    mail_result = search_and_apply_filters(
+                    mail_result = _consult_search_mail(
                         email_to_search,
                         service_id,
-                        user=user,
-                        mailbox_only=True,
+                        user,
                         public_access=user is None,
+                        skip_linked=True,
                     )
-                    if mail_result is None and _any_imap_on(False):
-                        mail_result = search_and_apply_filters(
-                            email_to_search,
-                            service_id,
-                            user=user,
-                            skip_linked=True,
-                            public_access=user is None,
-                        )
                 except MailPermissionDenied:
                     mail_result = None
                 except Exception:
@@ -766,21 +778,13 @@ def _search_mails_checked():
         # correo es único de un usuario. La API no usa este camino.
         public_service = _public_consult_service(service_id)
         extras = _button_extras_for_page(public_service, email_to_search, None)
-        mail_result = search_and_apply_filters(
+        mail_result = _consult_search_mail(
             email_to_search,
             public_service.id if public_service else service_id,
-            user=None,
+            None,
             public_access=True,
-            mailbox_only=True,
+            skip_linked=True,
         )
-        if mail_result is None and _any_imap_on(False):
-            mail_result = search_and_apply_filters(
-                email_to_search,
-                public_service.id if public_service else service_id,
-                user=None,
-                public_access=True,
-                skip_linked=True,
-            )
         payload = {"results": [mail_result]} if mail_result else {"results": []}
         if public_service:
             payload["consult_service_id"] = public_service.id
@@ -832,19 +836,12 @@ def _search_mails_checked():
     # 2FA y SMS primero, en la base. El buzón después. IMAP solo si falta regex o filtro.
     logged_service = ServiceModel.query.get(service_id) if service_id else None
     extras = _button_extras_for_page(logged_service, email_to_search, user)
-    mail_result = search_and_apply_filters(
+    mail_result = _consult_search_mail(
         email_to_search,
         service_id,
-        user=user,
-        mailbox_only=True,
+        user,
+        skip_linked=True,
     )
-    if mail_result is None and _any_imap_on(False):
-        mail_result = search_and_apply_filters(
-            email_to_search,
-            service_id,
-            user=user,
-            skip_linked=True,
-        )
     payload = {"results": [mail_result]} if mail_result else {"results": []}
     payload.update(extras)
     return jsonify(_show_2fa_without_mail(payload)), 200
@@ -991,6 +988,12 @@ def _button_extra_payload(service, email_to_search, user, *, for_api=False):
         totp = _totp_for_email(email_normalized, user=user)
         if totp:
             payload["twofa"] = totp
+    if consulta_libre:
+        sms_ids = [
+            cfg.id
+            for cfg in SMSConfig.query.filter(SMSConfig.is_enabled.is_(True)).all()
+        ]
+        decision["allow_sms"] = bool(sms_ids)
     if decision["allow_sms"] and sms_ids:
         configs = SMSConfig.query.filter(
             SMSConfig.id.in_(sms_ids),
@@ -1071,12 +1074,17 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
         if not _user_has_allowed_email(user, email_normalized):
             return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
     
-    # El SMS solo sale de los números donde este correo está vinculado.
-    # Tener 2FA, ser admin o consultar sin restricciones no abre los demás números.
-    allowed_sms_entries = AllowedSMSNumber.query.filter(
-        func.lower(func.trim(AllowedSMSNumber.phone_number)) == email_normalized
-    ).all()
-    sms_config_ids = list({entry.sms_config_id for entry in allowed_sms_entries})
+    # Admin / consultar sin restricciones: SMS de todos los números prendidos.
+    # El resto solo de los números donde este correo está vinculado.
+    if is_admin_user:
+        sms_config_ids = [
+            cfg.id for cfg in SMSConfig.query.filter(SMSConfig.is_enabled.is_(True)).all()
+        ]
+    else:
+        allowed_sms_entries = AllowedSMSNumber.query.filter(
+            func.lower(func.trim(AllowedSMSNumber.phone_number)) == email_normalized
+        ).all()
+        sms_config_ids = list({entry.sms_config_id for entry in allowed_sms_entries})
     from app.services.subuser_extra_consult import filter_sms_config_ids
 
     sms_config_ids = filter_sms_config_ids(user, sms_config_ids)
