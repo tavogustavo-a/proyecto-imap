@@ -81,6 +81,36 @@ document.addEventListener("DOMContentLoaded", function() {
       .replace(/</g, "&lt;");
   }
 
+  function accessButtonsHtml(kind, item) {
+    const title = attrEscape(item.description || "");
+    return `
+            <button
+              type="button"
+              class="btn-panel btn-blue row-icon-btn regex-filter-access-btn"
+              data-kind="${kind}"
+              data-scope="users"
+              data-id="${item.id}"
+              data-title="${title}"
+              title="Usuarios"
+              aria-label="Usuarios"
+            >
+              <i class="fas fa-users" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              class="btn-panel btn-blue row-icon-btn regex-filter-access-btn"
+              data-kind="${kind}"
+              data-scope="subusers"
+              data-id="${item.id}"
+              data-title="${title}"
+              title="Sub-usuarios"
+              aria-label="Sub-usuarios"
+            >
+              <i class="fas fa-user-friends" aria-hidden="true"></i>
+            </button>
+    `;
+  }
+
   function renderFilterItems(filters) {
     if (!filters || filters.length === 0) {
         return '<p>No se encontraron filtros.</p>';
@@ -110,6 +140,7 @@ document.addEventListener("DOMContentLoaded", function() {
             >
               <i class="fas fa-pen" aria-hidden="true"></i>
             </button>
+            ${accessButtonsHtml("filter", f)}
             ${stateSwitchHtml(!!f.enabled, 'toggle-filter mr-05', `data-id="${f.id}" data-enabled="${f.enabled ? 'true' : 'false'}"`)}
             <button
               type="button"

@@ -861,6 +861,18 @@ def create_app(config_class_passed=None):
                 ServiceLinked2faEmail.__table__.create(db.engine, checkfirst=True)
                 ServiceLinkedSmsEmail.__table__.create(db.engine, checkfirst=True)
 
+                from app.models.filters import (
+                    filter_blocked_principals,
+                    filter_blocked_subusers,
+                    regex_blocked_principals,
+                    regex_blocked_subusers,
+                )
+
+                regex_blocked_principals.create(db.engine, checkfirst=True)
+                regex_blocked_subusers.create(db.engine, checkfirst=True)
+                filter_blocked_principals.create(db.engine, checkfirst=True)
+                filter_blocked_subusers.create(db.engine, checkfirst=True)
+
                 try:
                     from app.store.email_notify_prefs import ensure_store_notify_prefs_columns
 

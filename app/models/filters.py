@@ -2,6 +2,71 @@
 
 from app.extensions import db
 
+# Bloqueo masivo en la plantilla Regex y filtro (además de user_regex / user_filter).
+regex_blocked_principals = db.Table(
+    "regex_blocked_principals",
+    db.Column(
+        "regex_id",
+        db.Integer,
+        db.ForeignKey("regexes.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "user_id",
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
+regex_blocked_subusers = db.Table(
+    "regex_blocked_subusers",
+    db.Column(
+        "regex_id",
+        db.Integer,
+        db.ForeignKey("regexes.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "parent_user_id",
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
+filter_blocked_principals = db.Table(
+    "filter_blocked_principals",
+    db.Column(
+        "filter_id",
+        db.Integer,
+        db.ForeignKey("filters.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "user_id",
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
+filter_blocked_subusers = db.Table(
+    "filter_blocked_subusers",
+    db.Column(
+        "filter_id",
+        db.Integer,
+        db.ForeignKey("filters.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    db.Column(
+        "parent_user_id",
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
 class FilterModel(db.Model):
     __tablename__ = "filters"
     id = db.Column(db.Integer, primary_key=True)

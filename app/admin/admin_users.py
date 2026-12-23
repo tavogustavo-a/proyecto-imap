@@ -1374,15 +1374,21 @@ def list_regex_ajax():
             return jsonify({"status":"error","message":"No es un usuario principal."}),403
 
         all_rx = RegexModel.query.all()
+        from app.services.regex_filter_access import LOCK_USERS_MSG, blocked_ids
 
+        blocked = blocked_ids("regex", "users", user.id)
         rx_data = []
         for r in all_rx:
             is_allowed = (r in user.regexes_allowed)
+            is_locked = r.id in blocked
             rx_data.append({
                 "id": r.id,
                 "pattern": r.pattern,
                 "description": r.description or "",
-                "allowed": is_allowed
+                "allowed": is_allowed,
+                "locked": is_locked,
+                "lock_reason": "template" if is_locked else "",
+                "lock_message": LOCK_USERS_MSG if is_locked else "",
             })
         return jsonify({"status":"ok","regexes":rx_data}),200
     except Exception as e:
@@ -1405,16 +1411,22 @@ def list_filters_ajax():
             return jsonify({"status":"error","message":"No es un usuario principal."}),403
 
         all_ft = FilterModel.query.all()
+        from app.services.regex_filter_access import LOCK_USERS_MSG, blocked_ids
 
+        blocked = blocked_ids("filter", "users", user.id)
         ft_data = []
         for f in all_ft:
             is_allowed = (f in user.filters_allowed)
+            is_locked = f.id in blocked
             ft_data.append({
                 "id": f.id,
                 "sender": f.sender or "",
                 "keyword": f.keyword or "",
                 "description": f.description or "",
-                "allowed": is_allowed
+                "allowed": is_allowed,
+                "locked": is_locked,
+                "lock_reason": "template" if is_locked else "",
+                "lock_message": LOCK_USERS_MSG if is_locked else "",
             })
         return jsonify({"status":"ok","filters":ft_data}),200
     except Exception as e:
@@ -1455,7 +1467,21 @@ def update_user_rfs_ajax():
         parent_relationship = getattr(user, relationship_attr)
 
         # 1. Obtener los NUEVOS objetos permitidos para el padre
-        new_allowed_entities = model_class.query.filter(model_class.id.in_(allowed_ids)).all()
+        from app.services.regex_filter_access import drop_blocked_new_ids
+
+        kind = "regex" if rfs_type == "regex" else "filter"
+        current_ids = {entity.id for entity in parent_relationship}
+        incoming_ids = set()
+        for raw in allowed_ids or []:
+            try:
+                incoming_ids.add(int(raw))
+            except (TypeError, ValueError):
+                continue
+        allowed_ids = list(drop_blocked_new_ids(kind, "users", user.id, incoming_ids, current_ids))
+        if allowed_ids:
+            new_allowed_entities = model_class.query.filter(model_class.id.in_(allowed_ids)).all()
+        else:
+            new_allowed_entities = []
         # Convertir a set de IDs para comparación rápida
         new_allowed_ids_set = {entity.id for entity in new_allowed_entities}
 

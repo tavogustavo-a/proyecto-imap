@@ -836,13 +836,25 @@ def subuser_codigos(sub_id):
         return err
 
     if request.method == "GET":
+        from app.services.regex_filter_access import (
+            blocked_ids_for_subusers_of,
+            ensure_parent_codigos_defaults,
+        )
+
+        ensure_parent_codigos_defaults(parent)
         sub_regex_ids = {rx.id for rx in sub_user.regexes_allowed}
         sub_filter_ids = {ft.id for ft in sub_user.filters_allowed}
+        default_regex_ids = {rx.id for rx in parent.default_regexes_for_subusers.all()}
+        default_filter_ids = {ft.id for ft in parent.default_filters_for_subusers.all()}
+        blocked_regex_ids = blocked_ids_for_subusers_of("regex", parent.id)
+        blocked_filter_ids = blocked_ids_for_subusers_of("filter", parent.id)
         regexes = []
         for rx in sorted(
             parent.regexes_allowed,
             key=lambda item: (_codigos_item_title(item, "").casefold(), item.id),
         ):
+            if rx.id not in default_regex_ids or rx.id in blocked_regex_ids:
+                continue
             regexes.append({
                 "id": rx.id,
                 "title": _codigos_item_title(rx, "Regex " + str(rx.id)),
@@ -853,6 +865,8 @@ def subuser_codigos(sub_id):
             parent.filters_allowed,
             key=lambda item: (_codigos_item_title(item, "").casefold(), item.id),
         ):
+            if ft.id not in default_filter_ids or ft.id in blocked_filter_ids:
+                continue
             filters.append({
                 "id": ft.id,
                 "title": _codigos_item_title(ft, "Filtro " + str(ft.id)),
@@ -869,8 +883,24 @@ def subuser_codigos(sub_id):
         })
 
     data = request.get_json(silent=True) or {}
-    parent_regex = {rx.id: rx for rx in parent.regexes_allowed}
-    parent_filter = {ft.id: ft for ft in parent.filters_allowed}
+    from app.services.regex_filter_access import (
+        blocked_ids_for_subusers_of,
+        ensure_parent_codigos_defaults,
+    )
+
+    ensure_parent_codigos_defaults(parent)
+    default_regex_ids = {rx.id for rx in parent.default_regexes_for_subusers.all()}
+    default_filter_ids = {ft.id for ft in parent.default_filters_for_subusers.all()}
+    blocked_regex_ids = blocked_ids_for_subusers_of("regex", parent.id)
+    blocked_filter_ids = blocked_ids_for_subusers_of("filter", parent.id)
+    parent_regex = {
+        rx.id: rx for rx in parent.regexes_allowed
+        if rx.id in default_regex_ids and rx.id not in blocked_regex_ids
+    }
+    parent_filter = {
+        ft.id: ft for ft in parent.filters_allowed
+        if ft.id in default_filter_ids and ft.id not in blocked_filter_ids
+    }
 
     def _chosen(raw_ids, allowed_map):
         picked = []
@@ -937,9 +967,13 @@ def list_subusers_regex_global():
             return jsonify({"status":"error","message":"No existe o no te pertenece"}),404
 
     from app.models.filters import RegexModel
+    from app.services.regex_filter_access import blocked_ids, subusers_email_lock
+
     all_regexes = RegexModel.query.order_by(RegexModel.pattern.asc()).all()
     parent_allowed_ids = {rx.id for rx in parent_user.regexes_allowed}
     subuser_default_ids = {rx.id for rx in parent_user.default_regexes_for_subusers.all()}
+    template_blocked = blocked_ids("regex", "subusers", parent_user.id)
+    users_blocked = blocked_ids("regex", "users", parent_user.id)
     
     # Si el usuario tiene can_create_subusers pero los defaults están vacíos,
     # inicializar automáticamente con todos los regex permitidos
@@ -951,15 +985,17 @@ def list_subusers_regex_global():
     
     items = []
     for rx in all_regexes:
-        is_locked = rx.id not in parent_allowed_ids
-        is_enabled = rx.id in subuser_default_ids
-
+        is_locked, lock_reason, lock_message = subusers_email_lock(
+            rx.id, parent_allowed_ids, users_blocked, template_blocked
+        )
         items.append({
             "id": rx.id,
             "pattern": rx.pattern,
             "description": rx.description or "",
-            "enabled": is_enabled,
-            "locked": is_locked
+            "enabled": rx.id in subuser_default_ids,
+            "locked": is_locked,
+            "lock_reason": lock_reason,
+            "lock_message": lock_message,
         })
     return jsonify({"status":"ok","items":items})
 
@@ -1002,9 +1038,17 @@ def save_subusers_regex_global():
          return jsonify({"status":"error","message":"Formato de ID inválido en los datos enviados."}), 400
 
     parent_allowed_regex_ids = {rx.id for rx in parent_user.regexes_allowed}
-    
+    from app.services.regex_filter_access import drop_blocked_new_ids
+
+    current_default_ids = {rx.id for rx in parent_user.default_regexes_for_subusers.all()}
     # Calcular los IDs que se guardarán como default: Intersección modal + padre
-    final_default_ids = modal_selected_ids_int.intersection(parent_allowed_regex_ids)
+    final_default_ids = drop_blocked_new_ids(
+        "regex",
+        "subusers",
+        parent_user.id,
+        modal_selected_ids_int.intersection(parent_allowed_regex_ids),
+        current_default_ids,
+    )
 
     # Obtener los objetos RegexModel correspondientes a los IDs finales para default
     final_regex_to_set_as_default = RegexModel.query.filter(RegexModel.id.in_(final_default_ids)).all()
@@ -1057,9 +1101,13 @@ def list_subusers_filters_global():
             return jsonify({"status":"error","message":"No existe o no te pertenece"}),404
 
     from app.models.filters import FilterModel
+    from app.services.regex_filter_access import blocked_ids, subusers_email_lock
+
     all_filters = FilterModel.query.order_by(FilterModel.id.asc()).all()
     parent_allowed_ids = {f.id for f in parent_user.filters_allowed}
     subuser_default_ids = {f.id for f in parent_user.default_filters_for_subusers.all()}
+    template_blocked = blocked_ids("filter", "subusers", parent_user.id)
+    users_blocked = blocked_ids("filter", "users", parent_user.id)
     
     # Si el usuario tiene can_create_subusers pero los defaults están vacíos,
     # inicializar automáticamente con todos los filtros permitidos
@@ -1071,14 +1119,17 @@ def list_subusers_filters_global():
     
     items = []
     for ft in all_filters:
-        is_locked = ft.id not in parent_allowed_ids
-        is_enabled = ft.id in subuser_default_ids
+        is_locked, lock_reason, lock_message = subusers_email_lock(
+            ft.id, parent_allowed_ids, users_blocked, template_blocked
+        )
         items.append({
             "id": ft.id,
             "sender": ft.sender or "",
             "keyword": ft.keyword or "",
-            "enabled": is_enabled,
-            "locked": is_locked
+            "enabled": ft.id in subuser_default_ids,
+            "locked": is_locked,
+            "lock_reason": lock_reason,
+            "lock_message": lock_message,
         })
     return jsonify({"status":"ok","items":items})
 
@@ -1121,9 +1172,17 @@ def save_subusers_filters_global():
          return jsonify({"status":"error","message":"Formato de ID inválido en los datos enviados."}), 400
 
     parent_allowed_filter_ids = {ft.id for ft in parent_user.filters_allowed}
-    
+    from app.services.regex_filter_access import drop_blocked_new_ids
+
+    current_default_ids = {ft.id for ft in parent_user.default_filters_for_subusers.all()}
     # Calcular los IDs que se guardarán como default: Intersección modal + padre
-    final_default_ids = modal_selected_ids_int.intersection(parent_allowed_filter_ids)
+    final_default_ids = drop_blocked_new_ids(
+        "filter",
+        "subusers",
+        parent_user.id,
+        modal_selected_ids_int.intersection(parent_allowed_filter_ids),
+        current_default_ids,
+    )
 
 
 

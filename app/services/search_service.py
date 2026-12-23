@@ -26,6 +26,7 @@ from app.admin.regex import (
     is_netflix_password_reset_regex,
 )
 from app.services.sender_list import any_sender_in_text, sender_parts
+from app.services.regex_filter_access import subtract_template_blocks
 from app.extensions import db
 from app.helpers import safe_regex_search
 from app.store.api import format_colombia_time
@@ -978,7 +979,10 @@ def search_and_apply_filters(
                 final_regex_ids_to_use = potentially_usable_regex_ids.intersection(subuser_default_regex_ids)
             else: # Si es usuario principal, usar el resultado del paso 1
                  final_regex_ids_to_use = potentially_usable_regex_ids
-        # --------------------------- 
+        # ---------------------------
+        final_regex_ids_to_use, final_filter_ids_to_use = subtract_template_blocks(
+            user, final_regex_ids_to_use, final_filter_ids_to_use
+        )
 
         # Filtrar los service_filters/regexes usando los IDs finales calculados
         final_filters = [f for f in service_filters if f.id in final_filter_ids_to_use]
@@ -1108,11 +1112,14 @@ def search_and_apply_filters2(to_address, service_id=None, user=None):
             final_regex_ids_to_use = set()
             if allowed_regex_ids:
                 potentially_usable_regex_ids = allowed_regex_ids.intersection(currently_globally_enabled_regex_ids)
-                if is_subuser:
-                    final_regex_ids_to_use = potentially_usable_regex_ids.intersection(subuser_default_regex_ids)
-                else:
+            if is_subuser:
+                final_regex_ids_to_use = potentially_usable_regex_ids.intersection(subuser_default_regex_ids)
+            else:
                      final_regex_ids_to_use = potentially_usable_regex_ids
 
+            final_regex_ids_to_use, final_filter_ids_to_use = subtract_template_blocks(
+                user, final_regex_ids_to_use, final_filter_ids_to_use
+            )
             final_filters = [f for f in service_filters if f.id in final_filter_ids_to_use]
             final_regexes = [r for r in service_regexes if r.id in final_regex_ids_to_use]
 
@@ -1214,11 +1221,14 @@ def search_imap2_server_dynamic(to_address, imap_server_id, user=None):
             final_regex_ids_to_use = set()
             if allowed_regex_ids:
                 potentially_usable_regex_ids = allowed_regex_ids.intersection(currently_globally_enabled_regex_ids)
-                if is_subuser:
-                    final_regex_ids_to_use = potentially_usable_regex_ids.intersection(subuser_default_regex_ids)
-                else:
+            if is_subuser:
+                final_regex_ids_to_use = potentially_usable_regex_ids.intersection(subuser_default_regex_ids)
+            else:
                      final_regex_ids_to_use = potentially_usable_regex_ids
 
+            final_regex_ids_to_use, final_filter_ids_to_use = subtract_template_blocks(
+                user, final_regex_ids_to_use, final_filter_ids_to_use
+            )
             final_filters = [f for f in server_filters if f.id in final_filter_ids_to_use]
             final_regexes = [r for r in server_regexes if r.id in final_regex_ids_to_use]
 

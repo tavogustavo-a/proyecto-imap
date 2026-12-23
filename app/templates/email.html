@@ -233,7 +233,7 @@
     </button>
   </div>
   <div class="mb-1 text-left text-small" style="line-height:1.45; padding: 0 0.35rem;">
-    <p class="mb-0">Marca o desmarca cuáles <strong>Regex</strong> o <strong>Filtros</strong> tiene permitido consultar este usuario.</p>
+    <p class="mb-0">Marca o desmarca cuáles <strong>Regex</strong> o <strong>Filtros</strong> tiene permitido consultar este usuario. Si uno está en gris, debe estar activo en el botón de Usuarios de la plantilla Regex y filtro.</p>
   </div>
   <div class="d-flex justify-content-center">
     <button type="button" class="popup-button-confirm" id="okRegexFiltersAccessInfoBtn">Entendido</button>
@@ -250,7 +250,7 @@
     </button>
   </div>
   <div class="mb-1 text-left text-small" style="line-height:1.45; padding: 0 0.35rem;">
-    <p class="mb-0">Desde aquí puedes Encender/Apagar (On/Off) y <strong>Eliminar</strong> cada sub-usuario. Además, puedes definir Regex y Filtros que se aplicarán a los sub-usuarios en general.</p>
+    <p class="mb-0">Desde aquí puedes Encender/Apagar (On/Off) y <strong>Eliminar</strong> cada sub-usuario. Además, puedes definir Regex y Filtros que se aplicarán a los sub-usuarios en general. Si uno está en gris, debe estar activo en el botón de Sub-usuarios de la plantilla Regex y filtro.</p>
   </div>
   <div class="d-flex justify-content-center">
     <button type="button" class="popup-button-confirm" id="okSubusersSectionInfoBtn">Entendido</button>
@@ -292,5 +292,5 @@
 <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
-<script src="{{ url_for('static', filename='js/admin_user_emails.js') }}?v=20261211-aviso-flotante"></script>
+<script src="{{ url_for('static', filename='js/admin_user_emails.js') }}?v=20261223-regex-lock"></script>
 {% endblock scripts %}

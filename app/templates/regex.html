@@ -89,6 +89,30 @@
                   <i class="fas fa-trash"></i>
                 </button>
               {% endif %}
+              <button
+                type="button"
+                class="btn-panel btn-blue row-icon-btn regex-filter-access-btn"
+                data-kind="regex"
+                data-scope="users"
+                data-id="{{ r.id }}"
+                data-title="{{ (r.description or '')|e }}"
+                title="Usuarios"
+                aria-label="Usuarios"
+              >
+                <i class="fas fa-users" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="btn-panel btn-blue row-icon-btn regex-filter-access-btn"
+                data-kind="regex"
+                data-scope="subusers"
+                data-id="{{ r.id }}"
+                data-title="{{ (r.description or '')|e }}"
+                title="Sub-usuarios"
+                aria-label="Sub-usuarios"
+              >
+                <i class="fas fa-user-friends" aria-hidden="true"></i>
+              </button>
 
               {% call state_switch(r.enabled, 'toggle-regex') %}data-id="{{ r.id }}" data-enabled="{{ 'true' if r.enabled else 'false' }}"{% endcall %}
 
@@ -183,6 +207,30 @@
                 <i class="fas fa-pen" aria-hidden="true"></i>
               </button>
 
+              <button
+                type="button"
+                class="btn-panel btn-blue row-icon-btn regex-filter-access-btn"
+                data-kind="filter"
+                data-scope="users"
+                data-id="{{ f.id }}"
+                data-title="{{ (f.description or '')|e }}"
+                title="Usuarios"
+                aria-label="Usuarios"
+              >
+                <i class="fas fa-users" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="btn-panel btn-blue row-icon-btn regex-filter-access-btn"
+                data-kind="filter"
+                data-scope="subusers"
+                data-id="{{ f.id }}"
+                data-title="{{ (f.description or '')|e }}"
+                title="Sub-usuarios"
+                aria-label="Sub-usuarios"
+              >
+                <i class="fas fa-user-friends" aria-hidden="true"></i>
+              </button>
               {% call state_switch(f.enabled, 'toggle-filter mr-05') %}data-id="{{ f.id }}" data-enabled="{{ 'true' if f.enabled else 'false' }}"{% endcall %}
 
               <button
@@ -412,6 +460,38 @@
   </div>
 </div>
 
+<div id="regexFilterAccessModal" class="modal-overlay admin-tools-modal-overlay d-none" role="presentation">
+  <div class="modal-balance-content videos-prod-modal regex-filter-access-modal" role="dialog" aria-modal="true" aria-labelledby="regexFilterAccessTitle">
+    <div class="videos-prod-modal-head">
+      <h4 id="regexFilterAccessTitle" class="m-0">Usuarios</h4>
+      <p id="regexFilterAccessItem" class="regex-filter-access-item m-0"></p>
+      <p id="regexFilterAccessHint" class="regex-filter-access-hint m-0">Si desmarcas a un usuario, no usará este regex. En su plantilla email quedará gris y no se podrá activar.</p>
+      <button type="button" id="regexFilterAccessClose" class="videos-prod-modal-close" aria-label="Cerrar">&times;</button>
+    </div>
+    <form id="regexFilterAccessSearchForm" class="mb-0 d-flex gap-05 regex-filter-access-search">
+      <label for="regexFilterAccessSearch" class="sr-only">Buscar usuario</label>
+      <input
+        type="search"
+        id="regexFilterAccessSearch"
+        placeholder="Buscar usuario..."
+        class="flex-grow-1"
+        autocomplete="off"
+      >
+    </form>
+    <div class="videos-prod-modal-table-wrap">
+      <table class="videos-prod-modal-table">
+        <tbody id="regexFilterAccessBody"></tbody>
+      </table>
+    </div>
+    <p id="regexFilterAccessStatus" class="videos-prod-modal-status m-0"></p>
+    <div class="videos-prod-modal-actions">
+      <button type="button" id="regexFilterAccessMarkAll" class="btn-panel btn-blue">Marcar Todos</button>
+      <button type="button" id="regexFilterAccessUnmarkAll" class="btn-panel btn-orange">Desmarcar Todos</button>
+      <button type="button" id="regexFilterAccessSave" class="btn-panel btn-green">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div id="editFilterModal" class="modal-overlay regex-filtro-edit-overlay d-none" role="presentation">
   <div class="admin-card regex-filtro-edit-modal" role="dialog" aria-modal="true" aria-labelledby="editFilterModalTitle">
     <button type="button" class="regex-filtro-edit-close" data-close-edit="editFilterModal" aria-label="Cerrar">&times;</button>
@@ -448,7 +528,8 @@
   <script src="{{ url_for('store_bp.static', filename='js/menu_tienda.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/clear_trigger_logs.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/logout_all_cookies_btn.js') }}?v=20261206-cerrar-todos" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_regex.js') }}?v=20261204-edit-modal" defer></script>
-  <script src="{{ url_for('static', filename='js/admin_filters.js') }}?v=20261204-edit-modal" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_regex.js') }}?v=20261223-usuarios-search" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_filters.js') }}?v=20261223-usuarios-search" defer></script>
+  <script src="{{ url_for('static', filename='js/admin_regex_filter_access.js') }}?v=20261223-usuarios-search" defer></script>
   <script src="{{ url_for('static', filename='js/admin_services_list.js') }}?v=20261210-icono-lado" defer></script>
 {% endblock %}

@@ -45,6 +45,24 @@ document.addEventListener("DOMContentLoaded", function() {
          .replace(/'/g, "&#039;");
   }
 
+  function applyAccessLock(itemDiv, checkbox, item, parentLockLabel) {
+    const locked = !!item.locked;
+    if (!locked) return;
+    checkbox.disabled = true;
+    itemDiv.classList.add("is-locked");
+    const message = item.lock_message || "";
+    itemDiv.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (message) showSaveNotice(message, true);
+    });
+    if (item.lock_reason === "parent" && parentLockLabel) {
+      const em = document.createElement("em");
+      em.className = "locked-indicator";
+      em.textContent = parentLockLabel;
+      itemDiv.querySelector("label")?.appendChild(em);
+    }
+  }
+
   function handleFetchResponse(response) {
     if (!response.ok) {
       return response.json()
@@ -729,6 +747,7 @@ document.addEventListener("DOMContentLoaded", function() {
       label.appendChild(checkbox);
       label.appendChild(strong);
       itemDiv.appendChild(label);
+      applyAccessLock(itemDiv, checkbox, rx);
       regexListContainer.appendChild(itemDiv);
     });
   }
@@ -858,6 +877,7 @@ document.addEventListener("DOMContentLoaded", function() {
       label.appendChild(checkbox);
       label.appendChild(strong);
       itemDiv.appendChild(label);
+      applyAccessLock(itemDiv, checkbox, f);
       filtersListContainer.appendChild(itemDiv);
     });
   }
@@ -1285,18 +1305,12 @@ document.addEventListener("DOMContentLoaded", function() {
       checkbox.name = `subusers-regex-global-cb-${rx.id}`;
       checkbox.setAttribute('data-id', rx.id);
       if (rx.enabled) checkbox.checked = true;
-      if (rx.locked) checkbox.disabled = true;
       const strong = document.createElement('strong');
       strong.textContent = escapeHtml(rx.description || 'Sin descripción');
       label.appendChild(checkbox);
       label.appendChild(strong);
-      if (rx.locked) {
-        const em = document.createElement('em');
-        em.className = 'locked-indicator';
-        em.textContent = '(Bloqueado: Padre inactivo)';
-        label.appendChild(em);
-      }
       itemDiv.appendChild(label);
+      applyAccessLock(itemDiv, checkbox, rx, '(Bloqueado: Padre inactivo)');
       subusersRegexList.appendChild(itemDiv);
     });
   }
@@ -1408,18 +1422,12 @@ document.addEventListener("DOMContentLoaded", function() {
       checkbox.name = `subusers-filters-global-cb-${f.id}`;
       checkbox.setAttribute('data-id', f.id);
       if (f.enabled) checkbox.checked = true;
-      if (f.locked) checkbox.disabled = true;
       const strong = document.createElement('strong');
       strong.textContent = `(${escapeHtml(f.sender||"?")}) - ${escapeHtml(f.keyword||"?")}`;
       label.appendChild(checkbox);
       label.appendChild(strong);
-      if (f.locked) {
-        const em = document.createElement('em');
-        em.className = 'locked-indicator';
-        em.textContent = '(Bloqueado: Padre inactivo)';
-        label.appendChild(em);
-      }
       itemDiv.appendChild(label);
+      applyAccessLock(itemDiv, checkbox, f, '(Bloqueado: Padre inactivo)');
       subusersFiltersList.appendChild(itemDiv);
     });
   }

@@ -48,6 +48,36 @@ document.addEventListener("DOMContentLoaded", function() {
       });
     }
 
+    function accessButtonsHtml(kind, item) {
+      const title = attrEscape(item.description || "");
+      return `
+            <button
+              type="button"
+              class="btn-panel btn-blue row-icon-btn regex-filter-access-btn"
+              data-kind="${kind}"
+              data-scope="users"
+              data-id="${item.id}"
+              data-title="${title}"
+              title="Usuarios"
+              aria-label="Usuarios"
+            >
+              <i class="fas fa-users" aria-hidden="true"></i>
+            </button>
+            <button
+              type="button"
+              class="btn-panel btn-blue row-icon-btn regex-filter-access-btn"
+              data-kind="${kind}"
+              data-scope="subusers"
+              data-id="${item.id}"
+              data-title="${title}"
+              title="Sub-usuarios"
+              aria-label="Sub-usuarios"
+            >
+              <i class="fas fa-user-friends" aria-hidden="true"></i>
+            </button>
+      `;
+    }
+
     function renderRegexItems(regexes) {
       let html = "";
       const sorted = sortRegexesByDescription(regexes);
@@ -86,6 +116,7 @@ document.addEventListener("DOMContentLoaded", function() {
             </button>
           `;
         }
+        html += accessButtonsHtml("regex", r);
         html += stateSwitchHtml(!!r.enabled, 'toggle-regex', `data-id="${r.id}" data-enabled="${r.enabled ? 'true' : 'false'}"`);
         html += `
             </div>

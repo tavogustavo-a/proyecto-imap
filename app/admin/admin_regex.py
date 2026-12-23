@@ -254,3 +254,46 @@ def delete_regex_ajax():
     except Exception as e:
         current_app.logger.error(f"Error en delete_regex_ajax: {e}", exc_info=True)
         return jsonify({"status": "error", "message": "Error interno del servidor"}), 500 # Devolver 500 para errores inesperados
+
+
+@admin_bp.route("/item_access_ajax", methods=["GET", "POST"])
+@admin_required
+def item_access_ajax():
+    """Usuarios / sub-usuarios que pueden usar un regex o filtro (bloqueo masivo)."""
+    from app.services.regex_filter_access import list_access_users, save_access_users
+
+    if request.method == "GET":
+        kind = (request.args.get("type") or "").strip().lower()
+        scope = (request.args.get("scope") or "").strip().lower()
+        try:
+            item_id = int(request.args.get("id"))
+        except (TypeError, ValueError):
+            return jsonify({"status": "error", "message": "Falta el regex o filtro."}), 400
+        try:
+            item, users, title = list_access_users(kind, scope, item_id)
+        except ValueError:
+            return jsonify({"status": "error", "message": "Tipo inválido."}), 400
+        if item is None:
+            return jsonify({"status": "error", "message": "No encontrado."}), 404
+        heading = "Usuarios" if scope == "users" else "Sub-usuarios"
+        return jsonify({
+            "status": "ok",
+            "title": heading,
+            "item_title": title,
+            "users": users,
+        })
+
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("type") or "").strip().lower()
+    scope = str(data.get("scope") or "").strip().lower()
+    try:
+        item_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Falta el regex o filtro."}), 400
+    try:
+        ok = save_access_users(kind, scope, item_id, data.get("user_ids") or [])
+    except ValueError:
+        return jsonify({"status": "error", "message": "Tipo inválido."}), 400
+    if not ok:
+        return jsonify({"status": "error", "message": "No encontrado."}), 404
+    return jsonify({"status": "ok"})
