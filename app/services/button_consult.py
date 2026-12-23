@@ -56,8 +56,9 @@ def decide_button_extra(
 
     allow_2fa = False
     sms_ids = []
-    # Admin / consultar sin restricciones: si el botón pide extra, entrega
-    # el 2FA y los SMS de ese correo sin exigir «consultar todos» ni vínculos.
+    # Admin / consultar sin restricciones: todo el extra del botón (2FA y
+    # SMS de los números prendidos), sin chulos ni «consultar todos».
+    # Usuario normal y API de no-admin siguen las reglas de abajo.
     if consulta_libre:
         allow_2fa = True
         sms_ids = list(on_numbers)

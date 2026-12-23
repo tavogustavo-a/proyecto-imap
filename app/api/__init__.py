@@ -1074,8 +1074,8 @@ def search_sms_messages(email_to_search, user=None, origin_domain=None):
         if not _user_has_allowed_email(user, email_normalized):
             return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
     
-    # Admin / consultar sin restricciones: SMS de todos los números prendidos.
-    # El resto solo de los números donde este correo está vinculado.
+    # Admin / consultar sin restricciones: todos los números prendidos.
+    # El resto solo los números donde este correo está vinculado.
     if is_admin_user:
         sms_config_ids = [
             cfg.id for cfg in SMSConfig.query.filter(SMSConfig.is_enabled.is_(True)).all()
