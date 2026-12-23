@@ -3,7 +3,7 @@ import html
 import re
 import urllib.parse
 
-from app.services.sender_list import any_sender_in_text
+from app.services.sender_list import any_sender_in_text, sender_parts
 
 FLAGS = re.IGNORECASE | re.MULTILINE | re.DOTALL
 
@@ -12,6 +12,22 @@ _HTML_MARKUP_RE = re.compile(
     r'<script[\s\S]*?</script>|<style[\s\S]*?</style>|<[^>]+>',
     re.IGNORECASE,
 )
+_GMAIL_RECOVERY_SUBJECT_RE = re.compile(
+    r'(?is)usa(?:\s+el\s+c[oó]digo)?\s+(\d{6})\s+para\s+configurar.{0,80}recuperaci'
+)
+_GMAIL_RECOVERY_BODY_RE = re.compile(
+    r'(?is)(?:siguiente\s+c[oó]digo|following\s+code)[\s\S]{0,1200}?(\d{6})'
+    r'(?=[\s\S]{0,600}?(?:vence|expires))'
+)
+
+
+def _gmail_recovery_subject_boost(subject):
+    """El asunto de Gmail ya trae el código; el patrón del admin pide «siguiente código» + vence."""
+    match = _GMAIL_RECOVERY_SUBJECT_RE.search(subject or '')
+    if not match:
+        return ''
+    code = match.group(1)
+    return f' correo de recuperacion siguiente codigo {code} vence '
 
 
 def mail_body_for_regex(mail_dict):
@@ -33,7 +49,36 @@ def mail_body_for_regex(mail_dict):
     unescaped = html.unescape(raw)
     plain = _HTML_MARKUP_RE.sub(' ', unescaped)
     plain = re.sub(r'\s+', ' ', plain)
-    return plain + '\n' + unescaped
+    boost = _gmail_recovery_subject_boost(mail_dict.get('subject') or '')
+    return boost + plain + '\n' + unescaped
+
+
+def _is_gmail_recovery_regex(regex_row):
+    parts = [p.strip().lower() for p in sender_parts(getattr(regex_row, 'sender', None))]
+    if 'noreply@google.com' not in parts:
+        return False
+    pattern = str(getattr(regex_row, 'pattern', '') or '')
+    desc = str(getattr(regex_row, 'description', '') or '').lower()
+    compact = pattern.lower() + ' ' + desc
+    return (
+        'recuperaci' in compact
+        or 'recovery' in compact
+        or 'verificacion de gmail' in compact
+        or 'verificación de gmail' in compact
+    )
+
+
+def _extract_gmail_recovery_code(mail_dict):
+    """Código de 6 dígitos del asunto o del cuerpo plano (HTML de Google no respeta ventanas)."""
+    subject = mail_dict.get('subject') or ''
+    match = _GMAIL_RECOVERY_SUBJECT_RE.search(html.unescape(subject))
+    if match:
+        return match.group(1)
+    body = mail_body_for_regex(mail_dict)
+    match = _GMAIL_RECOVERY_BODY_RE.search(body)
+    if match:
+        return match.group(1)
+    return None
 
 
 def unwrap_admin_redirect_url(value):
@@ -191,6 +236,10 @@ def extract_regex(mail_dict, regexes):
 
         try:
             found = re.findall(r.pattern, body_raw, FLAGS)
+            if not found and _is_gmail_recovery_regex(r):
+                extra = _extract_gmail_recovery_code(mail_dict)
+                if extra:
+                    found = [extra]
             if found:
                 values = []
                 for item in found:

@@ -1462,6 +1462,13 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
             _format_date(mail)
             body_raw = mail.get("text", "") + (mail.get("html_raw") or mail.get("html", ""))
             sender_lower = mail.get("from", "").lower()
+            regex_source = {
+                "from": mail.get("from"),
+                "subject": mail.get("subject"),
+                "text": mail.get("text"),
+                "html": mail.get("html"),
+                "html_raw": mail.get("html_raw"),
+            }
 
             matched_filter = get_first_filter_that_matches(mail, filters)
             if matched_filter:
@@ -1523,7 +1530,7 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
                 mail["filter_code"] = None
 
             found_regex = False
-            extracted = extract_regex(mail, regexes) if regexes else {}
+            extracted = extract_regex(regex_source, regexes) if regexes else {}
             _remember_latest_regex_matches(
                 latest_regex,
                 extracted,
