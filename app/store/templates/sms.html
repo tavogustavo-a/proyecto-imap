@@ -5,7 +5,7 @@
 {% block head %}
   {{ super() }}
   <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/store.css') }}">
-  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}?v=20261210-sms-icono-pagina">
+  <link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}?v=20261223-twofa-lookup-3">
 <meta name="csrf_token" content="{{ csrf_token() }}">
 {% endblock %}
 
@@ -457,6 +457,22 @@
   </div>
 </div>
 
+<!-- Modal consulta 2FA (mismo código + copiar + timer que en buscar) -->
+<div id="twofa-lookup-modal" class="modal d-none" tabindex="-1">
+  <div class="sms-modal-content twofa-lookup-modal-content">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="m-0 text-center flex-grow-1">Código 2FA</h4>
+      <button type="button" class="btn-panel btn-red" id="close-twofa-lookup-modal" title="Cerrar">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <p id="twofa-lookup-email" class="twofa-lookup-email mb-1"></p>
+    <div id="twofa-lookup-body">
+      <p class="text-center text-secondary mb-0">Cargando código 2FA...</p>
+    </div>
+  </div>
+</div>
+
 <!-- Modal para editar configuración SMS -->
 <div id="sms-edit-config-modal" class="modal d-none" tabindex="-1">
   <div class="sms-modal-content">
@@ -673,7 +689,8 @@
   <script src="{{ url_for('store_bp.static', filename='js/sms_configs.js') }}?v=20261021-sms-pagination-snug" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/sms_list.js') }}" defer></script>
   <script src="{{ url_for('store_bp.static', filename='js/sms_numbers.js') }}?v=20261210-sms-icono-pagina" defer></script>
-  <script src="{{ url_for('store_bp.static', filename='js/twofa_configs.js') }}?v=20261028-qr-app-picker" defer></script>
+  <script src="{{ url_for('static', filename='js/twofa_lookup_modal.js') }}?v=20261223-twofa-lookup-3" defer></script>
+  <script src="{{ url_for('store_bp.static', filename='js/twofa_configs.js') }}?v=20261223-twofa-lookup-3" defer></script>
 {% endblock %}
 
 

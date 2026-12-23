@@ -239,6 +239,9 @@
                     showMessage(data.message || 'Configuración guardada correctamente', 'success');
                     resetForm();
                     loadConfigs();
+                    if (window.TwoFALookup) {
+                        window.TwoFALookup.open(emails, serverId);
+                    }
                 } else {
                     showMessage(data.error || 'Error al guardar la configuración', 'error');
                 }
@@ -449,7 +452,19 @@
             
             // Crear contenedor de botones
             const buttonsDiv = document.createElement('div');
-            buttonsDiv.className = 'd-flex gap-05';
+            buttonsDiv.className = 'd-flex gap-05 align-items-center twofa-list-row-actions';
+
+            const lookupBtn = document.createElement('button');
+            lookupBtn.type = 'button';
+            lookupBtn.className = 'btn-blue lookup-twofa-config row-icon-btn';
+            lookupBtn.setAttribute('data-emails', emailsStr);
+            lookupBtn.title = 'Buscar 2FA';
+            lookupBtn.setAttribute('aria-label', 'Buscar 2FA');
+            const lookupIcon = document.createElement('i');
+            lookupIcon.className = 'fas fa-search';
+            lookupIcon.setAttribute('aria-hidden', 'true');
+            lookupBtn.appendChild(lookupIcon);
+            buttonsDiv.appendChild(lookupBtn);
             
             // Botón Editar
             const editBtn = document.createElement('button');
@@ -489,6 +504,17 @@
     
     // Función para agregar listeners de editar y eliminar
     function attachEditDeleteListeners() {
+        const lookupButtons = twofaConfigsList.querySelectorAll('.lookup-twofa-config');
+        lookupButtons.forEach(btn => {
+            btn.addEventListener('click', function() {
+                const row = this.closest('.regex-item');
+                const emails = this.getAttribute('data-emails') || (row ? row.getAttribute('data-emails') : '');
+                if (window.TwoFALookup) {
+                    window.TwoFALookup.open(emails, getServerId());
+                }
+            });
+        });
+
         // Listeners para editar
         const editButtons = twofaConfigsList.querySelectorAll('.edit-twofa-config');
         editButtons.forEach(btn => {

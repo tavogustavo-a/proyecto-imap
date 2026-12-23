@@ -348,6 +348,7 @@
   gap: 0.35rem;
 }
 
+#sms-management-container .twofa-list-row-actions button.lookup-twofa-config.row-icon-btn,
 #sms-management-container .twofa-list-row-actions button.edit-twofa-config.row-icon-btn,
 #sms-management-container .twofa-list-row-actions button.edit-sms-config.row-icon-btn,
 #sms-management-container .twofa-list-row-actions button.delete-twofa-config,
@@ -388,6 +389,24 @@
   border-color: #d35400 !important;
 }
 
+#sms-management-container .twofa-list-row-actions button.lookup-twofa-config.row-icon-btn,
+#subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.lookup-subuser-twofa-config.row-icon-btn {
+  background: #3498db !important;
+  background-color: #3498db !important;
+  border: 2px solid #3498db !important;
+  border-radius: 8px !important;
+  color: #fff !important;
+  font-size: 0.8rem !important;
+}
+
+#sms-management-container .twofa-list-row-actions button.lookup-twofa-config.row-icon-btn:hover,
+#subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.lookup-subuser-twofa-config.row-icon-btn:hover {
+  background: #217dbb !important;
+  background-color: #217dbb !important;
+  border-color: #217dbb !important;
+}
+
+#sms-management-container .twofa-list-row-actions button.lookup-twofa-config.row-icon-btn i,
 #sms-management-container .twofa-list-row-actions button.edit-twofa-config.row-icon-btn i,
 #sms-management-container .twofa-list-row-actions button.edit-sms-config.row-icon-btn i,
 #sms-management-container .twofa-list-row-actions button.delete-twofa-config i,
@@ -1163,5 +1182,101 @@
   min-width: 0 !important;
   width: auto !important;
   padding: 2px 8px !important;
+}
+
+#subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.lookup-subuser-twofa-config.row-icon-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: center !important;
+  width: 2.55rem !important;
+  min-width: 2.55rem !important;
+  max-width: 2.55rem !important;
+  height: 1.45rem !important;
+  min-height: 1.45rem !important;
+  max-height: 1.45rem !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+  vertical-align: middle;
+  box-sizing: border-box !important;
+}
+
+#subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.lookup-subuser-twofa-config.row-icon-btn i {
+  display: block;
+  line-height: 1;
+  margin: 0;
+  pointer-events: none;
+}
+
+#twofa-lookup-modal .twofa-lookup-modal-content {
+  width: 420px;
+  max-width: 92%;
+}
+
+#twofa-lookup-modal .twofa-lookup-email {
+  font-size: 0.9rem;
+  word-break: break-word;
+  text-align: center;
+  margin: 0 0 0.75rem;
+}
+
+#twofa-lookup-modal #twofa-lookup-body {
+  min-height: 5rem;
+  text-align: center;
+}
+
+#twofa-lookup-modal .twofa-code-display {
+  margin: 0;
+  padding: 0.5rem 0 0.25rem;
+}
+
+#twofa-lookup-modal .twofa-copy-btn {
+  background: var(--ui-static-1, #1e3a8a) !important;
+  color: #fff !important;
+  border: 2px solid var(--ui-static-1, #1e3a8a) !important;
+}
+
+#imap2-twofa-configs-list .twofa-list-row-actions,
+.twofa-section-card #imap2-twofa-configs-list .twofa-list-row-actions {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.35rem;
+}
+
+#imap2-twofa-configs-list button.lookup-twofa-config.row-icon-btn,
+.twofa-section-card #imap2-twofa-configs-list button.lookup-twofa-config.row-icon-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 2.55rem !important;
+  min-width: 2.55rem !important;
+  max-width: 2.55rem !important;
+  height: 1.45rem !important;
+  min-height: 1.45rem !important;
+  max-height: 1.45rem !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: #3498db !important;
+  background-color: #3498db !important;
+  border: 2px solid #3498db !important;
+  border-radius: 8px !important;
+  color: #fff !important;
+  font-size: 0.8rem !important;
+  box-sizing: border-box !important;
+}
+
+#imap2-twofa-configs-list button.lookup-twofa-config.row-icon-btn:hover,
+.twofa-section-card #imap2-twofa-configs-list button.lookup-twofa-config.row-icon-btn:hover {
+  background: #217dbb !important;
+  background-color: #217dbb !important;
+  border-color: #217dbb !important;
+}
+
+#imap2-twofa-configs-list button.lookup-twofa-config.row-icon-btn i {
+  display: block;
+  line-height: 1;
+  margin: 0;
+  pointer-events: none;
 }
 

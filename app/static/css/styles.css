@@ -7474,6 +7474,32 @@ button.btn-blue.row-test-btn.is-testing:hover,
 }
 /* En Gestionar mi página, store.css pinta el naranja con borde grueso.
    El lápiz debe verse igual que en el admin. */
+.manage-my-page-shell button.lookup-twofa-config.row-icon-btn,
+#imap2-twofa-configs-list button.lookup-twofa-config.row-icon-btn {
+  background: #3498db !important;
+  background-color: #3498db !important;
+  border: 2px solid #3498db !important;
+  border-width: 2px !important;
+  border-style: solid !important;
+  color: #fff !important;
+  width: 2.55rem !important;
+  min-width: 2.55rem !important;
+  max-width: 2.55rem !important;
+  height: 1.45rem !important;
+  min-height: 1.45rem !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  font-size: 0.8rem !important;
+  line-height: 1 !important;
+}
+
+.manage-my-page-shell button.lookup-twofa-config.row-icon-btn:hover,
+#imap2-twofa-configs-list button.lookup-twofa-config.row-icon-btn:hover {
+  background: #217dbb !important;
+  background-color: #217dbb !important;
+  border-color: #217dbb !important;
+}
+
 .manage-my-page-shell button.btn-orange.row-icon-btn,
 .store-light button.btn-orange.row-icon-btn {
   background: #f39c12 !important;
@@ -9264,6 +9290,7 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
   gap: 0.3rem;
 }
 
+#subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.lookup-subuser-twofa-config.row-icon-btn,
 #subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.btn-orange.row-icon-btn,
 #subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.edit-subuser-twofa-config.row-icon-btn {
   display: inline-flex !important;
@@ -9295,6 +9322,19 @@ button.btn-blue.row-test-btn.buzon-observer-btn {
   border-color: #d35400 !important;
 }
 
+#subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.lookup-subuser-twofa-config.row-icon-btn {
+  background: #3498db !important;
+  background-color: #3498db !important;
+  border-color: #3498db !important;
+}
+
+#subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.lookup-subuser-twofa-config.row-icon-btn:hover {
+  background: #217dbb !important;
+  background-color: #217dbb !important;
+  border-color: #217dbb !important;
+}
+
+#subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.lookup-subuser-twofa-config.row-icon-btn i,
 #subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.btn-orange.row-icon-btn i,
 #subuser-management-container .twofa-section-card .subuser-twofa-config-actions button.edit-subuser-twofa-config.row-icon-btn i {
   display: block;

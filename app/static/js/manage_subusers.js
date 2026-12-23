@@ -1309,6 +1309,9 @@ document.addEventListener("DOMContentLoaded", function() {
           showSubuserTwofaMessage(data.message || 'Configuración guardada correctamente', 'success');
           resetSubuserTwofaForm();
           loadSubuserTwofaConfigs();
+          if (window.TwoFALookup) {
+            window.TwoFALookup.open(emails);
+          }
         } else {
           showSubuserTwofaMessage(data.error || 'Error al guardar la configuración', 'error');
         }
@@ -1472,7 +1475,22 @@ document.addEventListener("DOMContentLoaded", function() {
       
       const actionsDiv = document.createElement('div');
       actionsDiv.className = 'd-flex gap-05 align-items-center subuser-twofa-config-actions flex-shrink-0';
-      
+
+      const lookupBtn = document.createElement('button');
+      lookupBtn.type = 'button';
+      lookupBtn.className = 'btn-blue lookup-subuser-twofa-config row-icon-btn';
+      lookupBtn.title = 'Buscar 2FA';
+      lookupBtn.setAttribute('aria-label', 'Buscar 2FA');
+      const lookupIcon = document.createElement('i');
+      lookupIcon.className = 'fas fa-search';
+      lookupIcon.setAttribute('aria-hidden', 'true');
+      lookupBtn.appendChild(lookupIcon);
+      lookupBtn.addEventListener('click', function() {
+        if (window.TwoFALookup) {
+          window.TwoFALookup.open(emailsDisplay);
+        }
+      });
+
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'btn-orange edit-subuser-twofa-config row-icon-btn';
@@ -1499,6 +1517,7 @@ document.addEventListener("DOMContentLoaded", function() {
         deleteSubuserTwofaConfig(config.id);
       });
       
+      actionsDiv.appendChild(lookupBtn);
       actionsDiv.appendChild(editBtn);
       actionsDiv.appendChild(deleteBtn);
       

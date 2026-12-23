@@ -19,7 +19,6 @@ from app.models import (
 )
 from app.imap.advanced_imap import search_in_all_servers
 from app.admin.regex import (
-    passes_any_regex,
     extract_regex,
     netflix_link_action_label,
     link_action_rank,
@@ -1307,10 +1306,38 @@ def _should_prefer_mail_over(current_best: dict, challenger: dict, *, challenger
     return bool(challenger_has_filter) and not best_has_filter
 
 
+def _remember_latest_regex_matches(latest_regex, extracted, mail_dt):
+    """Guarda, por regex, el match más reciente entre varios correos."""
+    if not extracted:
+        return
+    for rid, values in extracted.items():
+        if not values:
+            continue
+        prev = latest_regex.get(rid)
+        if prev is None or mail_dt > prev[0]:
+            latest_regex[rid] = (mail_dt, list(values))
+
+
+def _apply_latest_regex_matches(found_mail, latest_regex, regexes):
+    """Junta en el resultado los regex que pegaron en otros correos del mismo buzón."""
+    if not found_mail or not latest_regex:
+        return found_mail
+    merged = dict(found_mail.get("regex_matches") or {})
+    for rid, (_dt, values) in latest_regex.items():
+        if values:
+            merged[rid] = values
+    found_mail["regex_matches"] = merged
+    if regexes:
+        _attach_sorted_regex_link_actions(found_mail, regexes)
+    return found_mail
+
+
 def _process_mails(all_mails, filters, regexes, user_searching, searched_address):
     """
     Aplica filters y regex a correos ordenados por fecha (desc).
     Devuelve el match más reciente; si comparten fecha exacta, filtro > regex.
+    Los regex que coinciden en otros correos del mismo buzón se entregan juntos
+    (el más reciente de cada patrón), sin soltar SMS/2FA del botón.
     """
     if not all_mails:
         return None
@@ -1326,6 +1353,7 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
 
     logs_to_commit = False
     best_mail = None
+    latest_regex = {}
 
     for mail in all_mails:
         try:
@@ -1393,19 +1421,20 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
                 mail["filter_code"] = None
 
             found_regex = False
+            extracted = extract_regex(mail, regexes) if regexes else {}
+            _remember_latest_regex_matches(latest_regex, extracted, _mail_internal_date_utc(mail))
             if regexes:
-                if not mail["filter_matched"] and passes_any_regex(mail, regexes):
+                if not mail["filter_matched"] and extracted:
                     found_regex = True
-                    mail["regex_matches"] = extract_regex(mail, regexes)
+                    mail["regex_matches"] = extracted
                     _augment_netflix_cta_when_password_reset_also_matches(mail, regexes)
                     _attach_sorted_regex_link_actions(mail, regexes)
                 elif mail["filter_matched"]:
-                    extra = extract_regex(mail, regexes)
                     reset_ids = {
                         r.id for r in regexes if is_netflix_password_reset_regex(r)
                     }
                     extra_keep = {
-                        rid: extra[rid] for rid in extra if rid in reset_ids
+                        rid: extracted[rid] for rid in extracted if rid in reset_ids
                     }
                     if extra_keep:
                         mail["regex_matches"] = extra_keep
@@ -1455,7 +1484,7 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
             current_app.logger.exception("No se pudo revisar un correo de la busqueda")
             continue
 
-    found_mail = best_mail
+    found_mail = _apply_latest_regex_matches(best_mail, latest_regex, regexes)
 
     # Commit final (si corresponde) después de salir del bucle
     if logs_to_commit:

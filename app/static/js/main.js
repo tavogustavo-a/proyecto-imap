@@ -816,10 +816,10 @@ document.addEventListener("DOMContentLoaded", function () {
                   resultsDiv.classList.remove('d-none');
                   resultsDiv.classList.add('d-block');
                 }
-                display2FACode(data.twofa.code, data.twofa.time_remaining, emailSearched);
                 if (extraSms && extraSms.length) {
                   renderSMSMessages(extraSms, data.extra_sms.sms_config_phone, emailSearched, true);
                 }
+                display2FACode(data.twofa.code, data.twofa.time_remaining, emailSearched);
               } else if (extraSms && extraSms.length) {
                 if (spinner) {
                   spinner.classList.add('d-none');
@@ -1008,7 +1008,7 @@ document.addEventListener("DOMContentLoaded", function () {
           }
 
           if (mail.is_button_2fa && data.twofa && data.twofa.code) {
-            display2FACode(data.twofa.code, data.twofa.time_remaining, emailSearched);
+            // 2FA se pinta al final, junto con SMS si viene extra.
           } else if (filterMatched) {
             if (filterCode) {
               const codeEl = renderCodeResult(filterCode, mailDateFormatted);
@@ -1021,6 +1021,7 @@ document.addEventListener("DOMContentLoaded", function () {
               appendFilterHtmlView();
             }
             appendPasswordResetAfterPrimary(resultsDiv, mail);
+            appendStackedRegexMatches(resultsDiv, mail, true);
           } else if (regexWillRender) {
             const regexElement = renderRegexMatches(regexDict, mailDateFormatted, mail.regex_link_actions);
             if (regexElement) {
@@ -1309,6 +1310,29 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  function isRegexLinkValue(value) {
+    return /^(https?:\/\/|www\.)/i.test(String(value || ''));
+  }
+
+  function appendStackedRegexMatches(resultsDiv, mail, skipPasswordReset) {
+    if (!resultsDiv || !mail) return;
+    const matches = Object.assign({}, mail.regex_matches || {});
+    if (!Object.keys(matches).length) return;
+    let actions = mail.regex_link_actions || [];
+    if (skipPasswordReset) {
+      actions.forEach(function (action) {
+        if (!action || !isPasswordResetActionLabel(action.label)) return;
+        delete matches[action.id];
+        delete matches[String(action.id)];
+      });
+      actions = actions.filter(function (action) {
+        return action && !isPasswordResetActionLabel(action.label);
+      });
+    }
+    const el = renderRegexMatches(matches, mail.formatted_date || '', actions);
+    if (el) resultsDiv.appendChild(el);
+  }
+
   window.renderRegexMatches = function(regexMatches, mailDateFormatted, linkActions) {
     if (!regexMatches || typeof regexMatches !== 'object') {
       return null;
@@ -1330,31 +1354,34 @@ document.addEventListener("DOMContentLoaded", function () {
       rows.push({ value: value, label: action.label || 'Aprobar' });
       used[String(action.id)] = true;
     });
-    if (!rows.length) {
-      for (const rId in regexMatches) {
-        if (used[String(rId)]) continue;
-        const list = regexMatches[rId];
-        const value = firstRegexMatchValue(list);
-        if (!value) continue;
-        rows.push({ value: value, label: actionById[String(rId)] || '' });
-        break;
-      }
+    for (const rId in regexMatches) {
+      if (used[String(rId)]) continue;
+      const list = regexMatches[rId];
+      const value = firstRegexMatchValue(list);
+      if (!value) continue;
+      rows.push({ value: value, label: actionById[String(rId)] || '' });
+      used[String(rId)] = true;
     }
     if (!rows.length) return null;
 
-    const stackDual = allowStackedNetflixRegex() && rows.length > 1;
-    const visible = stackDual ? rows : rows.slice(0, 1);
-    if (visible.length === 1) {
-      return renderCodeResult(visible[0].value, mailDateFormatted, {
-        netflixApprove: !!visible[0].label,
-        actionLabel: visible[0].label
+    rows.sort(function (a, b) {
+      const aLink = isRegexLinkValue(a.value) || !!a.label;
+      const bLink = isRegexLinkValue(b.value) || !!b.label;
+      if (aLink === bLink) return 0;
+      return aLink ? 1 : -1;
+    });
+
+    if (rows.length === 1) {
+      return renderCodeResult(rows[0].value, mailDateFormatted, {
+        netflixApprove: !!rows[0].label,
+        actionLabel: rows[0].label
       });
     }
 
     const wrap = document.createElement('div');
     wrap.className = 'regex-results-stack';
-    visible.forEach(function (row, idx) {
-      const el = renderCodeResult(row.value, idx === visible.length - 1 ? mailDateFormatted : '', {
+    rows.forEach(function (row, idx) {
+      const el = renderCodeResult(row.value, idx === rows.length - 1 ? mailDateFormatted : '', {
         netflixApprove: !!row.label,
         actionLabel: row.label
       });
@@ -1980,12 +2007,7 @@ document.addEventListener("DOMContentLoaded", function () {
     twofaContainer.className = 'twofa-code-display';
     twofaContainer.classList.add('twofa-code-display-block');
     
-    // Insertar al principio del contenedor de resultados
-    if (resultsDiv.firstChild) {
-      resultsDiv.insertBefore(twofaContainer, resultsDiv.firstChild);
-    } else {
-      resultsDiv.appendChild(twofaContainer);
-    }
+    resultsDiv.appendChild(twofaContainer);
     
     // Crear elementos usando DOM (sin innerHTML con estilos inline)
     twofaContainer.innerHTML = '';

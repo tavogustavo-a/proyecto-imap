@@ -693,9 +693,61 @@ def _search_mails_checked():
     if service_id:
         service = ServiceModel.query.get(service_id)
         if service and service.visibility_mode == 'sms':
-            # Lógica para búsqueda SMS (pasar el usuario para validaciones)
-            # search_sms_messages ya maneja la verificación de 2FA internamente
-            return search_sms_messages(email_to_search, user)
+            # SMS primero (mismas reglas). Si el usuario también puede
+            # consultar el buzón, se juntan regex/filtro + SMS + 2FA.
+            sms_resp = search_sms_messages(email_to_search, user)
+            mail_result = None
+            email_normalized_sms = email_to_search.lower().strip()
+            can_try_mail = False
+            if user:
+                can_try_mail = not user_mail_not_on_list(user, email_normalized_sms)
+            elif _mail_sources_open(False):
+                from app.admin.site_settings import get_site_setting
+                can_try_mail = get_site_setting('public_access_enabled', 'true') == 'true'
+            if can_try_mail:
+                from app.services.search_service import MailPermissionDenied
+                try:
+                    mail_result = search_and_apply_filters(
+                        email_to_search,
+                        service_id,
+                        user=user,
+                        mailbox_only=True,
+                        public_access=user is None,
+                    )
+                    if mail_result is None and _any_imap_on(False):
+                        mail_result = search_and_apply_filters(
+                            email_to_search,
+                            service_id,
+                            user=user,
+                            skip_linked=True,
+                            public_access=user is None,
+                        )
+                except MailPermissionDenied:
+                    mail_result = None
+                except Exception:
+                    current_app.logger.exception("sms-mode mail extras")
+                    try:
+                        db.session.rollback()
+                    except Exception:
+                        pass
+                    mail_result = None
+            payload = {"results": [mail_result]} if mail_result else {"results": []}
+            if sms_resp.status_code == 200:
+                sms_data = sms_resp.get_json(silent=True) or {}
+                sms_row = (sms_data.get("results") or [None])[0] or {}
+                messages = sms_row.get("sms_messages") or []
+                if messages:
+                    payload["extra_sms"] = {
+                        "sms_messages": messages,
+                        "sms_config_phone": sms_row.get("sms_config_phone") or "",
+                        "email_searched": email_to_search,
+                    }
+                if not mail_result and sms_row.get("is_sms_result"):
+                    return sms_resp
+                return jsonify(_show_2fa_without_mail(payload)), 200
+            if mail_result:
+                return jsonify(_show_2fa_without_mail(payload)), 200
+            return sms_resp
 
     if not _mail_sources_open(user is not None):
         return jsonify({"error": NO_MAILBOX_MESSAGE}), 409
@@ -1178,11 +1230,7 @@ def get_2fa_code_for_email(email):
 
             if not _user_can_use_email_2fa(user) or not may_consult_twofa(user):
                 return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
-            if _email_reserved_for_other_user(user, email_normalized):
-                return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
-            if not user.can_search_any:
-                if not _user_has_allowed_email(user, email_normalized):
-                    return jsonify({"error": MAIL_PERMISSION_MESSAGE}), 403
+            # Quien gestiona 2FA ya ve el secreto al editar; no filtrar por lista de correos.
 
         return _twofa_json(email_normalized, admin_notice=consulta_libre, user=user)
 
@@ -1435,7 +1483,7 @@ def search_imap2_dynamic():
     return jsonify({"results": [mail_result]}), 200
 
 
-@api_bp.route("/imap2/<int:imap_server_id>/2fa/code/<email>", methods=["GET"])
+@api_bp.route("/imap2/<int:imap_server_id>/2fa/code/<path:email>", methods=["GET"])
 @csrf_exempt_api
 def get_imap2_2fa_code_for_email(imap_server_id, email):
     """Obtiene el código 2FA actual para un correo específico en un servidor IMAP2 específico"""

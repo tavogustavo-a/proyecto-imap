@@ -196,6 +196,9 @@
                     showMessage(data.message || 'Configuración guardada correctamente', 'success');
                     resetForm();
                     loadConfigs();
+                    if (window.TwoFALookup) {
+                        window.TwoFALookup.open(emails);
+                    }
                 } else {
                     showMessage(data.error || 'Error al guardar la configuración', 'error');
                 }
@@ -307,6 +310,9 @@
                         <div class="font-weight-bold">${escapeHtml(emailsDisplay)}</div>
                     </div>
                     <div class="d-flex gap-05 ml-2 align-items-center twofa-list-row-actions">
+                        <button type="button" class="btn-blue lookup-twofa-config row-icon-btn" data-config-id="${config.id}" title="Buscar 2FA" aria-label="Buscar 2FA">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                        </button>
                         <button type="button" class="btn-orange edit-twofa-config row-icon-btn" data-config-id="${config.id}" title="Editar" aria-label="Editar">
                             <i class="fas fa-pen" aria-hidden="true"></i>
                         </button>
@@ -321,6 +327,16 @@
         twofaConfigsList.innerHTML = configsHTML;
         
         // Agregar event listeners para editar y eliminar
+        twofaConfigsList.querySelectorAll('.lookup-twofa-config').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const row = this.closest('.regex-item');
+                const emails = row ? row.getAttribute('data-emails') : '';
+                if (window.TwoFALookup) {
+                    window.TwoFALookup.open(emails);
+                }
+            });
+        });
+
         twofaConfigsList.querySelectorAll('.edit-twofa-config').forEach(btn => {
             btn.addEventListener('click', function() {
                 const configId = this.getAttribute('data-config-id');

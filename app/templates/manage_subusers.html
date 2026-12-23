@@ -6,7 +6,7 @@
 {% block head %}
 <meta name="csrf_token" content="{{ csrf_token() }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}">
-<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}">
+<link rel="stylesheet" href="{{ url_for('store_bp.static', filename='css/sms.css') }}?v=20261223-twofa-lookup-3">
 <link rel="stylesheet" href="{{ url_for('static', filename='fontawesome/css/all.min.css') }}">
 <style>
   #subuserAddEmailsSection .subuser-add-emails-actions {
@@ -333,6 +333,23 @@
   </div>
   {% endif %}
 
+  {% if current_user and not current_user.parent_id and current_user.can_manage_2fa_emails %}
+  <div id="twofa-lookup-modal" class="modal d-none" tabindex="-1">
+    <div class="sms-modal-content twofa-lookup-modal-content">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="m-0 text-center flex-grow-1">Código 2FA</h4>
+        <button type="button" class="btn-panel btn-red" id="close-twofa-lookup-modal" title="Cerrar">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <p id="twofa-lookup-email" class="twofa-lookup-email mb-1"></p>
+      <div id="twofa-lookup-body">
+        <p class="text-center text-secondary mb-0">Cargando código 2FA...</p>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
 </div>
 
 {% if parent_has_store_role %}
@@ -432,7 +449,8 @@
     </div>
   </div>
 </div>
-<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261221-2fa-plataformas"></script>
+<script src="{{ url_for('static', filename='js/twofa_lookup_modal.js') }}?v=20261223-twofa-lookup-3"></script>
+<script src="{{ url_for('static', filename='js/manage_subusers.js') }}?v=20261223-twofa-lookup-3"></script>
 <script src="{{ url_for('static', filename='js/menu_busqueda.js') }}" defer></script>
 {% if session.get('logged_in') and current_user and not is_admin %}
 <div id="anuncioEntryDismissScope" hidden data-user-id="{{ current_user.id }}"></div>

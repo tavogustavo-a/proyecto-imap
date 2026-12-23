@@ -3395,6 +3395,20 @@ def _plain_from_mail(mail: dict) -> str:
     return re.sub(r'\s+', ' ', cleaned).strip()
 
 
+def _looks_like_link_value(value) -> bool:
+    text = str(value or '').strip().lower()
+    return text.startswith('http://') or text.startswith('https://') or text.startswith('www.')
+
+
+def _regex_item_from_values(values, date):
+    if not isinstance(values, list) or not values:
+        return None
+    first = values[0]
+    if isinstance(first, list):
+        first = ''.join(str(part) for part in first)
+    return _code_item(first, date)
+
+
 def _items_from_mail(mail: dict) -> list:
     if not isinstance(mail, dict):
         return []
@@ -3406,21 +3420,29 @@ def _items_from_mail(mail: dict) -> list:
                 items.append(item)
         return items
     date = mail.get('formatted_date') or ''
+    items = []
     if mail.get('filter_matched'):
         code = str(mail.get('filter_code') or '').strip()
         source = code or _plain_from_mail(mail)[:800]
         item = _code_item(source, date) if source else None
-        return [item] if item else []
+        if item:
+            items.append(item)
     matches = mail.get('regex_matches') or {}
+    codes = []
+    links = []
     if isinstance(matches, dict):
         for values in matches.values():
-            if not isinstance(values, list) or not values:
+            item = _regex_item_from_values(values, date)
+            if not item:
                 continue
-            first = values[0]
-            if isinstance(first, list):
-                first = ''.join(str(part) for part in first)
-            item = _code_item(first, date)
-            return [item] if item else []
+            if _looks_like_link_value(item.get('code') or item.get('link')):
+                links.append(item)
+            else:
+                codes.append(item)
+    items.extend(codes)
+    items.extend(links)
+    if items:
+        return items
     plain = _plain_from_mail(mail)
     item = _code_item(plain[:800], date) if plain else None
     return [item] if item else []
@@ -3460,7 +3482,7 @@ def _totp_items(email_normalized: str) -> list:
 
 
 def _items_like_page(email_normalized: str, mail, extra: dict, user=None) -> list:
-    """Mismo orden que la página: 2FA, regex y después SMS."""
+    """Mismo orden que la página: regex, SMS y 2FA al final."""
     from app.services.subuser_extra_consult import may_consult_sms, may_consult_twofa
 
     regex_items = _items_from_mail(mail) if isinstance(mail, dict) else []
@@ -3474,7 +3496,7 @@ def _items_like_page(email_normalized: str, mail, extra: dict, user=None) -> lis
     twofa = []
     if (extra or {}).get('fetch_2fa') and may_consult_twofa(user):
         twofa = _totp_items(email_normalized)
-    return twofa + regex_items + sms_items
+    return regex_items + sms_items + twofa
 
 
 def _lookup_code(user, service: dict, email: str):
@@ -3528,7 +3550,7 @@ def _lookup_code(user, service: dict, email: str):
             and (getattr(user, 'can_search_any', False) or _user_has_allowed_email(user, email_normalized))
         ):
             twofa = _totp_items(email_normalized)
-        items = twofa + sms_items
+        items = sms_items + twofa
         if items:
             return '', items
         return 'No se encontraron resultados.', []
