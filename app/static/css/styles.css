@@ -11526,30 +11526,42 @@ body.theme-active.tema3:has(.perm-page) {
   margin-bottom: 0 !important;
 }
 
-.search-page #search-results {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.85rem;
+.search-page #search-results,
+.search-page #search-results.d-block {
+  display: block !important;
   margin-top: 8px !important;
   overflow: visible !important;
   height: auto !important;
   max-height: none !important;
+  background: transparent !important;
 }
 
 .search-page .regex-results-stack {
-  gap: 0.85rem;
+  display: block !important;
+  background: transparent !important;
 }
 
 .search-page .regex-result-container,
 .search-page .twofa-code-display {
-  margin: 0 !important;
-  border-radius: 16px;
+  margin: 0 0 16px 0 !important;
+  border-radius: 16px !important;
   padding: 12px 16px 10px !important;
   overflow: visible !important;
   width: 100%;
   box-sizing: border-box;
   background: #ffffff;
+}
+
+.search-page #search-results > :last-child {
+  margin-bottom: 0 !important;
+}
+
+.search-page .regex-results-stack > .regex-result-container:last-child {
+  margin-bottom: 16px !important;
+}
+
+.search-page #search-results > .regex-results-stack:last-child > :last-child {
+  margin-bottom: 0 !important;
 }
 
 .search-page .admin-card {
