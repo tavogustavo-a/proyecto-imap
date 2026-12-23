@@ -26,7 +26,10 @@ from app.admin.regex import (
     is_netflix_password_reset_regex,
 )
 from app.services.sender_list import any_sender_in_text, sender_parts
-from app.services.regex_filter_access import subtract_template_blocks
+from app.services.regex_filter_access import (
+    filter_search_regexes_filters,
+    subtract_template_blocks,
+)
 from app.extensions import db
 from app.helpers import safe_regex_search
 from app.store.api import format_colombia_time
@@ -1311,6 +1314,7 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
     """
     if not all_mails:
         return None
+    regexes, filters = filter_search_regexes_filters(user_searching, regexes, filters)
 
     all_mails.sort(key=_mail_internal_date_utc, reverse=True)
 

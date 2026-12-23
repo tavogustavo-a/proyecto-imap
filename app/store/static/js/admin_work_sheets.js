@@ -2150,6 +2150,9 @@ function splitTextAcrossColumns(preservedSelection) {
                             <button id='btnGeneradorCodigos' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Generador de códigos'>
                                 Generador de <i class='fas fa-code' style='font-size:14px;'></i>
                             </button>
+                            <button id='btnGeneradorAleatorio' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Generador aleatorio'>
+                                Generador aleatorio <i class='fas fa-random' style='font-size:14px;'></i>
+                            </button>
                             
                             <button id='btnDuplicados' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Duplicados'>
                                 Duplicados <i class='fas fa-copy' style='font-size:14px;'></i>
@@ -2215,6 +2218,50 @@ function splitTextAcrossColumns(preservedSelection) {
                                 <textarea id='codigosGenerados' name='codigosGenerados' readonly 
                                           style='width:100%;min-height:80px;max-height:150px;padding:6px;border:2px solid #000;border-radius:4px;font-family:monospace;font-size:11px;box-sizing:border-box;resize:vertical;overflow-y:auto;' 
                                           aria-label='Códigos generados'></textarea>
+                            </div>
+                        </div>
+
+                        <div id='generadorAleatorioPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;max-height:60vh;overflow-y:auto;'>
+                            <h5 style='margin-top:0;margin-bottom:10px;color:#333;font-size:15px;'>Generador aleatorio</h5>
+                            <div class='aleatorio-row' style='margin-bottom:8px;'>
+                                <label for='aleatorioPassSimple' style='display:block;margin-bottom:4px;font-weight:bold;color:#333;font-size:12px;'>Contraseña (minúsculas, sin l, i, ñ)</label>
+                                <div style='display:flex;gap:6px;align-items:center;'>
+                                    <input type='text' id='aleatorioPassSimple' readonly style='flex:1;min-width:0;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-family:monospace;font-size:12px;box-sizing:border-box;background:#fff;' aria-label='Contraseña en minúsculas'>
+                                    <button type='button' class='aleatorio-refresh' data-kind='pass-simple' title='Cambiar' aria-label='Cambiar contraseña minúsculas' style='width:2.2rem;height:2.2rem;padding:0;background:#007bff;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-sync-alt' aria-hidden='true'></i></button>
+                                    <button type='button' class='aleatorio-copy' data-target='aleatorioPassSimple' title='Copiar' aria-label='Copiar contraseña minúsculas' style='width:2.2rem;height:2.2rem;padding:0;background:#28a745;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-copy' aria-hidden='true'></i></button>
+                                </div>
+                            </div>
+                            <div class='aleatorio-row' style='margin-bottom:8px;'>
+                                <label for='aleatorioPassFuerte' style='display:block;margin-bottom:4px;font-weight:bold;color:#333;font-size:12px;'>Contraseña (@ y una mayúscula)</label>
+                                <div style='display:flex;gap:6px;align-items:center;'>
+                                    <input type='text' id='aleatorioPassFuerte' readonly style='flex:1;min-width:0;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-family:monospace;font-size:12px;box-sizing:border-box;background:#fff;' aria-label='Contraseña con arroba y mayúscula'>
+                                    <button type='button' class='aleatorio-refresh' data-kind='pass-fuerte' title='Cambiar' aria-label='Cambiar contraseña con arroba' style='width:2.2rem;height:2.2rem;padding:0;background:#007bff;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-sync-alt' aria-hidden='true'></i></button>
+                                    <button type='button' class='aleatorio-copy' data-target='aleatorioPassFuerte' title='Copiar' aria-label='Copiar contraseña con arroba' style='width:2.2rem;height:2.2rem;padding:0;background:#28a745;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-copy' aria-hidden='true'></i></button>
+                                </div>
+                            </div>
+                            <div class='aleatorio-row' style='margin-bottom:8px;'>
+                                <label for='aleatorioNombre' style='display:block;margin-bottom:4px;font-weight:bold;color:#333;font-size:12px;'>Nombres aleatorios</label>
+                                <div style='display:flex;gap:6px;align-items:center;'>
+                                    <input type='text' id='aleatorioNombre' readonly style='flex:1;min-width:0;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-size:12px;box-sizing:border-box;background:#fff;' aria-label='Dos nombres aleatorios'>
+                                    <button type='button' class='aleatorio-refresh' data-kind='nombre' title='Cambiar' aria-label='Cambiar nombres' style='width:2.2rem;height:2.2rem;padding:0;background:#007bff;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-sync-alt' aria-hidden='true'></i></button>
+                                    <button type='button' class='aleatorio-copy' data-target='aleatorioNombre' title='Copiar' aria-label='Copiar nombres' style='width:2.2rem;height:2.2rem;padding:0;background:#28a745;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-copy' aria-hidden='true'></i></button>
+                                </div>
+                            </div>
+                            <div class='aleatorio-row' style='margin-bottom:8px;'>
+                                <label for='aleatorioApellido' style='display:block;margin-bottom:4px;font-weight:bold;color:#333;font-size:12px;'>Apellidos aleatorios</label>
+                                <div style='display:flex;gap:6px;align-items:center;'>
+                                    <input type='text' id='aleatorioApellido' readonly style='flex:1;min-width:0;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-size:12px;box-sizing:border-box;background:#fff;' aria-label='Dos apellidos aleatorios'>
+                                    <button type='button' class='aleatorio-refresh' data-kind='apellido' title='Cambiar' aria-label='Cambiar apellidos' style='width:2.2rem;height:2.2rem;padding:0;background:#007bff;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-sync-alt' aria-hidden='true'></i></button>
+                                    <button type='button' class='aleatorio-copy' data-target='aleatorioApellido' title='Copiar' aria-label='Copiar apellidos' style='width:2.2rem;height:2.2rem;padding:0;background:#28a745;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-copy' aria-hidden='true'></i></button>
+                                </div>
+                            </div>
+                            <div class='aleatorio-row' style='margin-bottom:0;'>
+                                <label for='aleatorioNombreApellido' style='display:block;margin-bottom:4px;font-weight:bold;color:#333;font-size:12px;'>Nombres y apellidos aleatorios</label>
+                                <div style='display:flex;gap:6px;align-items:center;'>
+                                    <input type='text' id='aleatorioNombreApellido' readonly style='flex:1;min-width:0;padding:6px 8px;border:1px solid #ddd;border-radius:4px;font-size:12px;box-sizing:border-box;background:#fff;' aria-label='Dos nombres y dos apellidos aleatorios'>
+                                    <button type='button' class='aleatorio-refresh' data-kind='nombre-apellido' title='Cambiar' aria-label='Cambiar nombres y apellidos' style='width:2.2rem;height:2.2rem;padding:0;background:#007bff;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-sync-alt' aria-hidden='true'></i></button>
+                                    <button type='button' class='aleatorio-copy' data-target='aleatorioNombreApellido' title='Copiar' aria-label='Copiar nombres y apellidos' style='width:2.2rem;height:2.2rem;padding:0;background:#28a745;color:#fff;border:none;border-radius:6px;cursor:pointer;'><i class='fas fa-copy' aria-hidden='true'></i></button>
+                                </div>
                             </div>
                         </div>
                         
@@ -2494,103 +2541,194 @@ function splitTextAcrossColumns(preservedSelection) {
         });
     });
     
-    // Event listener para botón Generador de códigos
     const btnGeneradorCodigos = modal.querySelector('#btnGeneradorCodigos');
     const generadorPanel = modal.querySelector('#generadorCodigosPanel');
-    if (btnGeneradorCodigos) {
-        btnGeneradorCodigos.addEventListener('click', function() {
-            // Ocultar otros paneles
-            const duplicadosPanel = modal.querySelector('#duplicadosPanel');
-            const tarjetasPanel = modal.querySelector('#tarjetasPanel');
-            const correosUnicosPanel = modal.querySelector('#correosUnicosPanel');
-            if (duplicadosPanel) duplicadosPanel.style.display = 'none';
-            if (tarjetasPanel) tarjetasPanel.style.display = 'none';
-            if (correosUnicosPanel) correosUnicosPanel.style.display = 'none';
-            
-            // Deseleccionar otros botones
-            const btnDuplicados = modal.querySelector('#btnDuplicados');
-            const btnGeneradorTarjetas = modal.querySelector('#btnGeneradorTarjetas');
-            const btnCorreosUnicos = modal.querySelector('#btnCorreosUnicos');
-            if (btnDuplicados) { btnDuplicados.style.background = '#f8f9fa'; btnDuplicados.style.color = '#333'; }
-            if (btnGeneradorTarjetas) { btnGeneradorTarjetas.style.background = '#f8f9fa'; btnGeneradorTarjetas.style.color = '#333'; }
-            if (btnCorreosUnicos) { btnCorreosUnicos.style.background = '#f8f9fa'; btnCorreosUnicos.style.color = '#333'; }
-            
-            // Toggle selección
-            if (this.style.background === 'rgb(0, 123, 255)' || this.style.background === '#007bff') {
-                // Deseleccionar
-                this.style.background = '#f8f9fa';
-                this.style.color = '#333';
-                if (generadorPanel) generadorPanel.style.display = 'none';
-            } else {
-                // Seleccionar
-                this.style.background = '#007bff';
-                this.style.color = '#fff';
-                if (generadorPanel) generadorPanel.style.display = 'block';
-            }
-        });
-    }
-    
-    // Event listener para botón Duplicados
+    const btnGeneradorAleatorio = modal.querySelector('#btnGeneradorAleatorio');
+    const generadorAleatorioPanel = modal.querySelector('#generadorAleatorioPanel');
     const btnDuplicados = modal.querySelector('#btnDuplicados');
     const duplicadosPanel = modal.querySelector('#duplicadosPanel');
-    if (btnDuplicados) {
-        btnDuplicados.addEventListener('click', function() {
-            // Ocultar otros paneles
-            if (generadorPanel) generadorPanel.style.display = 'none';
-            const tarjetasPanel = modal.querySelector('#tarjetasPanel');
-            const correosUnicosPanel = modal.querySelector('#correosUnicosPanel');
-            if (tarjetasPanel) tarjetasPanel.style.display = 'none';
-            if (correosUnicosPanel) correosUnicosPanel.style.display = 'none';
-            
-            // Deseleccionar otros botones
-            if (btnGeneradorCodigos) { btnGeneradorCodigos.style.background = '#f8f9fa'; btnGeneradorCodigos.style.color = '#333'; }
-            const btnGeneradorTarjetas = modal.querySelector('#btnGeneradorTarjetas');
-            const btnCorreosUnicos = modal.querySelector('#btnCorreosUnicos');
-            if (btnGeneradorTarjetas) { btnGeneradorTarjetas.style.background = '#f8f9fa'; btnGeneradorTarjetas.style.color = '#333'; }
-            if (btnCorreosUnicos) { btnCorreosUnicos.style.background = '#f8f9fa'; btnCorreosUnicos.style.color = '#333'; }
-            
-            // Toggle selección
-            if (this.style.background === 'rgb(0, 123, 255)' || this.style.background === '#007bff') {
-                // Deseleccionar
-                this.style.background = '#f8f9fa';
-                this.style.color = '#333';
-                if (duplicadosPanel) duplicadosPanel.style.display = 'none';
-            } else {
-                // Seleccionar
-                this.style.background = '#007bff';
-                this.style.color = '#fff';
-                if (duplicadosPanel) duplicadosPanel.style.display = 'block';
-            }
-        });
-    }
-    
-    // Event listener para botón Generador de Tarjetas
     const btnGeneradorTarjetas = modal.querySelector('#btnGeneradorTarjetas');
     const tarjetasPanel = modal.querySelector('#tarjetasPanel');
-    if (btnGeneradorTarjetas) {
-        btnGeneradorTarjetas.addEventListener('click', function() {
-            if (generadorPanel) generadorPanel.style.display = 'none';
-            if (duplicadosPanel) duplicadosPanel.style.display = 'none';
-            const correosUnicosPanel = modal.querySelector('#correosUnicosPanel');
-            const btnCorreosUnicos = modal.querySelector('#btnCorreosUnicos');
-            if (correosUnicosPanel) correosUnicosPanel.style.display = 'none';
-            if (btnGeneradorCodigos) { btnGeneradorCodigos.style.background = '#f8f9fa'; btnGeneradorCodigos.style.color = '#333'; }
-            if (btnDuplicados) { btnDuplicados.style.background = '#f8f9fa'; btnDuplicados.style.color = '#333'; }
-            if (btnCorreosUnicos) { btnCorreosUnicos.style.background = '#f8f9fa'; btnCorreosUnicos.style.color = '#333'; }
-            if (this.style.background === 'rgb(0, 123, 255)' || this.style.background === '#007bff') {
-                this.style.background = '#f8f9fa';
-                this.style.color = '#333';
-                if (tarjetasPanel) tarjetasPanel.style.display = 'none';
-            } else {
-                this.style.background = '#007bff';
-                this.style.color = '#fff';
-                if (tarjetasPanel) tarjetasPanel.style.display = 'block';
+    const btnCorreosUnicos = modal.querySelector('#btnCorreosUnicos');
+    const correosUnicosPanel = modal.querySelector('#correosUnicosPanel');
+
+    function hideHerramientaPanels() {
+        [generadorPanel, generadorAleatorioPanel, duplicadosPanel, tarjetasPanel, correosUnicosPanel].forEach(function(el) {
+            if (el) el.style.display = 'none';
+        });
+        modal.querySelectorAll('.herramienta-btn').forEach(function(b) {
+            b.style.background = '#f8f9fa';
+            b.style.color = '#333';
+        });
+    }
+
+    function toggleHerramientaPanel(btn, panel) {
+        const alreadyOpen = panel && panel.style.display === 'block';
+        hideHerramientaPanels();
+        if (alreadyOpen || !btn || !panel) return false;
+        btn.style.background = '#007bff';
+        btn.style.color = '#fff';
+        panel.style.display = 'block';
+        return true;
+    }
+
+    if (btnGeneradorCodigos) {
+        btnGeneradorCodigos.addEventListener('click', function() {
+            toggleHerramientaPanel(this, generadorPanel);
+        });
+    }
+
+    const ALEATORIO_LETRAS = 'abcdefghjkmnopqrstuvwxyz';
+    const ALEATORIO_DIGITOS = '0123456789';
+    const ALEATORIO_MAYUS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+    const ALEATORIO_NOMBRES = [
+        'Carlos', 'Maria', 'Juan', 'Ana', 'Luis', 'Laura', 'Pedro', 'Sofia', 'Diego', 'Camila',
+        'Andres', 'Valentina', 'Jorge', 'Daniela', 'Miguel', 'Paula', 'Fernando', 'Lucia', 'Oscar', 'Elena',
+        'Manuel', 'Andrea', 'Rafael', 'Carolina', 'Alberto', 'Natalia', 'Sergio', 'Gabriela', 'Hector', 'Juliana',
+        'Felipe', 'Alejandra', 'Raul', 'Patricia', 'Tomas', 'Sandra', 'Cristian', 'Monica', 'Sebastian', 'Diana'
+    ];
+    const ALEATORIO_APELLIDOS = [
+        'Garcia', 'Rodriguez', 'Martinez', 'Lopez', 'Gonzalez', 'Perez', 'Sanchez', 'Ramirez', 'Torres', 'Flores',
+        'Rivera', 'Gomez', 'Diaz', 'Reyes', 'Cruz', 'Morales', 'Ortiz', 'Gutierrez', 'Chavez', 'Ramos',
+        'Vargas', 'Castillo', 'Jimenez', 'Moreno', 'Herrera', 'Medina', 'Aguilar', 'Romero', 'Navarro', 'Molina',
+        'Castro', 'Suarez', 'Rojas', 'Mendoza', 'Guerrero', 'Cortes', 'Silva', 'Vega', 'Pineda', 'Cabrera'
+    ];
+
+    function aleatorioEntero(max) {
+        if (max <= 0) return 0;
+        if (window.crypto && crypto.getRandomValues) {
+            const buf = new Uint32Array(1);
+            crypto.getRandomValues(buf);
+            return buf[0] % max;
+        }
+        return Math.floor(Math.random() * max);
+    }
+
+    function aleatorioPick(strOrArr) {
+        return strOrArr[aleatorioEntero(strOrArr.length)];
+    }
+
+    function aleatorioMezclar(arr) {
+        const out = arr.slice();
+        for (let i = out.length - 1; i > 0; i--) {
+            const j = aleatorioEntero(i + 1);
+            const tmp = out[i];
+            out[i] = out[j];
+            out[j] = tmp;
+        }
+        return out;
+    }
+
+    function aleatorioPassSimple() {
+        const n = 8 + aleatorioEntero(3);
+        const pool = ALEATORIO_LETRAS + ALEATORIO_DIGITOS;
+        const chars = [aleatorioPick(ALEATORIO_LETRAS), aleatorioPick(ALEATORIO_DIGITOS)];
+        while (chars.length < n) chars.push(aleatorioPick(pool));
+        return aleatorioMezclar(chars).join('');
+    }
+
+    function aleatorioPassFuerte() {
+        const n = 8 + aleatorioEntero(3);
+        const pool = ALEATORIO_LETRAS + ALEATORIO_DIGITOS;
+        const chars = [
+            aleatorioPick(ALEATORIO_LETRAS),
+            aleatorioPick(ALEATORIO_DIGITOS),
+            '@',
+            aleatorioPick(ALEATORIO_MAYUS)
+        ];
+        while (chars.length < n) chars.push(aleatorioPick(pool));
+        return aleatorioMezclar(chars).join('');
+    }
+
+    function aleatorioPickDos(arr) {
+        const primero = aleatorioPick(arr);
+        let segundo = aleatorioPick(arr);
+        let guard = 0;
+        while (segundo === primero && arr.length > 1 && guard < 12) {
+            segundo = aleatorioPick(arr);
+            guard += 1;
+        }
+        return primero + ' ' + segundo;
+    }
+
+    function aleatorioNombres() {
+        return aleatorioPickDos(ALEATORIO_NOMBRES);
+    }
+
+    function aleatorioApellidos() {
+        return aleatorioPickDos(ALEATORIO_APELLIDOS);
+    }
+
+    function aleatorioNombreCompleto() {
+        return aleatorioNombres() + ' ' + aleatorioApellidos();
+    }
+
+    function aleatorioValor(kind) {
+        if (kind === 'pass-simple') return aleatorioPassSimple();
+        if (kind === 'pass-fuerte') return aleatorioPassFuerte();
+        if (kind === 'nombre') return aleatorioNombres();
+        if (kind === 'apellido') return aleatorioApellidos();
+        if (kind === 'nombre-apellido') return aleatorioNombreCompleto();
+        return '';
+    }
+
+    const aleatorioCampos = {
+        'pass-simple': 'aleatorioPassSimple',
+        'pass-fuerte': 'aleatorioPassFuerte',
+        nombre: 'aleatorioNombre',
+        apellido: 'aleatorioApellido',
+        'nombre-apellido': 'aleatorioNombreApellido'
+    };
+
+    function rellenarAleatorio(kind) {
+        const keys = kind ? [kind] : Object.keys(aleatorioCampos);
+        keys.forEach(function(k) {
+            const input = modal.querySelector('#' + aleatorioCampos[k]);
+            if (input) input.value = aleatorioValor(k);
+        });
+    }
+
+    if (btnGeneradorAleatorio) {
+        btnGeneradorAleatorio.addEventListener('click', function() {
+            if (toggleHerramientaPanel(this, generadorAleatorioPanel)) {
+                rellenarAleatorio();
             }
         });
     }
 
-    const btnCorreosUnicos = modal.querySelector('#btnCorreosUnicos');
-    const correosUnicosPanel = modal.querySelector('#correosUnicosPanel');
+    modal.querySelectorAll('.aleatorio-refresh').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            rellenarAleatorio(this.getAttribute('data-kind'));
+        });
+    });
+
+    modal.querySelectorAll('.aleatorio-copy').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const input = modal.querySelector('#' + this.getAttribute('data-target'));
+            const texto = input ? String(input.value || '') : '';
+            if (!texto) {
+                showClipboardIndicator('No hay datos para copiar');
+                return;
+            }
+            navigator.clipboard.writeText(texto).then(function() {
+                showClipboardIndicator('Copiado');
+            }).catch(function() {
+                showClipboardIndicator('No se pudo copiar');
+            });
+        });
+    });
+
+    if (btnDuplicados) {
+        btnDuplicados.addEventListener('click', function() {
+            toggleHerramientaPanel(this, duplicadosPanel);
+        });
+    }
+
+    if (btnGeneradorTarjetas) {
+        btnGeneradorTarjetas.addEventListener('click', function() {
+            toggleHerramientaPanel(this, tarjetasPanel);
+        });
+    }
     const correosUnicosInput = modal.querySelector('#correosUnicosInput');
     const correosUnicosResultado = modal.querySelector('#correosUnicosResultado');
     const correosUnicosConteo = modal.querySelector('#correosUnicosConteo');
@@ -2625,21 +2763,7 @@ function splitTextAcrossColumns(preservedSelection) {
 
     if (btnCorreosUnicos) {
         btnCorreosUnicos.addEventListener('click', function() {
-            if (generadorPanel) generadorPanel.style.display = 'none';
-            if (duplicadosPanel) duplicadosPanel.style.display = 'none';
-            if (tarjetasPanel) tarjetasPanel.style.display = 'none';
-            if (btnGeneradorCodigos) { btnGeneradorCodigos.style.background = '#f8f9fa'; btnGeneradorCodigos.style.color = '#333'; }
-            if (btnDuplicados) { btnDuplicados.style.background = '#f8f9fa'; btnDuplicados.style.color = '#333'; }
-            if (btnGeneradorTarjetas) { btnGeneradorTarjetas.style.background = '#f8f9fa'; btnGeneradorTarjetas.style.color = '#333'; }
-            if (this.style.background === 'rgb(0, 123, 255)' || this.style.background === '#007bff') {
-                this.style.background = '#f8f9fa';
-                this.style.color = '#333';
-                if (correosUnicosPanel) correosUnicosPanel.style.display = 'none';
-            } else {
-                this.style.background = '#007bff';
-                this.style.color = '#fff';
-                if (correosUnicosPanel) correosUnicosPanel.style.display = 'block';
-            }
+            toggleHerramientaPanel(this, correosUnicosPanel);
         });
     }
 

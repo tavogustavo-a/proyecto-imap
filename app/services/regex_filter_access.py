@@ -110,6 +110,22 @@ def subtract_template_blocks(user, regex_ids, filter_ids):
     return regex_ids, filter_ids
 
 
+def filter_search_regexes_filters(user, regexes, filters):
+    """Misma regla de Usuarios/Sub-usuarios en web, API y Telegram."""
+    regexes = list(regexes or [])
+    filters = list(filters or [])
+    if not user:
+        return regexes, filters
+    blocked_regex = blocked_item_ids_for_user("regex", user)
+    blocked_filter = blocked_item_ids_for_user("filter", user)
+    if not blocked_regex and not blocked_filter:
+        return regexes, filters
+    return (
+        [item for item in regexes if getattr(item, "id", None) not in blocked_regex],
+        [item for item in filters if getattr(item, "id", None) not in blocked_filter],
+    )
+
+
 def replace_blocks(kind, scope, item_id, blocked_user_ids_set):
     table = _table(kind, scope)
     item_col = getattr(table.c, _ITEM_COL[kind])
