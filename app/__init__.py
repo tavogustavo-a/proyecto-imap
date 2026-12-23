@@ -951,6 +951,9 @@ def create_app(config_class_passed=None):
                     created.get("services") or 0,
                     created.get("paragraphs") or 0,
                 )
+            from app.catalog_seed import ensure_gmail_recovery_regex
+
+            ensure_gmail_recovery_regex()
         except Exception as regex_seed_err:
             db.session.rollback()
             app.logger.warning("No se pudieron crear los regex iniciales: %s", regex_seed_err)

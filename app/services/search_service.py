@@ -1019,37 +1019,21 @@ def search_and_apply_filters(
         current_app.logger.exception("busqueda buzon")
         db.session.rollback()
         found_mail = None
-    if found_mail:
-        return found_mail
-    if mailbox_only:
-        return None
 
     # 4) Solo el IMAP de la plantilla principal. El de la segunda página no entra aquí.
-    servers = IMAPServer.query.filter_by(enabled=True).all()
-
-    if servers:
-        # Correos que ya están. No se espera uno nuevo.
-        try:
-            from gevent import Timeout as GeventTimeout
-            with GeventTimeout(4):
-                all_mails = search_in_all_servers(to_address, servers, limit_days=2)
-            found_mail = _process_mails(all_mails, final_filters, final_regexes, user, to_address)
-        except GeventTimeout:
-            found_mail = None
-        except Exception:
-            current_app.logger.exception("busqueda imap")
-            db.session.rollback()
-            found_mail = None
-        if found_mail:
-            return found_mail
-
-    ext = None
-    if not skip_linked:
-        ext = search_linked_projects_only(to_address, user, service_id=service_id)
-    if ext:
-        return ext
-
-    return None
+    servers = [] if mailbox_only else IMAPServer.query.filter_by(enabled=True).all()
+    return _merge_later_mail_sources(
+        found_mail,
+        to_address,
+        user,
+        final_filters,
+        final_regexes,
+        servers=servers,
+        skip_linked=skip_linked,
+        service_id=service_id,
+        mailbox_only=mailbox_only,
+        imap_timeout=4,
+    )
 
 
 def search_and_apply_filters2(to_address, service_id=None, user=None):
@@ -1134,28 +1118,25 @@ def search_and_apply_filters2(to_address, service_id=None, user=None):
             if key not in seen_folders:
                 seen_folders.add(key)
                 folder_union.append(key)
+    found_mail = None
     if folder_union:
         buzon_mails = _buzon_emails_as_mail_dicts(
             to_address, explicit_folder_keys=folder_union, use_explicit_folders=True
         )
         found_mail = _process_mails(buzon_mails, final_filters, final_regexes, user, to_address)
-        if found_mail:
-            return found_mail
 
     # 4) Buscamos en servidores IMAP2 habilitados
     servers = IMAPServer2.query.filter_by(enabled=True).all()
-    if servers:
-        # -- Primer intento: 2 días
-        all_mails = search_in_all_servers(to_address, servers, limit_days=2)
-        found_mail = _process_mails(all_mails, final_filters, final_regexes, user, to_address)
-        if found_mail:
-            return found_mail
-
-    ext = search_linked_projects_only(to_address, user)
-    if ext:
-        return ext
-
-    return None
+    return _merge_later_mail_sources(
+        found_mail,
+        to_address,
+        user,
+        final_filters,
+        final_regexes,
+        servers=servers,
+        skip_linked=False,
+        service_id=None,
+    )
 
 
 def search_imap2_server_dynamic(to_address, imap_server_id, user=None):
@@ -1236,14 +1217,13 @@ def search_imap2_server_dynamic(to_address, imap_server_id, user=None):
 
     # 3b) Buzón de este IMAP2. Sin carpetas guardadas no se consulta.
     # Si el IMAP está apagado, la consulta sigue usando solo esas carpetas.
+    found_mail = None
     buzon_keys = imap_server.buzon_folder_keys()
     if buzon_keys:
         buzon_mails = _buzon_emails_as_mail_dicts(
             to_address, explicit_folder_keys=buzon_keys, use_explicit_folders=True
         )
         found_mail = _process_mails(buzon_mails, final_filters, final_regexes, user, to_address)
-        if found_mail:
-            return found_mail
 
     # 4) Buscar en este servidor IMAP2 específico Y en los servidores IMAP vinculados
     # IMPORTANTE: Cada servidor funciona independientemente según su estado enabled
@@ -1258,18 +1238,16 @@ def search_imap2_server_dynamic(to_address, imap_server_id, user=None):
     for linked_imap in linked_imap_servers:
         servers.append(linked_imap)
 
-    if servers:
-        # -- Primer intento: 2 días
-        all_mails = search_in_all_servers(to_address, servers, limit_days=2)
-        found_mail = _process_mails(all_mails, final_filters, final_regexes, user, to_address)
-        if found_mail:
-            return found_mail
-
-    ext = search_linked_projects_only(to_address, user)
-    if ext:
-        return ext
-
-    return None
+    return _merge_later_mail_sources(
+        found_mail,
+        to_address,
+        user,
+        final_filters,
+        final_regexes,
+        servers=servers,
+        skip_linked=False,
+        service_id=None,
+    )
 
 
 def _mail_internal_date_utc(mail: dict) -> datetime:
@@ -1306,16 +1284,26 @@ def _should_prefer_mail_over(current_best: dict, challenger: dict, *, challenger
     return bool(challenger_has_filter) and not best_has_filter
 
 
-def _remember_latest_regex_matches(latest_regex, extracted, mail_dt):
+def _remember_latest_regex_matches(latest_regex, extracted, mail_dt, formatted_date=""):
     """Guarda, por regex, el match más reciente entre varios correos."""
     if not extracted:
         return
+    stamp = formatted_date or ""
     for rid, values in extracted.items():
         if not values:
             continue
         prev = latest_regex.get(rid)
         if prev is None or mail_dt > prev[0]:
-            latest_regex[rid] = (mail_dt, list(values))
+            latest_regex[rid] = (mail_dt, list(values), stamp)
+
+
+def _packed_regex_values(packed):
+    if not packed:
+        return None, [], ""
+    mail_dt = packed[0]
+    values = packed[1] if len(packed) > 1 else []
+    formatted = packed[2] if len(packed) > 2 else ""
+    return mail_dt, values, formatted
 
 
 def _apply_latest_regex_matches(found_mail, latest_regex, regexes):
@@ -1323,13 +1311,66 @@ def _apply_latest_regex_matches(found_mail, latest_regex, regexes):
     if not found_mail or not latest_regex:
         return found_mail
     merged = dict(found_mail.get("regex_matches") or {})
-    for rid, (_dt, values) in latest_regex.items():
+    dates = dict(found_mail.get("regex_match_dates") or {})
+    for rid, packed in latest_regex.items():
+        _dt, values, formatted = _packed_regex_values(packed)
         if values:
             merged[rid] = values
+            key = str(rid)
+            dates[key] = formatted or dates.get(key) or (found_mail.get("formatted_date") or "")
     found_mail["regex_matches"] = merged
+    found_mail["regex_match_dates"] = dates
     if regexes:
         _attach_sorted_regex_link_actions(found_mail, regexes)
     return found_mail
+
+
+def _unmatched_regex_ids(found_mail, regexes):
+    wanted = set()
+    for row in regexes or []:
+        if not getattr(row, "enabled", True):
+            continue
+        try:
+            wanted.add(int(row.id))
+        except (TypeError, ValueError):
+            continue
+    if not wanted:
+        return set()
+    have = set()
+    for rid in ((found_mail or {}).get("regex_matches") or {}):
+        try:
+            have.add(int(rid))
+        except (TypeError, ValueError):
+            continue
+    return wanted - have
+
+
+def _need_more_mail_sources(found_mail, regexes):
+    if not found_mail:
+        return True
+    return bool(regexes) and bool(_unmatched_regex_ids(found_mail, regexes))
+
+
+def _merge_processed_mail_results(primary, secondary, regexes):
+    """Une matches de dos búsquedas (buzón + IMAP, etc.) sin perder fechas."""
+    if not secondary:
+        return primary
+    if not primary:
+        return secondary
+    latest = {}
+    for mail in (primary, secondary):
+        extracted = mail.get("regex_matches") or {}
+        dates = mail.get("regex_match_dates") or {}
+        dt = _mail_internal_date_utc(mail)
+        fallback = mail.get("formatted_date") or ""
+        for rid, values in extracted.items():
+            formatted = dates.get(rid) or dates.get(str(rid)) or fallback
+            _remember_latest_regex_matches(latest, {rid: values}, dt, formatted)
+    prefer_secondary = _should_prefer_mail_over(
+        primary, secondary, challenger_has_filter=bool(secondary.get("filter_matched"))
+    )
+    winner = dict(secondary if prefer_secondary else primary)
+    return _apply_latest_regex_matches(winner, latest, regexes)
 
 
 def _process_mails(all_mails, filters, regexes, user_searching, searched_address):
@@ -1422,7 +1463,12 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
 
             found_regex = False
             extracted = extract_regex(mail, regexes) if regexes else {}
-            _remember_latest_regex_matches(latest_regex, extracted, _mail_internal_date_utc(mail))
+            _remember_latest_regex_matches(
+                latest_regex,
+                extracted,
+                _mail_internal_date_utc(mail),
+                mail.get("formatted_date") or "",
+            )
             if regexes:
                 if not mail["filter_matched"] and extracted:
                     found_regex = True
@@ -1494,6 +1540,44 @@ def _process_mails(all_mails, filters, regexes, user_searching, searched_address
             current_app.logger.error(f"Error haciendo commit en _process_mails (final): {final_commit_err}")
             db.session.rollback()
 
+    return found_mail
+
+
+def _merge_later_mail_sources(
+    found_mail,
+    to_address,
+    user,
+    final_filters,
+    final_regexes,
+    *,
+    servers=None,
+    skip_linked=False,
+    service_id=None,
+    mailbox_only=False,
+    imap_timeout=None,
+):
+    """Si el buzón no trajo todos los regex, sigue con IMAP y proyectos ligados."""
+    from gevent import Timeout as GeventTimeout
+
+    if mailbox_only:
+        return found_mail
+    if servers and _need_more_mail_sources(found_mail, final_regexes):
+        try:
+            if imap_timeout:
+                with GeventTimeout(imap_timeout):
+                    all_mails = search_in_all_servers(to_address, servers, limit_days=2)
+            else:
+                all_mails = search_in_all_servers(to_address, servers, limit_days=2)
+            imap_found = _process_mails(all_mails, final_filters, final_regexes, user, to_address)
+            found_mail = _merge_processed_mail_results(found_mail, imap_found, final_regexes)
+        except GeventTimeout:
+            pass
+        except Exception:
+            current_app.logger.exception("busqueda imap")
+            db.session.rollback()
+    if not skip_linked and _need_more_mail_sources(found_mail, final_regexes):
+        ext = search_linked_projects_only(to_address, user, service_id=service_id)
+        found_mail = _merge_processed_mail_results(found_mail, ext, final_regexes)
     return found_mail
 
 

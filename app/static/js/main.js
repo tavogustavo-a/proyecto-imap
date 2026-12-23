@@ -1023,7 +1023,12 @@ document.addEventListener("DOMContentLoaded", function () {
             appendPasswordResetAfterPrimary(resultsDiv, mail);
             appendStackedRegexMatches(resultsDiv, mail, true);
           } else if (regexWillRender) {
-            const regexElement = renderRegexMatches(regexDict, mailDateFormatted, mail.regex_link_actions);
+            const regexElement = renderRegexMatches(
+              regexDict,
+              mailDateFormatted,
+              mail.regex_link_actions,
+              mail.regex_match_dates
+            );
             if (regexElement) {
               resultsDiv.appendChild(regexElement);
             }
@@ -1329,13 +1334,20 @@ document.addEventListener("DOMContentLoaded", function () {
         return action && !isPasswordResetActionLabel(action.label);
       });
     }
-    const el = renderRegexMatches(matches, mail.formatted_date || '', actions);
+    const el = renderRegexMatches(matches, mail.formatted_date || '', actions, mail.regex_match_dates);
     if (el) resultsDiv.appendChild(el);
   }
 
-  window.renderRegexMatches = function(regexMatches, mailDateFormatted, linkActions) {
+  window.renderRegexMatches = function(regexMatches, mailDateFormatted, linkActions, matchDates) {
     if (!regexMatches || typeof regexMatches !== 'object') {
       return null;
+    }
+    matchDates = matchDates || {};
+
+    function dateForId(id) {
+      if (id == null) return mailDateFormatted || '';
+      const key = String(id);
+      return matchDates[key] || matchDates[id] || mailDateFormatted || '';
     }
 
     const actionById = {};
@@ -1351,7 +1363,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const list = regexMatches[action.id] || regexMatches[String(action.id)];
       const value = firstRegexMatchValue(list);
       if (!value) return;
-      rows.push({ value: value, label: action.label || 'Aprobar' });
+      rows.push({ id: String(action.id), value: value, label: action.label || 'Aprobar' });
       used[String(action.id)] = true;
     });
     for (const rId in regexMatches) {
@@ -1359,7 +1371,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const list = regexMatches[rId];
       const value = firstRegexMatchValue(list);
       if (!value) continue;
-      rows.push({ value: value, label: actionById[String(rId)] || '' });
+      rows.push({ id: String(rId), value: value, label: actionById[String(rId)] || '' });
       used[String(rId)] = true;
     }
     if (!rows.length) return null;
@@ -1372,7 +1384,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     if (rows.length === 1) {
-      return renderCodeResult(rows[0].value, mailDateFormatted, {
+      return renderCodeResult(rows[0].value, dateForId(rows[0].id), {
         netflixApprove: !!rows[0].label,
         actionLabel: rows[0].label
       });
@@ -1380,8 +1392,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const wrap = document.createElement('div');
     wrap.className = 'regex-results-stack';
-    rows.forEach(function (row, idx) {
-      const el = renderCodeResult(row.value, idx === rows.length - 1 ? mailDateFormatted : '', {
+    rows.forEach(function (row) {
+      const el = renderCodeResult(row.value, dateForId(row.id), {
         netflixApprove: !!row.label,
         actionLabel: row.label
       });

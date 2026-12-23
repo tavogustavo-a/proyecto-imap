@@ -8,14 +8,32 @@ from app.services.sender_list import any_sender_in_text
 FLAGS = re.IGNORECASE | re.MULTILINE | re.DOTALL
 
 _REDIRECT_PREFIX = '/admin/redirect_to?url='
+_HTML_MARKUP_RE = re.compile(
+    r'<script[\s\S]*?</script>|<style[\s\S]*?</style>|<[^>]+>',
+    re.IGNORECASE,
+)
 
 
 def mail_body_for_regex(mail_dict):
-    """Cuerpo para regex: HTML original sin reescritura /admin/redirect_to."""
-    html = mail_dict.get('html_raw')
-    if html is None:
-        html = mail_dict.get('html', '')
-    return (mail_dict.get('text', '') or '') + (html or '')
+    """Cuerpo para regex: HTML original más texto plano (entidades y etiquetas).
+
+    Los correos de Google traen recuperaci&oacute;n / c&oacute;digo y miles de
+    tags entre el aviso y el número; el patrón del admin mide ventanas en
+    caracteres, así que sin esta versión plana no pega.
+    """
+    html_part = mail_dict.get('html_raw')
+    if html_part is None:
+        html_part = mail_dict.get('html', '')
+    raw = (
+        (mail_dict.get('subject', '') or '')
+        + '\n'
+        + (mail_dict.get('text', '') or '')
+        + (html_part or '')
+    )
+    unescaped = html.unescape(raw)
+    plain = _HTML_MARKUP_RE.sub(' ', unescaped)
+    plain = re.sub(r'\s+', ' ', plain)
+    return plain + '\n' + unescaped
 
 
 def unwrap_admin_redirect_url(value):

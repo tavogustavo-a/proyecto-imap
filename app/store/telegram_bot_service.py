@@ -3420,6 +3420,7 @@ def _items_from_mail(mail: dict) -> list:
                 items.append(item)
         return items
     date = mail.get('formatted_date') or ''
+    dates = mail.get('regex_match_dates') or {}
     items = []
     if mail.get('filter_matched'):
         code = str(mail.get('filter_code') or '').strip()
@@ -3431,8 +3432,9 @@ def _items_from_mail(mail: dict) -> list:
     codes = []
     links = []
     if isinstance(matches, dict):
-        for values in matches.values():
-            item = _regex_item_from_values(values, date)
+        for rid, values in matches.items():
+            item_date = dates.get(rid) or dates.get(str(rid)) or date
+            item = _regex_item_from_values(values, item_date)
             if not item:
                 continue
             if _looks_like_link_value(item.get('code') or item.get('link')):

@@ -4393,7 +4393,7 @@ html body .link-emails-modal #linkEmailsSearch:focus-visible {
 .regex-results-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.85rem;
   width: 100%;
 }
 .regex-results-stack .regex-result-container {
@@ -11527,17 +11527,36 @@ body.theme-active.tema3:has(.perm-page) {
 }
 
 .search-page #search-results {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.85rem;
   margin-top: 8px !important;
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
-.search-page .regex-result-container {
+.search-page .regex-results-stack {
+  gap: 0.85rem;
+}
+
+.search-page .regex-result-container,
+.search-page .twofa-code-display {
   margin: 0 !important;
   border-radius: 16px;
   padding: 12px 16px 10px !important;
+  overflow: visible !important;
+  width: 100%;
+  box-sizing: border-box;
+  background: #ffffff;
 }
 
 .search-page .admin-card {
   padding-bottom: 96px !important;
+  overflow: visible !important;
+  height: auto !important;
+  max-height: none !important;
 }
 
 .search-page .admin-card:has(.regex-result-container),

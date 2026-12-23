@@ -55,26 +55,31 @@ def decide_button_extra(
         return bool(user_has_email)
 
     allow_2fa = False
-    # Consultar todos abre cualquier 2FA. Si está apagado, el correo tiene
-    # que estar chuleado en Vincular correos 2fa. El admin y Consultar sin
-    # restricciones no saltan ese requisito.
-    if consult_all_2fa and _person_ok_2fa():
-        allow_2fa = True
-    elif mail and mail in linked_2fa and _person_ok_2fa():
-        allow_2fa = True
-
     sms_ids = []
-    # Consultar todos los sms abre los números donde está ese correo.
-    # Si está apagado, solo los correos chuleados en Vincular correos sms.
-    if consult_all_sms and _person_ok_sms():
+    # Admin / consultar sin restricciones: si el botón pide extra, entrega
+    # el 2FA y los SMS de ese correo sin exigir «consultar todos» ni vínculos.
+    if consulta_libre:
+        allow_2fa = True
         sms_ids = list(on_numbers)
-    elif _person_ok_sms():
-        chosen = []
-        for config_id, emails in (linked_sms or {}).items():
-            normalized = {str(item).strip().lower() for item in (emails or set())}
-            if mail and mail in normalized and int(config_id) in on_numbers:
-                chosen.append(int(config_id))
-        sms_ids = chosen
+    else:
+        # Consultar todos abre cualquier 2FA. Si está apagado, el correo tiene
+        # que estar chuleado en Vincular correos 2fa.
+        if consult_all_2fa and _person_ok_2fa():
+            allow_2fa = True
+        elif mail and mail in linked_2fa and _person_ok_2fa():
+            allow_2fa = True
+
+        # Consultar todos los sms abre los números donde está ese correo.
+        # Si está apagado, solo los correos chuleados en Vincular correos sms.
+        if consult_all_sms and _person_ok_sms():
+            sms_ids = list(on_numbers)
+        elif _person_ok_sms():
+            chosen = []
+            for config_id, emails in (linked_sms or {}).items():
+                normalized = {str(item).strip().lower() for item in (emails or set())}
+                if mail and mail in normalized and int(config_id) in on_numbers:
+                    chosen.append(int(config_id))
+            sms_ids = chosen
 
     return {
         "allow_2fa": bool(allow_2fa),
