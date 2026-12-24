@@ -4602,6 +4602,17 @@ html body .link-emails-modal #linkEmailsSearch:focus-visible {
   position: relative !important;
 }
 
+.search-page .regex-result-container a.regex-result-open-link-btn {
+  text-decoration: none !important;
+  height: 35px !important;
+  line-height: 33px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0.4rem 1.1rem !important;
+}
+
 /* Hover para botones regex - usar el color original de COPIAR */
 .regex-result-copy-btn:hover,
 .regex-result-open-link-btn:hover {

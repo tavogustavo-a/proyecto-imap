@@ -22,22 +22,72 @@ function ensureEmbeddedFormFieldNames(container) {
   });
 }
 
+function unwrapAdminRedirectUrl(raw) {
+  var s = String(raw != null ? raw : '').trim();
+  if (!s) return s;
+  var marker = '/admin/redirect_to?url=';
+  var idx = s.indexOf(marker);
+  if (idx >= 0) {
+    try {
+      return decodeURIComponent(s.slice(idx + marker.length).split(/["']/)[0]);
+    } catch (_e) {
+      return s.slice(idx + marker.length);
+    }
+  }
+  return s;
+}
+
+function unwrapAwsTrackUrl(raw) {
+  var s = String(raw != null ? raw : '').trim();
+  if (!s) return s;
+  var low = s.toLowerCase();
+  var hostIdx = low.indexOf('.awstrack.me/l0/');
+  if (hostIdx < 0) return s;
+  var start = low.indexOf('/l0/', hostIdx);
+  if (start < 0) return s;
+  var rest = s.slice(start + 4);
+  var lowRest = rest.toLowerCase();
+  var decoded = '';
+  try {
+    if (lowRest.indexOf('https:%2f%2f') === 0 || lowRest.indexOf('http:%2f%2f') === 0) {
+      decoded = decodeURIComponent(rest.split('/')[0].replace(/\+/g, '%2B'));
+    } else if (/^https?:\/\//i.test(rest)) {
+      var cut = rest.search(/\/\d+\/[0-9a-f]{8,}/i);
+      decoded = cut >= 0 ? rest.slice(0, cut) : rest;
+    } else {
+      decoded = decodeURIComponent(rest.split('/')[0].replace(/\+/g, '%2B'));
+    }
+  } catch (_e) {
+    return s;
+  }
+  if (/^https?:\/\//i.test(decoded)) return decoded;
+  return s;
+}
+
+function toOpenableHttpUrl(raw) {
+  var s = unwrapAwsTrackUrl(unwrapAdminRedirectUrl(raw));
+  if (/^www\./i.test(s)) s = 'https://' + s;
+  if (!/^https?:\/\//i.test(s)) return '';
+  return s;
+}
+
 /** Abre un enlace en el navegador del sistema (apps nativa/Capacitor), no en el WebView. */
 function openExternalLink(url) {
-  if (!url) return;
+  var openUrl = toOpenableHttpUrl(url) || String(url || '').trim();
+  if (!openUrl) return;
   try {
     if (window.NativeAppBridge && typeof NativeAppBridge.openExternal === 'function') {
-      NativeAppBridge.openExternal(String(url));
+      NativeAppBridge.openExternal(String(openUrl));
       return;
     }
   } catch (e) { /* ignore */ }
   try {
     if (window.AndroidAppBridge && typeof AndroidAppBridge.openExternal === 'function') {
-      AndroidAppBridge.openExternal(String(url));
+      AndroidAppBridge.openExternal(String(openUrl));
       return;
     }
   } catch (e) { /* ignore */ }
-  window.open(url, '_blank');
+  window.open(openUrl, '_blank', 'noopener,noreferrer');
 }
 
 // Función auxiliar para obtener el estado de login desde data-* attributes
@@ -1123,31 +1173,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
   window.renderCodeResult = function(code, mailDateFormatted, options) {
     options = options || {};
-    function unwrapAdminRedirectUrl(raw) {
-      var s = String(raw != null ? raw : '').trim();
-      if (!s) return s;
-      var marker = '/admin/redirect_to?url=';
-      var idx = s.indexOf(marker);
-      if (idx >= 0) {
-        try {
-          return decodeURIComponent(s.slice(idx + marker.length).split(/["']/)[0]);
-        } catch (_e) {
-          return s.slice(idx + marker.length);
-        }
-      }
-      return s;
-    }
-
     const codeStr = unwrapAdminRedirectUrl(code);
     if (!codeStr) {
       return null;
     }
 
-    const isLink = /^(https?:\/\/|www\.)/i.test(codeStr);
+    const openUrl = toOpenableHttpUrl(codeStr) || codeStr;
+    const isLink = /^(https?:\/\/|www\.)/i.test(openUrl);
     const isNetflixApprove = !!options.netflixApprove && isLink;
     const approveLabel = options.actionLabel || 'Aprobar';
     const MAX_LEN = 50;
-    let displayText = codeStr;
+    let displayText = isLink ? openUrl : codeStr;
     if (displayText.length > MAX_LEN) {
       displayText = displayText.slice(0, MAX_LEN - 3) + '...';
     }
@@ -1200,7 +1236,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const copyButton = document.createElement('button');
     copyButton.classList.add('btn', 'btn-search', 'btn-rounded', 'regex-result-copy-btn');
     copyButton.id = 'copyRegexBtn';
-    copyButton.setAttribute('data-valor', codeStr);
+    copyButton.setAttribute('data-valor', isLink ? openUrl : codeStr);
     copyButton.textContent = 'Copiar';
 
     if (isNetflixApprove) {
@@ -1217,10 +1253,10 @@ document.addEventListener("DOMContentLoaded", function () {
       const approveButton = document.createElement('a');
       approveButton.classList.add('btn', 'btn-search', 'btn-rounded', 'regex-result-approve-btn');
       approveButton.id = 'openLinkBtn';
-      approveButton.href = codeStr;
+      approveButton.href = openUrl;
       approveButton.target = '_blank';
       approveButton.rel = 'noopener noreferrer';
-      approveButton.setAttribute('data-link', codeStr);
+      approveButton.setAttribute('data-link', openUrl);
       fillButtonLabel(approveButton, approveLabel, redActionIcon(approveLabel));
       const resetPlain = String(approveLabel || '')
         .toLowerCase()
@@ -1235,10 +1271,13 @@ document.addEventListener("DOMContentLoaded", function () {
     } else {
       buttonsContainer.appendChild(copyButton);
       if (isLink) {
-        const openLinkButton = document.createElement('button');
+        const openLinkButton = document.createElement('a');
         openLinkButton.classList.add('btn', 'btn-search', 'btn-rounded', 'regex-result-open-link-btn');
         openLinkButton.id = 'openLinkBtn';
-        openLinkButton.setAttribute('data-link', codeStr);
+        openLinkButton.href = openUrl;
+        openLinkButton.target = '_blank';
+        openLinkButton.rel = 'noopener noreferrer';
+        openLinkButton.setAttribute('data-link', openUrl);
         openLinkButton.textContent = 'Abrir Enlace';
         buttonsContainer.appendChild(openLinkButton);
       }
@@ -1436,11 +1475,18 @@ document.addEventListener("DOMContentLoaded", function () {
       openLinkBtn.setAttribute("data-open-wired", "1");
       openLinkBtn.addEventListener("click", function(e) {
         const link = openLinkBtn.getAttribute("data-link") || openLinkBtn.getAttribute("href");
+        const openUrl = toOpenableHttpUrl(link) || link;
+        if (!openUrl) return;
         const native = (window.NativeAppBridge && typeof NativeAppBridge.openExternal === "function")
           || (window.AndroidAppBridge && typeof AndroidAppBridge.openExternal === "function");
-        if (native && link) {
+        if (native) {
           e.preventDefault();
-          openExternalLink(link);
+          openExternalLink(openUrl);
+          return;
+        }
+        if (openLinkBtn.tagName !== "A") {
+          e.preventDefault();
+          openExternalLink(openUrl);
         }
       });
     });

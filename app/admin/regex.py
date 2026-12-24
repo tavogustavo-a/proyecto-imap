@@ -97,19 +97,50 @@ def unwrap_admin_redirect_url(value):
     return s
 
 
+def unwrap_awstrack_url(value):
+    """Saca la URL real de un click-tracking de SES (awstrack.me/L0/...)."""
+    if not isinstance(value, str):
+        return value
+    s = value.strip()
+    if not s:
+        return s
+    low = s.lower()
+    host = low.find('.awstrack.me/l0/')
+    if host < 0:
+        return s
+    start = low.find('/l0/', host)
+    if start < 0:
+        return s
+    rest = s[start + 4:]
+    low_rest = rest.lower()
+    try:
+        if low_rest.startswith(('https:%2f%2f', 'http:%2f%2f')):
+            decoded = urllib.parse.unquote(rest.split('/', 1)[0])
+        elif low_rest.startswith(('https://', 'http://')):
+            tail = re.search(r'/\d+/[0-9a-f]{8,}', rest, re.I)
+            decoded = rest[:tail.start()] if tail else rest
+        else:
+            decoded = urllib.parse.unquote(rest.split('/', 1)[0])
+    except Exception:
+        return s
+    if decoded.lower().startswith(('http://', 'https://')):
+        return decoded
+    return s
+
+
 def _normalize_regex_match(match):
     if isinstance(match, tuple):
         parts = []
         for part in match:
             if isinstance(part, str):
-                cleaned = unwrap_admin_redirect_url(part)
+                cleaned = unwrap_awstrack_url(unwrap_admin_redirect_url(part))
                 if cleaned:
                     parts.append(cleaned)
             elif part:
                 parts.append(str(part))
         return html.unescape(''.join(parts))
     if isinstance(match, str):
-        return html.unescape(unwrap_admin_redirect_url(match))
+        return html.unescape(unwrap_awstrack_url(unwrap_admin_redirect_url(match)))
     return match
 
 

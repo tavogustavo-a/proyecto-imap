@@ -3359,12 +3359,17 @@ def _unwrap_result_code(raw: str) -> str:
     text = str(raw or '').strip()
     marker = '/admin/redirect_to?url='
     index = text.find(marker)
-    if index < 0:
-        return text
-    from urllib.parse import unquote
+    if index >= 0:
+        from urllib.parse import unquote
 
-    tail = text[index + len(marker):].split('"')[0].split("'")[0]
-    return unquote(tail).strip() or text
+        tail = text[index + len(marker):].split('"')[0].split("'")[0]
+        text = unquote(tail).strip() or text
+    try:
+        from app.admin.regex import unwrap_awstrack_url
+        text = unwrap_awstrack_url(text) or text
+    except Exception:
+        pass
+    return text
 
 
 def _code_item(code: str, date: str = ''):
