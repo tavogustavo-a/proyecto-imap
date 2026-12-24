@@ -82,6 +82,25 @@ def delete_emails_from_everyone(raw_emails) -> int:
     return delete_allowed_email_rows(raw_emails, user_ids=None)
 
 
+def gmail_alias_bases(email: str) -> list[str]:
+    """Gmail trata user+tag@gmail.com como el mismo buzón que user@gmail.com."""
+    en = (email or "").strip().lower()
+    if "@" not in en or "+" not in en.split("@", 1)[0]:
+        return []
+    loc, dom = en.rsplit("@", 1)
+    if dom not in ("gmail.com", "googlemail.com"):
+        return []
+    local = loc.split("+", 1)[0].strip()
+    if not local:
+        return []
+    out = [f"{local}@{dom}"]
+    other = "googlemail.com" if dom == "gmail.com" else "gmail.com"
+    alt = f"{local}@{other}"
+    if alt not in out:
+        out.append(alt)
+    return out
+
+
 def normalize_allowed_email(raw) -> str | None:
     """
     Devuelve email en minúsculas listo para AllowedEmail, o None si no es válido.

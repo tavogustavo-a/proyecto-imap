@@ -59,7 +59,8 @@ def user_mail_not_on_list(user, email_normalized: str, *, require_link: bool = F
     «Consultar sin restricciones» solo no abre un correo único de otro cliente.
     «Soporte licencias» solo no abre correos que no estén en su lista.
     En la API require_link=True el correo sigue teniendo que estar en la lista,
-    salvo la cuenta administrador.
+    salvo la cuenta administrador. Cambios-plataformas llama con require_link=False
+    (mismas reglas que la página de Códigos). Gmail user+tag cuenta como el padre.
     """
     if not email_normalized:
         return False
@@ -112,6 +113,14 @@ def _user_has_allowed_email(user, email_normalized: str) -> bool:
     candidates = [en]
     if extracted and extracted not in candidates:
         candidates.append(extracted)
+    try:
+        from app.utils.allowed_email import gmail_alias_bases
+
+        for base in gmail_alias_bases(extracted or en):
+            if base not in candidates:
+                candidates.append(base)
+    except Exception:
+        pass
     marked = []
     for cand in candidates:
         marked.append(cand + ' (2fa)')
@@ -209,6 +218,13 @@ def _email_reserved_for_other_user(user, email_normalized: str) -> bool:
     candidates = {en}
     if extracted:
         candidates.add(extracted)
+    try:
+        from app.utils.allowed_email import gmail_alias_bases
+
+        for base in gmail_alias_bases(extracted or en):
+            candidates.add(base)
+    except Exception:
+        pass
 
     principals = User.query.filter(
         User.unique_allowed_emails.is_(True),

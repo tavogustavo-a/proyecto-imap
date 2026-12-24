@@ -1473,6 +1473,12 @@ def _mail_delivery_payload(mail):
             if v and v not in matches:
                 matches.append(v)
     code = mail.get('filter_code') or (matches[0] if matches else None)
+    link = None
+    for raw in matches + [code]:
+        text = str(raw or '').strip()
+        if text.lower().startswith(('http://', 'https://')):
+            link = text
+            break
     return {
         'type': 'mail',
         'subject': mail.get('subject'),
@@ -1480,7 +1486,9 @@ def _mail_delivery_payload(mail):
         'to': mail.get('to'),
         'date': mail.get('formatted_date') or mail.get('date'),
         'code': code,
+        'link': link,
         'matches': matches,
+        'regex_matches': mail.get('regex_matches') or {},
         'text': mail.get('text'),
         'html': mail.get('html'),
     }
@@ -1533,7 +1541,10 @@ def partner_codes_search(user):
     if service is None:
         return _err('not_found', 'Ese botón no existe o no está disponible.', 404)
 
-    # Misma lista que la página de Códigos y que POST /api/external/search.
+    # Página de Códigos: can_search_any / lista. El resto de la API (token
+    # externo) sigue pidiendo el correo en la lista. Cambios-plataformas usa
+    # las mismas reglas que la web; los correos únicos de otro usuario siguen
+    # bloqueados. Gmail user+tag cuenta como el Gmail padre de la lista.
     from app.api import (
         MAIL_PERMISSION_MESSAGE,
         _email_reserved_for_other_user,
@@ -1544,7 +1555,7 @@ def partner_codes_search(user):
 
     if not _is_site_admin(user) and _email_reserved_for_other_user(user, email):
         return _err('forbidden', MAIL_PERMISSION_MESSAGE, 403)
-    if user_mail_not_on_list(user, email, require_link=True):
+    if user_mail_not_on_list(user, email, require_link=not from_cambios):
         try:
             linked = search_linked_projects_only(email, user, service_id=service.id)
         except MailPermissionDenied:
