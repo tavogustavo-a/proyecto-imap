@@ -52770,3 +52770,116 @@ body.worksheet-mode-agregar #worksheetTableContainer td .cell-copy-flex > .copy-
     margin-left: auto !important;
   }
 }
+
+/* Correo / contraseña / links: texto e icono de copiar no salen de la celda. */
+#worksheetTableContainer td.col-correo,
+#worksheetTableContainer td.col-contraseña,
+#worksheetTableContainer td.col-links {
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+#worksheetTableContainer td.col-correo .cell-copy-flex,
+#worksheetTableContainer td.col-contraseña .cell-copy-flex,
+#worksheetTableContainer td.col-links .cell-copy-flex,
+body.worksheet-mode-standard #worksheetTableContainer td.col-correo .cell-copy-flex,
+body.worksheet-mode-standard #worksheetTableContainer td.col-contraseña .cell-copy-flex,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-correo .cell-copy-flex,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-contraseña .cell-copy-flex {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+#worksheetTableContainer td.col-correo .cell-copy-flex > input,
+#worksheetTableContainer td.col-correo .cell-copy-flex > input.cell-correo-ancho,
+#worksheetTableContainer td.col-contraseña .cell-copy-flex > input,
+#worksheetTableContainer td.col-contraseña .cell-copy-flex > input.cell-contraseña,
+#worksheetTableContainer td.col-links .cell-copy-flex > input,
+#worksheetTableContainer .cell-correo-ancho,
+body.worksheet-mode-standard #worksheetTableContainer td.col-correo input,
+body.worksheet-mode-standard #worksheetTableContainer td.col-contraseña input,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-correo input,
+body.worksheet-mode-agregar #worksheetTableContainer td.col-contraseña input {
+  flex: 1 1 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+#worksheetTableContainer td.col-correo .cell-copy-flex > .copy-icon,
+#worksheetTableContainer td.col-contraseña .cell-copy-flex > .copy-icon,
+#worksheetTableContainer td.col-links .cell-copy-flex > .copy-icon,
+#worksheetTableContainer td.col-correo .copy-icon,
+#worksheetTableContainer td.col-contraseña .copy-icon,
+#worksheetTableContainer td.col-links .copy-icon {
+  flex: 0 0 16px !important;
+  width: 16px !important;
+  min-width: 16px !important;
+  max-width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  padding: 0 !important;
+  margin: 0 2px 0 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+@media (hover: none) and (pointer: coarse) {
+  #worksheetTableContainer td.col-correo .copy-icon,
+  #worksheetTableContainer td.col-contraseña .copy-icon,
+  #worksheetTableContainer td.col-links .copy-icon,
+  #worksheetTableContainer td .cell-copy-flex > .copy-icon {
+    min-width: 16px !important;
+    min-height: 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+    padding: 0 !important;
+    margin: 0 2px 0 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+}
+
+/* Dividir texto: scroll vertical interno, sin barra horizontal. */
+.modal-overlay.dividir-texto-overlay {
+  overflow: hidden !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.dividir-texto-overlay > #dividirTextoCard,
+.modal-overlay.dividir-texto-overlay > .dividir-texto-card {
+  max-width: 600px !important;
+  max-height: 90vh !important;
+  padding: 8px !important;
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  left: auto !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+}
+.modal-overlay.dividir-texto-overlay .dividir-texto-header {
+  cursor: move;
+  flex-shrink: 0;
+  user-select: none;
+}
+.modal-overlay.dividir-texto-overlay .dividir-texto-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.modal-overlay.dividir-texto-overlay .dividir-texto-body,
+.modal-overlay.dividir-texto-overlay .dividir-texto-body * {
+  max-width: 100%;
+  box-sizing: border-box;
+}

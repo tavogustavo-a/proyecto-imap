@@ -2051,44 +2051,46 @@ function splitTextAcrossColumns(preservedSelection) {
     
     // Configurar la división
     const modal = document.createElement('div');
-    modal.className = 'modal-overlay';
-    modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:2000;display:flex;align-items:center;justify-content:center;';
+    modal.className = 'modal-overlay dividir-texto-overlay';
+    modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:2000;display:flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box;';
     
     modal.innerHTML = `
-        <div style='background:#fff;padding:15px 20px;border-radius:10px;max-width:600px;box-shadow:0 4px 20px rgba(0,0,0,0.15);position:relative;'>
-            <button id='btnCerrarDivision' style='position:absolute;top:8px;right:8px;background:none;border:none;font-size:20px;color:#e10600;cursor:pointer;padding:4px 8px;line-height:1;border-radius:4px;transition:all 0.2s;' 
+        <div id='dividirTextoCard' class='dividir-texto-card' style='background:#fff;padding:8px;border-radius:10px;max-width:600px;box-shadow:0 4px 20px rgba(0,0,0,0.15);position:relative;display:flex;flex-direction:column;max-height:90vh;overflow-x:hidden;overflow-y:hidden;box-sizing:border-box;'>
+            <button id='btnCerrarDivision' style='position:absolute;top:8px;right:8px;background:none;border:none;font-size:20px;color:#e10600;cursor:pointer;padding:4px 8px;line-height:1;border-radius:4px;transition:all 0.2s;z-index:3;' 
                     class='worksheet-action-btn popup-close-red' 
                     title='Cerrar'>
                 <i class='fas fa-times'></i>
             </button>
-            <h4 style='margin-bottom:15px;color:#333;text-align:center;font-size:18px;'>🔀 Dividir texto</h4>
-            
-            <div style='margin-bottom:15px;'>
-                <div style='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;'>
-                    <button class='mode-btn' data-mode='personalizado' style='padding:5px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:13px;'>Personalizado</button>
-                    <button class='mode-btn' data-mode='separador' style='padding:5px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:13px;'>Separador</button>
-                    <button class='mode-btn' data-mode='gmail' style='padding:5px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:13px;'>Gmail</button>
-                    <button class='mode-btn' data-mode='herramientas' style='padding:5px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:13px;'>Herramientas</button>
-                </div>
+            <div id='dividirTextoHeader' class='dividir-texto-header' style='flex-shrink:0;cursor:move;user-select:none;'>
+            <h4 style='margin:0 28px 12px 0;color:#333;text-align:center;font-size:18px;'>🔀 Dividir texto</h4>
+            </div>
+            <div id='dividirTextoTabs' style='flex-shrink:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:10px;'>
+                    <button class='mode-btn' data-mode='personalizado' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Personalizado</button>
+                    <button class='mode-btn' data-mode='separador' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Separador</button>
+                    <button class='mode-btn' data-mode='gmail' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Gmail</button>
+                    <button class='mode-btn' data-mode='herramientas' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Herramientas</button>
+            </div>
+            <div id='dividirTextoBody' class='dividir-texto-body' style='flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:10px;'>
                 
                 <div id='separadorSection' style='display:none;'>
                     <div style='display:block;margin-bottom:8px;font-weight:bold;'>Separador:</div>
-                <div style='display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;'>
-                        <button class='separator-btn' data-sep=',' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Coma (,)</button>
-                        <button class='separator-btn' data-sep=';' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Punto y coma (;)</button>
-                        <button class='separator-btn' data-sep=' ' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Espacio</button>
-                        <button class='separator-btn' data-sep=':' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Dos puntos (:)</button>
+                <div style='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:10px;'>
+                        <button class='separator-btn' data-sep=',' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Coma (,)</button>
+                        <button class='separator-btn' data-sep=';' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Punto y coma (;)</button>
+                        <button class='separator-btn' data-sep=' ' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Espacio</button>
+                        <button class='separator-btn' data-sep=':' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Dos puntos (:)</button>
                 </div>
-                <input type='text' id='customSeparator' placeholder='Separador personalizado...' style='width:100%;padding:8px;border:1px solid #ddd;border-radius:4px;margin-top:5px;'>
+                <input type='text' id='customSeparator' placeholder='Separador personalizado...' style='width:100%;padding:8px;border:1px solid #ddd;border-radius:4px;margin-top:5px;box-sizing:border-box;'>
             </div>
             
                 <div id='personalizadoSection' style='display:none;'>
             <div style='margin-bottom:20px;'>
                         <div style='display:block;margin-bottom:8px;font-weight:bold;'>Campos a crear:</div>
-                        <div style='display:flex;gap:10px;margin-bottom:10px;'>
-                            <button class='field-btn' data-field='correo' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Correo</button>
-                            <button class='field-btn' data-field='contraseña' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Contraseña</button>
-                            <button class='field-btn' data-field='links' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Links</button>
+                        <div style='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:10px;'>
+                            <button class='field-btn' data-field='correo' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Correo</button>
+                            <button class='field-btn' data-field='contraseña' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Contraseña</button>
+                            <button class='field-btn' data-field='links' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;'>Links</button>
+                            <button id='btnTextoFoto' class='herramienta-btn' style='padding:6px 4px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;width:100%;white-space:nowrap;' title='Texto a foto' aria-label='Texto a foto'>Texto a foto</button>
                         </div>
                         <div id='selectedFieldsContainer' style='min-height:30px;border:1px solid #ddd;border-radius:4px;padding:8px;background:#fff;'>
                             <div style='color:#999;font-style:italic;'>Arrastra los campos aquí para definir el orden</div>
@@ -2105,20 +2107,32 @@ function splitTextAcrossColumns(preservedSelection) {
                                 <input type='radio' name='separator' id='useColon' value='colon' style='margin:0;'> Doble puntos (:)
                     </label>
                         </div>
-                        <div style='background:#f8f9fa;padding:10px;border-radius:4px;margin-bottom:10px;font-size:12px;color:#666;'>
+                        <div style='background:#f8f9fa;padding:10px;border-radius:4px;margin-bottom:10px;font-size:12px;color:#666;overflow-wrap:anywhere;word-break:break-word;'>
                             <strong>Ejemplo:</strong><br>
                             dsfads6f@gmail.com:saf4erfsf4sdffs dsf4 ewdsdfsdf dsfdsf wefefwe<br>
                             dsfads6f@gmail.com saf4erfsf4sdffs dsf4 ewdsdfsdf dsfdsf wefefwe
                         </div>
                     </div>
+                    <div id='textoFotoPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;'>
+                        <h5 style='margin:0 0 6px;color:#333;font-size:15px;'>Texto a foto</h5>
+                        <p style='margin:0 0 8px;color:#555;font-size:11px;line-height:1.35;'>WhatsApp: *negrita* _subrayado_. Los títulos (mayúsculas) salen más grandes. Todo centrado.</p>
+                        <textarea id='textoFotoInput' name='textoFotoInput'
+                                  style='width:100%;min-height:150px;max-height:220px;padding:8px;border:2px solid #000;border-radius:4px;font-size:12px;box-sizing:border-box;resize:vertical;overflow-y:auto;background:#fff;white-space:pre-wrap;'
+                                  placeholder='Cuentas Mensuales Renovables&#10;*📌Vix*&#10;*📌deezer*'
+                                  aria-label='Texto para convertir en foto'></textarea>
+                        <button id='btnDescargarTextoFoto' type='button' style='width:100%;margin-top:8px;padding:8px;background:#007bff;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;font-size:13px;'>
+                            <i class='fas fa-download' aria-hidden='true'></i> Descargar foto
+                        </button>
+                        <canvas id='textoFotoCanvas' aria-label='Vista previa de la foto' style='display:none;width:100%;margin-top:10px;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,0.12);'></canvas>
+                    </div>
                 </div>
                 
                 <div id='gmailSection' style='display:none;'>
                     <div style='margin-bottom:20px;'>
-                        <div style='display:block;margin-bottom:8px;font-weight:bold;'>Campos a crear:</div>
-                        <div style='display:flex;gap:10px;margin-bottom:10px;'>
-                            <button class='gmail-field-btn' data-field='correo' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Correo</button>
-                            <button class='gmail-field-btn' data-field='numero' style='padding:8px 15px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;'>Número</button>
+                        <div style='display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:nowrap;'>
+                            <div style='font-weight:bold;white-space:nowrap;font-size:13px;flex-shrink:0;'>Campos a crear:</div>
+                            <button class='gmail-field-btn' data-field='correo' style='padding:6px 10px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;white-space:nowrap;'>Correo</button>
+                            <button class='gmail-field-btn' data-field='numero' style='padding:6px 10px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;font-size:12px;white-space:nowrap;'>Número</button>
                         </div>
                         <div id='gmailSelectedFieldsContainer' style='min-height:30px;border:1px solid #ddd;border-radius:4px;padding:8px;background:#fff;'>
                             <div style='color:#999;font-style:italic;'>Arrastra los campos aquí para definir el orden</div>
@@ -2146,27 +2160,30 @@ function splitTextAcrossColumns(preservedSelection) {
                 
                 <div id='herramientasSection' style='display:none;'>
                     <div style='margin-bottom:15px;'>
-                        <div style='display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;'>
-                            <button id='btnGeneradorCodigos' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Generador de códigos'>
-                                Generador de <i class='fas fa-code' style='font-size:14px;'></i>
-                            </button>
-                            <button id='btnGeneradorAleatorio' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Generador aleatorio'>
-                                Generador aleatorio <i class='fas fa-random' style='font-size:14px;'></i>
-                            </button>
-                            
-                            <button id='btnDuplicados' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Duplicados'>
-                                Duplicados <i class='fas fa-copy' style='font-size:14px;'></i>
-                            </button>
-                            <button id='btnGeneradorTarjetas' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Generador de Tarjetas'>
-                                <i class='fas fa-credit-card' style='font-size:14px;'></i>
-                            </button>
-                            <button id='btnCorreosUnicos' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Correos únicos' aria-label='Correos únicos'>
-                                <i class='fas fa-envelope' style='font-size:14px;'></i>
-                            </button>
+                        <div style='display:flex;flex-direction:column;gap:8px;margin-bottom:10px;'>
+                            <div style='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;'>
+                                <button id='btnGeneradorCodigos' class='herramienta-btn' style='padding:6px 3px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;justify-content:center;gap:3px;transition:all 0.2s;font-size:11px;width:100%;white-space:nowrap;' title='Generador de códigos'>
+                                    Generador de <i class='fas fa-code' style='font-size:11px;'></i>
+                                </button>
+                                <button id='btnGeneradorAleatorio' class='herramienta-btn' style='padding:6px 3px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;justify-content:center;gap:3px;transition:all 0.2s;font-size:11px;width:100%;white-space:nowrap;' title='Generador aleatorio'>
+                                    Generador aleatorio <i class='fas fa-random' style='font-size:11px;'></i>
+                                </button>
+                                <button id='btnDuplicados' class='herramienta-btn' style='padding:6px 3px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;justify-content:center;gap:3px;transition:all 0.2s;font-size:11px;width:100%;white-space:nowrap;' title='Duplicados'>
+                                    Duplicados <i class='fas fa-copy' style='font-size:11px;'></i>
+                                </button>
+                            </div>
+                            <div style='display:flex;gap:8px;flex-wrap:wrap;'>
+                                <button id='btnGeneradorTarjetas' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Generador CCS' aria-label='Generador CCS'>
+                                    Generador CCS <i class='fas fa-credit-card' style='font-size:14px;'></i>
+                                </button>
+                                <button id='btnCorreosUnicos' class='herramienta-btn' style='padding:6px 12px;border:1px solid #ddd;border-radius:4px;background:#f8f9fa;cursor:pointer;color:#333;display:flex;align-items:center;gap:6px;transition:all 0.2s;font-size:12px;' title='Correos únicos' aria-label='Correos únicos'>
+                                    Correos únicos <i class='fas fa-envelope' style='font-size:14px;'></i>
+                                </button>
+                            </div>
                         </div>
                         
                         <!-- Panel del generador de códigos -->
-                        <div id='generadorCodigosPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;max-height:60vh;overflow-y:auto;'>
+                        <div id='generadorCodigosPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;'>
                             <h5 style='margin-top:0;margin-bottom:10px;color:#333;font-size:15px;'>Generador de Códigos</h5>
                             
                             <div style='margin-bottom:10px;'>
@@ -2221,7 +2238,7 @@ function splitTextAcrossColumns(preservedSelection) {
                             </div>
                         </div>
 
-                        <div id='generadorAleatorioPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;max-height:60vh;overflow-y:auto;'>
+                        <div id='generadorAleatorioPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;'>
                             <h5 style='margin-top:0;margin-bottom:10px;color:#333;font-size:15px;'>Generador aleatorio</h5>
                             <div class='aleatorio-row' style='margin-bottom:8px;'>
                                 <label for='aleatorioPassSimple' style='display:block;margin-bottom:4px;font-weight:bold;color:#333;font-size:12px;'>Contraseña (minúsculas, sin l, i, ñ)</label>
@@ -2266,7 +2283,7 @@ function splitTextAcrossColumns(preservedSelection) {
                         </div>
                         
                         <!-- Panel de duplicados -->
-                        <div id='duplicadosPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;max-height:65vh;overflow-y:auto;'>
+                        <div id='duplicadosPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;'>
                             <div style='display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;'>
                                 <div style='display:flex;align-items:center;gap:10px;'>
                                     <h5 style='margin:0;color:#333;font-size:15px;'>Duplicados</h5>
@@ -2324,7 +2341,7 @@ function splitTextAcrossColumns(preservedSelection) {
                         </div>
                         
                         <!-- Panel generador de tarjetas -->
-                        <div id='tarjetasPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;max-height:60vh;overflow-y:auto;'>
+                        <div id='tarjetasPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;'>
                             <h5 style='margin-top:0;margin-bottom:10px;color:#333;font-size:15px;'>Generador de Tarjetas</h5>
                             
                             <div style='margin-bottom:10px;'>
@@ -2429,7 +2446,7 @@ function splitTextAcrossColumns(preservedSelection) {
                             </div>
                         </div>
 
-                        <div id='correosUnicosPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;max-height:65vh;overflow-y:auto;'>
+                        <div id='correosUnicosPanel' style='display:none;margin-top:10px;padding:12px;background:#f8f9fa;border-radius:8px;border:1px solid #ddd;'>
                             <div style='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;'>
                                 <h5 style='margin:0;color:#333;font-size:15px;'>Correos únicos</h5>
                                 <span id='correosUnicosConteo' style='font-size:12px;font-weight:bold;color:#333;'>0 líneas</span>
@@ -2457,28 +2474,80 @@ function splitTextAcrossColumns(preservedSelection) {
                 </div>
             </div>
             
-            <div id='btnAplicarDivisionContainer' style='display:flex;gap:10px;justify-content:center;'>
+            <div id='btnAplicarDivisionContainer' style='display:flex;gap:10px;justify-content:center;flex-shrink:0;padding-top:4px;'>
                 <button id='btnAplicarDivision' class='btn-panel btn-blue'>
                     <i class='fas fa-check'></i> Aplicar división
                 </button>
             </div>
-        </div>
-        <div id='modalCopiarDuplicados' hidden style='position:absolute;inset:0;z-index:10;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);padding:16px;box-sizing:border-box;'>
-            <div role='dialog' aria-modal='true' aria-labelledby='modalCopiarDuplicadosTitle' style='background:#fff;padding:22px 24px 18px;border-radius:10px;min-width:260px;max-width:92vw;box-shadow:0 8px 28px rgba(0,0,0,0.22);position:relative;text-align:center;'>
-                <button type='button' id='btnCerrarCopiarDuplicados' title='Cerrar' aria-label='Cerrar' style='position:absolute;top:8px;right:8px;background:none;border:none;font-size:20px;color:#e10600;cursor:pointer;padding:4px 8px;line-height:1;'>
-                    <i class='fas fa-times'></i>
-                </button>
-                <h4 id='modalCopiarDuplicadosTitle' style='margin:0 0 14px;color:#333;font-size:17px;'>Copiar</h4>
-                <div style='display:flex;flex-direction:column;gap:8px;'>
-                    <button type='button' data-dup-copy='azul' class='btn-panel btn-blue' style='width:100%;'>Copiar solo azul</button>
-                    <button type='button' data-dup-copy='amarillo' class='btn-panel' style='width:100%;background:#ffc107;color:#111;border:none;'>Copiar solo amarillo</button>
-                    <button type='button' data-dup-copy='unicos' class='btn-panel' style='width:100%;background:#e9ecef;color:#111;border:1px solid #ced4da;'>Copiar sin amarillo y sin azul</button>
+            <div id='modalCopiarDuplicados' hidden style='position:absolute;inset:0;z-index:10;align-items:center;justify-content:center;background:rgba(255,255,255,0.48);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);padding:16px;box-sizing:border-box;border-radius:10px;'>
+                <div role='dialog' aria-modal='true' aria-labelledby='modalCopiarDuplicadosTitle' style='background:#fff;padding:22px 24px 18px;border-radius:10px;min-width:260px;max-width:100%;width:280px;box-shadow:0 8px 24px rgba(15,23,42,0.16);position:relative;text-align:center;'>
+                    <button type='button' id='btnCerrarCopiarDuplicados' title='Cerrar' aria-label='Cerrar' style='position:absolute;top:8px;right:8px;background:none;border:none;font-size:20px;color:#e10600;cursor:pointer;padding:4px 8px;line-height:1;'>
+                        <i class='fas fa-times'></i>
+                    </button>
+                    <h4 id='modalCopiarDuplicadosTitle' style='margin:0 0 14px;color:#333;font-size:17px;'>Copiar</h4>
+                    <div style='display:flex;flex-direction:column;gap:8px;'>
+                        <button type='button' data-dup-copy='azul' class='btn-panel btn-blue' style='width:100%;'>Copiar solo azul</button>
+                        <button type='button' data-dup-copy='amarillo' class='btn-panel' style='width:100%;background:#ffc107;color:#111;border:none;'>Copiar solo amarillo</button>
+                        <button type='button' data-dup-copy='unicos' class='btn-panel' style='width:100%;background:#e9ecef;color:#111;border:1px solid #ced4da;'>Copiar sin amarillo y sin azul</button>
+                    </div>
                 </div>
             </div>
         </div>
     `;
     
     document.body.appendChild(modal);
+
+    const dividirCard = modal.querySelector('#dividirTextoCard');
+    const dividirHeader = modal.querySelector('#dividirTextoHeader');
+    let dividirDragging = false;
+    let dividirStartX = 0;
+    let dividirStartY = 0;
+    let dividirOrigLeft = 0;
+    let dividirOrigTop = 0;
+    function dividirOnMove(e) {
+        if (!dividirDragging || !dividirCard) return;
+        const point = e.touches && e.touches[0] ? e.touches[0] : e;
+        dividirCard.style.setProperty('left', (dividirOrigLeft + point.clientX - dividirStartX) + 'px', 'important');
+        dividirCard.style.setProperty('top', (dividirOrigTop + point.clientY - dividirStartY) + 'px', 'important');
+        if (e.cancelable) e.preventDefault();
+    }
+    function dividirOnUp() {
+        dividirDragging = false;
+        if (dividirHeader) dividirHeader.style.cursor = 'move';
+    }
+    function dividirOnDown(e) {
+        if (!dividirCard || (e.target && e.target.closest && e.target.closest('#btnCerrarDivision'))) return;
+        if (e.button != null && e.button !== 0) return;
+        const point = e.touches && e.touches[0] ? e.touches[0] : e;
+        const rect = dividirCard.getBoundingClientRect();
+        dividirDragging = true;
+        dividirStartX = point.clientX;
+        dividirStartY = point.clientY;
+        dividirOrigLeft = rect.left;
+        dividirOrigTop = rect.top;
+        dividirCard.style.setProperty('position', 'fixed', 'important');
+        dividirCard.style.setProperty('left', rect.left + 'px', 'important');
+        dividirCard.style.setProperty('top', rect.top + 'px', 'important');
+        dividirCard.style.setProperty('margin', '0', 'important');
+        dividirCard.style.setProperty('right', 'auto', 'important');
+        dividirCard.style.setProperty('bottom', 'auto', 'important');
+        if (dividirHeader) dividirHeader.style.cursor = 'grabbing';
+        if (e.cancelable) e.preventDefault();
+    }
+    function cleanupDividirTextoDrag() {
+        document.removeEventListener('mousemove', dividirOnMove);
+        document.removeEventListener('mouseup', dividirOnUp);
+        document.removeEventListener('touchmove', dividirOnMove);
+        document.removeEventListener('touchend', dividirOnUp);
+    }
+    if (dividirHeader) {
+        dividirHeader.addEventListener('mousedown', dividirOnDown);
+        dividirHeader.addEventListener('touchstart', dividirOnDown, { passive: false });
+        document.addEventListener('mousemove', dividirOnMove);
+        document.addEventListener('mouseup', dividirOnUp);
+        document.addEventListener('touchmove', dividirOnMove, { passive: false });
+        document.addEventListener('touchend', dividirOnUp);
+    }
     
     // Configurar event listener para botón cerrar división (CSP compliant)
     const closeBtn = modal.querySelector('#btnCerrarDivision');
@@ -2532,6 +2601,7 @@ function splitTextAcrossColumns(preservedSelection) {
             } else if (selectedMode === 'herramientas') {
                 herramientasSection.style.display = 'block';
             }
+            hideHerramientaPanels();
             
             // Ocultar "Aplicar división" en modo Herramientas (no aplica)
             const btnAplicarDiv = modal.querySelector('#btnAplicarDivisionContainer');
@@ -2551,9 +2621,11 @@ function splitTextAcrossColumns(preservedSelection) {
     const tarjetasPanel = modal.querySelector('#tarjetasPanel');
     const btnCorreosUnicos = modal.querySelector('#btnCorreosUnicos');
     const correosUnicosPanel = modal.querySelector('#correosUnicosPanel');
+    const btnTextoFoto = modal.querySelector('#btnTextoFoto');
+    const textoFotoPanel = modal.querySelector('#textoFotoPanel');
 
     function hideHerramientaPanels() {
-        [generadorPanel, generadorAleatorioPanel, duplicadosPanel, tarjetasPanel, correosUnicosPanel].forEach(function(el) {
+        [generadorPanel, generadorAleatorioPanel, duplicadosPanel, tarjetasPanel, correosUnicosPanel, textoFotoPanel].forEach(function(el) {
             if (el) el.style.display = 'none';
         });
         modal.querySelectorAll('.herramienta-btn').forEach(function(b) {
@@ -2793,6 +2865,226 @@ function splitTextAcrossColumns(preservedSelection) {
             if (correosUnicosInput) correosUnicosInput.value = '';
             refrescarCorreosUnicos();
             if (correosUnicosInput) correosUnicosInput.focus();
+        });
+    }
+
+    const textoFotoInput = modal.querySelector('#textoFotoInput');
+    const textoFotoCanvas = modal.querySelector('#textoFotoCanvas');
+    const btnDescargarTextoFoto = modal.querySelector('#btnDescargarTextoFoto');
+    let textoFotoTimer = null;
+
+    function parseWaLine(raw) {
+        const segs = [];
+        const re = /\*\*([^*]+)\*\*|\*([^*\n]+)\*|_([^_\n]+)_|~([^~\n]+)~/g;
+        const line = String(raw || '');
+        let last = 0;
+        let m;
+        while ((m = re.exec(line))) {
+            if (m.index > last) segs.push({ t: line.slice(last, m.index), b: false, u: false, s: false });
+            if (m[1] != null) segs.push({ t: m[1], b: true, u: false, s: false });
+            else if (m[2] != null) segs.push({ t: m[2], b: true, u: false, s: false });
+            else if (m[3] != null) segs.push({ t: m[3], b: false, u: true, s: false });
+            else segs.push({ t: m[4], b: false, u: false, s: true });
+            last = re.lastIndex;
+        }
+        if (last < line.length) segs.push({ t: line.slice(last), b: false, u: false, s: false });
+        if (!segs.length) segs.push({ t: '', b: false, u: false, s: false });
+        return segs;
+    }
+
+    function isTextoFotoTitle(raw) {
+        const t = String(raw || '').trim();
+        if (!t || /[*_~]/.test(t)) return false;
+        const letters = t.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '');
+        if (letters.length < 3) return false;
+        const uppers = t.replace(/[^A-ZÁÉÍÓÚÜÑ]/g, '').length;
+        return uppers >= 2;
+    }
+
+    function textoFotoFont(seg, title) {
+        const size = title ? 36 : 26;
+        const weight = (title || (seg && seg.b)) ? '700' : '500';
+        return weight + ' ' + size + 'px "Segoe UI Emoji","Apple Color Emoji","Segoe UI",Arial,sans-serif';
+    }
+
+    function measureSegs(ctx, segs, title) {
+        let w = 0;
+        segs.forEach(function(seg) {
+            ctx.font = textoFotoFont(seg, title);
+            w += ctx.measureText(seg.t).width;
+        });
+        return w;
+    }
+
+    function wrapTextoFotoLine(ctx, segs, title, maxW) {
+        if (measureSegs(ctx, segs, title) <= maxW) return [segs];
+        const words = [];
+        segs.forEach(function(seg) {
+            const parts = String(seg.t).split(/(\s+)/);
+            parts.forEach(function(part) {
+                if (part) words.push({ t: part, b: seg.b, u: seg.u, s: seg.s });
+            });
+        });
+        const rows = [];
+        let row = [];
+        words.forEach(function(word) {
+            const trial = row.concat([word]);
+            if (row.length && measureSegs(ctx, trial, title) > maxW) {
+                rows.push(row);
+                row = [word];
+            } else {
+                row = trial;
+            }
+        });
+        if (row.length) rows.push(row);
+        return rows.length ? rows : [segs];
+    }
+
+    function drawTextoFotoSegs(ctx, segs, title, cx, y, color) {
+        const total = measureSegs(ctx, segs, title);
+        let x = cx - total / 2;
+        const size = title ? 36 : 26;
+        segs.forEach(function(seg) {
+            ctx.font = textoFotoFont(seg, title);
+            ctx.fillStyle = color;
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(seg.t, x, y);
+            const w = ctx.measureText(seg.t).width;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = title ? 3 : 2;
+            if (seg.u) {
+                ctx.beginPath();
+                ctx.moveTo(x, y + 6);
+                ctx.lineTo(x + w, y + 6);
+                ctx.stroke();
+            }
+            if (seg.s) {
+                ctx.beginPath();
+                ctx.moveTo(x, y - size * 0.35);
+                ctx.lineTo(x + w, y - size * 0.35);
+                ctx.stroke();
+            }
+            x += w;
+        });
+        return size;
+    }
+
+    function renderTextoFoto() {
+        if (!textoFotoCanvas || !textoFotoInput) return false;
+        const raw = String(textoFotoInput.value || '').replace(/\r\n/g, '\n');
+        const lines = raw.split('\n');
+        const W = 1080;
+        const padX = 64;
+        const padY = 56;
+        const maxW = W - padX * 2;
+        const scale = 2;
+        const probe = document.createElement('canvas').getContext('2d');
+        const prepared = [];
+        lines.forEach(function(line) {
+            const trimmed = line.replace(/[ \t]+$/g, '');
+            if (!trimmed.trim()) {
+                prepared.push({ blank: true });
+                return;
+            }
+            const title = isTextoFotoTitle(trimmed);
+            let segs = parseWaLine(trimmed.trim());
+            if (title) {
+                segs = segs.map(function(seg) {
+                    return { t: String(seg.t).toLocaleUpperCase('es'), b: true, u: false, s: seg.s };
+                });
+            }
+            wrapTextoFotoLine(probe, segs, title, maxW).forEach(function(row) {
+                prepared.push({ title: title, segs: row });
+            });
+        });
+        let contentH = 0;
+        prepared.forEach(function(row) {
+            if (row.blank) contentH += 18;
+            else contentH += (row.title ? 52 : 38);
+        });
+        const H = Math.max(360, padY * 2 + contentH + 12);
+        textoFotoCanvas.width = W * scale;
+        textoFotoCanvas.height = H * scale;
+        textoFotoCanvas.style.display = 'block';
+        const ctx = textoFotoCanvas.getContext('2d');
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#eff6ff';
+        ctx.fillRect(0, 0, W, 10);
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(0, 0, W, 6);
+        let y = padY + 28;
+        const cx = W / 2;
+        prepared.forEach(function(row) {
+            if (row.blank) {
+                y += 18;
+                return;
+            }
+            const color = row.title ? '#0f172a' : '#1e293b';
+            drawTextoFotoSegs(ctx, row.segs, row.title, cx, y, color);
+            if (row.title) {
+                const tw = Math.min(measureSegs(ctx, row.segs, true), 320);
+                ctx.strokeStyle = '#2563eb';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(cx - tw / 2, y + 10);
+                ctx.lineTo(cx + tw / 2, y + 10);
+                ctx.stroke();
+            }
+            y += row.title ? 52 : 38;
+        });
+        return true;
+    }
+
+    function descargarTextoFoto() {
+        if (!textoFotoInput || !String(textoFotoInput.value || '').trim()) {
+            showClipboardIndicator('Escribe el texto para la foto');
+            return;
+        }
+        renderTextoFoto();
+        if (!textoFotoCanvas) return;
+        const first = String(textoFotoInput.value || '').split('\n').map(function(s) { return s.trim(); }).find(Boolean) || 'texto';
+        const safe = first.replace(/[\\/:*?"<>|]+/g, '').slice(0, 40) || 'texto';
+        textoFotoCanvas.toBlob(function(blob) {
+            if (!blob) {
+                showClipboardIndicator('No se pudo crear la foto');
+                return;
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = safe + '.png';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+            showClipboardIndicator('Foto descargada');
+        }, 'image/png');
+    }
+
+    if (btnTextoFoto) {
+        btnTextoFoto.addEventListener('click', function() {
+            const opened = toggleHerramientaPanel(this, textoFotoPanel);
+            const btnAplicarDiv = modal.querySelector('#btnAplicarDivisionContainer');
+            if (btnAplicarDiv) {
+                btnAplicarDiv.style.display = opened ? 'none' : 'flex';
+            }
+            if (opened && textoFotoInput) {
+                textoFotoInput.focus();
+                if (textoFotoInput.value.trim()) renderTextoFoto();
+            }
+        });
+    }
+    if (textoFotoInput) {
+        textoFotoInput.addEventListener('input', function() {
+            if (textoFotoTimer) clearTimeout(textoFotoTimer);
+            textoFotoTimer = setTimeout(renderTextoFoto, 180);
+        });
+    }
+    if (btnDescargarTextoFoto) {
+        btnDescargarTextoFoto.addEventListener('click', function() {
+            descargarTextoFoto();
         });
     }
     
@@ -3446,6 +3738,7 @@ function splitTextAcrossColumns(preservedSelection) {
                 return;
             }
             
+            cleanupDividirTextoDrag();
             modal.remove();
             executePersonalizedSplit(selection, { useSpace, useColon, trimSpaces, skipEmpty, createColumns, selectedFields });
         } else if (selectedMode === 'gmail') {
@@ -3596,6 +3889,7 @@ function splitTextAcrossColumns(preservedSelection) {
             showClipboardIndicator(`✅ Procesamiento completado. ${results.length} grupos encontrados.`);
         } else {
             // (Documentación actual)
+            cleanupDividirTextoDrag();
             modal.remove();
             executeSplitText(selection, finalSeparator, { trimSpaces, skipEmpty, createColumns });
         }
@@ -3603,6 +3897,7 @@ function splitTextAcrossColumns(preservedSelection) {
     
     // Cerrar modal con X
     modal.querySelector('#btnCerrarDivision').addEventListener('click', function() {
+        cleanupDividirTextoDrag();
         modal.remove();
     });
     
